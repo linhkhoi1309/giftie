@@ -273,5 +273,46 @@
     "output": "Result",
     "safety": "Safety checks",
     "safetyNote": "Giftie never moves money on its own: every payment needs your PIN, and the server re-checks your limits."
+  },
+  "wallet": {
+    "balance": "Balance",
+    "monthSpent": "Spent this month",
+    "txnCap": "Per-payment limit: {{cap}}",
+    "tab": {
+      "orders": "Orders",
+      "ledger": "Ledger",
+      "vouchers": "Vouchers"
+    },
+    "kind": {
+      "gift_payment": "Gift payment",
+      "transfer": "Money + card",
+      "contribution": "Group contribution",
+      "auto_buy": "Group gift purchase",
+      "refund": "Refund",
+      "topup": "Top-up"
+    },
+    "noOrders": "No orders yet",
+    "noLedger": "No transactions yet",
+    "noVouchers": "You have no vouchers",
+    "vPercent": "{{value}}% off",
+    "vMax": "up to {{amount}}",
+    "vMin": "orders from {{amount}}",
+    "vNoStack": "can't combine with % vouchers",
+    "vGroupOnly": "group gifts only",
+    "expires": "Expires {{date}}",
+    "expiringSoon": "Expiring soon"
+  },
+  "orderDetail": {
+    "title": "Order details",
+    "notFound": "Order not found.",
+    "cancelled": "This order was cancelled. If it was paid, the money is back in your wallet.",
+    "timeline": "Status",
+    "delivery": "Delivery",
+    "slot": "Time slot",
+    "payment": "Payment",
+    "paidWith": "Paid from the demo wallet, confirmed with your PIN.",
+    "card": "Card",
+    "cardLocked": "The gift was delivered, so the card can't be edited any more.",
+    "editCardTitle": "Edit card for {{name}}"
   }
 }

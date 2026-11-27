@@ -6,11 +6,13 @@ import type {
   Card,
   ComposeCardRequest,
   DeliverySlot,
+  LedgerEntry,
   Occasion,
   Order,
   OrderItem,
   Recipient,
   UserProfile,
+  Voucher,
 } from '../shared/contracts'
 import { composeCardMock } from './cardWriterMock'
 
@@ -118,20 +120,53 @@ const occasions: Occasion[] = [
   { id: 'o-anniv-vy', recipientId: 'r-vy', type: 'anniversary', title: 'Kỷ niệm 2 năm với Vy', date: addDays(T, 40), recurring: false, reminderDaysBefore: 5 },
 ]
 
-const order = (o: Omit<Order, 'voucherIds' | 'subtotal' | 'discount' | 'shipping' | 'statusHistory' | 'status'>, discount = 0): Order => ({
+const atTime = (days: number, time: string) => `${addDays(T, days)}T${time}:00.000+07:00`
+
+// A delivered past order: paid and scheduled when placed, out for delivery and delivered the next morning
+const order = (
+  o: Omit<Order, 'voucherIds' | 'subtotal' | 'discount' | 'shipping' | 'statusHistory' | 'status' | 'createdAt'>,
+  days: number,
+  discount = 0,
+): Order => ({
   ...o,
-  voucherIds: [],
+  voucherIds: discount ? ['v-freeship20'] : [],
   subtotal: o.total + discount,
   discount,
   shipping: 0,
   status: 'delivered',
-  statusHistory: [{ status: 'delivered', at: o.createdAt }],
+  statusHistory: [
+    { status: 'paid', at: at(days) },
+    { status: 'scheduled', at: at(days) },
+    { status: 'out_for_delivery', at: atTime(days + 1, '08:10') },
+    { status: 'delivered', at: atTime(days + 1, '10:25') },
+  ],
+  createdAt: at(days),
 })
 
 const orders: Order[] = [
-  order({ id: 'ord-1', type: 'gift', recipientId: 'r-me', items: [{ productId: 'p-scarf', name: 'Khăn lụa tơ tằm', price: 650_000, quantity: 1 }], total: 650_000, createdAt: at(-362) }),
-  order({ id: 'ord-2', type: 'gift', recipientId: 'r-vy', items: [{ productId: 'p-matcha', name: 'Set matcha Uji', price: 420_000, quantity: 1 }], total: 420_000, createdAt: at(-38) }, 20_000),
-  order({ id: 'ord-3', type: 'gift', recipientId: 'r-tung', items: [{ productId: 'p-boardgame', name: 'E-voucher board game café', price: 300_000, quantity: 1 }], total: 300_000, createdAt: at(-75) }),
+  order({ id: 'ord-1', type: 'gift', recipientId: 'r-me', items: [{ productId: 'p-scarf', name: 'Khăn lụa tơ tằm', price: 650_000, quantity: 1 }], total: 650_000 }, -362),
+  order({ id: 'ord-2', type: 'gift', recipientId: 'r-vy', items: [{ productId: 'p-matcha', name: 'Set matcha Uji', price: 440_000, quantity: 1 }], total: 420_000 }, -38, 20_000),
+  order({ id: 'ord-3', type: 'gift', recipientId: 'r-tung', items: [{ productId: 'p-boardgame', name: 'E-voucher board game café', price: 300_000, quantity: 1 }], total: 300_000 }, -75),
+]
+
+// Khôi's ledger (seed/personas.md): 3 gift payments and a top-up, from a 6.250.000₫ start to 5.000.000₫
+const STARTING_BALANCE = 6_250_000
+const ledger: LedgerEntry[] = (() => {
+  const rows: Omit<LedgerEntry, 'balanceAfter'>[] = [
+    { id: 'l-1', kind: 'gift_payment', amount: -650_000, orderId: 'ord-1', note: 'Khăn lụa tơ tằm → Mẹ', createdAt: at(-362) },
+    { id: 'l-3', kind: 'gift_payment', amount: -300_000, orderId: 'ord-3', note: 'E-voucher board game café → Tùng', createdAt: at(-75) },
+    { id: 'l-2', kind: 'gift_payment', amount: -420_000, orderId: 'ord-2', note: 'Set matcha Uji → Vy', createdAt: at(-38) },
+    { id: 'l-4', kind: 'topup', amount: 120_000, note: 'Nạp tiền vào ví demo', createdAt: at(-10) },
+  ]
+  let balance = STARTING_BALANCE
+  return rows.map((r) => ({ ...r, balanceAfter: (balance += r.amount) })).reverse() // newest first
+})()
+
+const vouchers: Voucher[] = [
+  { id: 'v-tra15', code: 'TRA15', title: 'Giảm 15% trà & cà phê', type: 'percent', value: 15, maxDiscount: 100_000, minSpend: 300_000, scope: { category: 'tea_coffee' }, stackable: true, expiresAt: at(30) },
+  { id: 'v-freeship20', code: 'FREESHIP20', title: 'Miễn phí giao hàng', type: 'free_ship', value: 20_000, minSpend: 0, scope: {}, stackable: true, expiresAt: at(60) },
+  { id: 'v-bday50', code: 'BDAY50', title: 'Giảm 50.000₫ quà sinh nhật', type: 'fixed', value: 50_000, minSpend: 400_000, scope: {}, stackable: false, expiresAt: at(20) },
+  { id: 'v-cake10', code: 'CAKE10', title: 'Giảm 10% bánh kem', type: 'percent', value: 10, minSpend: 0, scope: { category: 'cakes' }, stackable: true, expiresAt: at(2) },
 ]
 
 // Cards created by the agent mock's card flow (the real ones come from request_approval, B2.4). Kept in
@@ -214,6 +249,8 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
   },
   'GET /occasions': () => occasions,
   'GET /orders': () => orders,
+  'GET /ledger': () => ledger,
+  'GET /vouchers': () => vouchers,
   'GET /orders/:id': ({ id }) => {
     const o = orders.find((x) => x.id === id)
     if (!o) throw fail(404, 'not_found')
@@ -231,6 +268,16 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
     me.walletBalance -= o.total
     me.monthSpent += o.total
     const now = new Date().toISOString()
+    const who = recipients.find((r) => r.id === o.recipientId)?.name
+    ledger.unshift({
+      id: `l-${o.id}`,
+      kind: 'gift_payment',
+      amount: -o.total,
+      balanceAfter: me.walletBalance,
+      orderId: o.id,
+      note: `${o.items.map((i) => i.name).join(', ')}${who ? ` → ${who}` : ''}`,
+      createdAt: now,
+    })
     o.status = o.deliverySlot ? 'scheduled' : 'paid'
     o.statusHistory.push({ status: 'paid', at: now })
     if (o.deliverySlot) o.statusHistory.push({ status: 'scheduled', at: now })

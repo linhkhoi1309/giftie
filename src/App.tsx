@@ -7,8 +7,10 @@ import AgentPage from './pages/Agent'
 import Home from './pages/Home'
 import LoginPage from './pages/Login'
 import PeoplePage from './pages/People'
+import OrderDetailPage from './pages/OrderDetail'
 import PersonDetailPage from './pages/PersonDetail'
 import PublicCardPage from './pages/PublicCard'
+import WalletPage from './pages/Wallet'
 import {
   CalendarPage,
   GroupContributePage,
@@ -16,7 +18,6 @@ import {
   InboxPage,
   NotFoundPage,
   SettingsPage,
-  WalletPage,
 } from './pages/Stubs'
 
 const DevCardsPage = import.meta.env.DEV ? lazy(() => import('./pages/DevCards')) : null
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="settings" element={<SettingsPage />} />
           <Route path="people" element={<PeoplePage />} />
           <Route path="people/:id" element={<PersonDetailPage />} />
+          <Route path="orders/:id" element={<OrderDetailPage />} />
         </Route>
       </Route>
       <Route element={<BareShell />}>

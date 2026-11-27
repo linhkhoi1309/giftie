@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { formatShortDate } from '../../lib/dates'
 import { formatVnd } from '../../lib/format'
 import { useOrder } from '../../lib/queries'
+import { publicCardUrl, shareLink } from '../../lib/share'
 import type { OrderStatus } from '../../shared/contracts'
 
 // After payment (DESIGN.md §4.3): paid ✓ · delivery scheduled ✓ · card link, with View order and Share card.
@@ -14,15 +15,11 @@ export function StatusCard({ orderId, status, cardUrl }: { orderId: string; stat
   const [copied, setCopied] = useState(false)
   const slot = order.data?.deliverySlot
   const slug = order.data?.card?.publicSlug
-  const url = cardUrl ?? (slug ? `${window.location.origin}/c/${slug}` : undefined)
+  const url = cardUrl ?? (slug ? publicCardUrl(slug) : undefined)
 
   async function share() {
     if (!url) return
-    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-      await navigator.share({ url, title: t('status.shareTitle') }).catch(() => {})
-      return
-    }
-    await navigator.clipboard.writeText(url)
+    if ((await shareLink(url, t('status.shareTitle'))) !== 'copied') return
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
@@ -50,9 +47,8 @@ export function StatusCard({ orderId, status, cardUrl }: { orderId: string; stat
         {url && done(t('status.cardReady'))}
       </ul>
       <div className="flex gap-2">
-        {/* TODO(K3.3): /orders/:id once OrderDetail exists */}
         <Link
-          to="/wallet"
+          to={`/orders/${orderId}`}
           className="grid min-h-10 flex-1 place-items-center rounded-full border border-line bg-surface px-3 text-sm font-semibold"
         >
           {t('status.viewOrder')}

@@ -18,10 +18,6 @@ export function GroupsPage() {
   return <Placeholder title={t('tabs.groups')} task="K3.5" />
 }
 
-export function WalletPage() {
-  const { t } = useTranslation()
-  return <Placeholder title={t('tabs.wallet')} task="K3.2" />
-}
 
 export function InboxPage() {
   const { t } = useTranslation()

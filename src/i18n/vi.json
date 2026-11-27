@@ -273,5 +273,46 @@
     "output": "Kết quả",
     "safety": "Kiểm tra an toàn",
     "safetyNote": "Giftie không bao giờ tự chuyển tiền: mọi khoản thanh toán đều cần bạn xác nhận bằng PIN, và luôn được kiểm tra lại hạn mức ở máy chủ."
+  },
+  "wallet": {
+    "balance": "Số dư",
+    "monthSpent": "Đã chi tháng này",
+    "txnCap": "Hạn mức mỗi lần thanh toán: {{cap}}",
+    "tab": {
+      "orders": "Đơn hàng",
+      "ledger": "Lịch sử ví",
+      "vouchers": "Voucher"
+    },
+    "kind": {
+      "gift_payment": "Thanh toán quà",
+      "transfer": "Chuyển tiền kèm thiệp",
+      "contribution": "Góp quà nhóm",
+      "auto_buy": "Mua quà nhóm",
+      "refund": "Hoàn tiền",
+      "topup": "Nạp tiền"
+    },
+    "noOrders": "Chưa có đơn hàng nào",
+    "noLedger": "Chưa có giao dịch nào",
+    "noVouchers": "Bạn chưa có voucher nào",
+    "vPercent": "Giảm {{value}}%",
+    "vMax": "tối đa {{amount}}",
+    "vMin": "đơn từ {{amount}}",
+    "vNoStack": "không dùng chung voucher %",
+    "vGroupOnly": "chỉ cho quà nhóm",
+    "expires": "HSD {{date}}",
+    "expiringSoon": "Sắp hết hạn"
+  },
+  "orderDetail": {
+    "title": "Chi tiết đơn",
+    "notFound": "Không tìm thấy đơn hàng.",
+    "cancelled": "Đơn này đã huỷ. Nếu đã thanh toán, tiền đã được hoàn về ví.",
+    "timeline": "Trạng thái",
+    "delivery": "Giao hàng",
+    "slot": "Khung giờ",
+    "payment": "Thanh toán",
+    "paidWith": "Đã thanh toán bằng ví demo, xác nhận bằng PIN.",
+    "card": "Thiệp",
+    "cardLocked": "Quà đã giao nên thiệp không sửa được nữa.",
+    "editCardTitle": "Sửa thiệp cho {{name}}"
   }
 }
