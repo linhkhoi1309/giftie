@@ -14,10 +14,6 @@ export function CalendarPage() {
   return <Placeholder title={t('tabs.calendar')} task="K4.1" />
 }
 
-export function GroupsPage() {
-  const { t } = useTranslation()
-  return <Placeholder title={t('tabs.groups')} task="K3.5" />
-}
 
 
 export function InboxPage() {
@@ -102,7 +98,3 @@ export function NotFoundPage() {
 }
 
 
-export function GroupContributePage() {
-  const { t } = useTranslation()
-  return <Placeholder title={t('public.contribute')} task="K3.6" />
-}

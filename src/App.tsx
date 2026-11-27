@@ -4,6 +4,9 @@ import { AppShell, BareShell } from './components/shell/AppShell'
 import { RequireAuth } from './components/shell/RequireAuth'
 import { features } from './features'
 import AgentPage from './pages/Agent'
+import GroupContributePage from './pages/GroupContribute'
+import GroupFundDetailPage from './pages/GroupFundDetail'
+import GroupsPage from './pages/Groups'
 import Home from './pages/Home'
 import LoginPage from './pages/Login'
 import PeoplePage from './pages/People'
@@ -13,8 +16,6 @@ import PublicCardPage from './pages/PublicCard'
 import WalletPage from './pages/Wallet'
 import {
   CalendarPage,
-  GroupContributePage,
-  GroupsPage,
   InboxPage,
   NotFoundPage,
   SettingsPage,
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="people" element={<PeoplePage />} />
           <Route path="people/:id" element={<PersonDetailPage />} />
           <Route path="orders/:id" element={<OrderDetailPage />} />
+          {features.groupGifting && <Route path="groups/:id" element={<GroupFundDetailPage />} />}
         </Route>
       </Route>
       <Route element={<BareShell />}>

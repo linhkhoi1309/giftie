@@ -77,3 +77,9 @@ body {
     transform: translateY(24px) scale(0.96);
   }
 }
+/* Confetti (components/groups/Confetti.tsx) when a group fund reaches 100% */
+@keyframes confetti-fall {
+  to {
+    transform: translate3d(var(--dx), 110vh, 0) rotate(var(--rot));
+  }
+}

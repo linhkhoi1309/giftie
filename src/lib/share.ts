@@ -13,3 +13,4 @@ export async function shareLink(url: string, title: string): Promise<'shared' | 
 }
 
 export const publicCardUrl = (slug: string) => `${window.location.origin}/c/${slug}`
+export const fundShareUrl = (slug: string) => `${window.location.origin}/g/${slug}`

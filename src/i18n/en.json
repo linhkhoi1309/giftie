@@ -317,5 +317,100 @@
     "card": "Card",
     "cardLocked": "The gift was delivered, so the card can't be edited any more.",
     "editCardTitle": "Edit card for {{name}}"
+  },
+  "groups": {
+    "title": "Group gifts",
+    "new": "New group gift",
+    "newPrompt": "The team wants to chip in for our boss, 200k each, 10 people",
+    "empty": "No group gifts yet",
+    "active": "Collecting",
+    "completed": "Done",
+    "paidOf": "{{paid}}/{{members}} paid",
+    "deadline": "Deadline {{when}}",
+    "deadlineAt": "Deadline: {{when}}",
+    "overdue": "Overdue",
+    "needsApproval": "Waiting for your approval",
+    "notFound": "Group gift not found.",
+    "status": {
+      "collecting": "Collecting",
+      "reached": "100% reached",
+      "ordered": "Gift ordered",
+      "deadline_missed": "Deadline missed",
+      "extended": "Extended",
+      "downgraded": "Cheaper gift",
+      "refunded": "Refunded"
+    },
+    "shareAndQr": "Link & QR",
+    "shareLink": "Share link",
+    "shareSheetTitle": "Invite people to chip in",
+    "shareTitle": "Chip in: {{title}}",
+    "scanHint": "Scan to open the chip-in page. No app or login needed.",
+    "remind": "Remind {{count}}",
+    "demoTools": "Demo tools",
+    "simulate": "Simulate teammates",
+    "expireNow": "Expire now",
+    "viewDetail": "View fund details",
+    "approveCta": "Approve the plan with PIN",
+    "approveTitle": "Pre-approve the gift plan",
+    "approveButton": "Approve with PIN",
+    "approvePin": "Enter your PIN to approve",
+    "approveExplain": "When the fund reaches 100%, Giftie orders exactly these items if the total stays within {{max}}. If the price is higher, Giftie asks you again. Any surplus is refunded equally.",
+    "target": "Target",
+    "plan": "Gift plan",
+    "autoBuy": "At 100%, Giftie orders automatically (up to {{max}}, approved by {{name}} with PIN) and refunds the surplus.",
+    "contributors": "Contributors ({{paid}}/{{members}})",
+    "notPaid": "Not paid yet",
+    "reminded": "Reminded {{when}}",
+    "refunded": "Refunded",
+    "feed": "Activity",
+    "missedTitle": "The deadline has passed",
+    "missedBody": "Only {{collected}} of {{target}} was collected. What would you like to do?",
+    "action": {
+      "extend": {
+        "title": "📅 Extend by 2 days",
+        "body": "Keep the plan, remind everyone"
+      },
+      "downgrade": {
+        "title": "🔄 Buy a cheaper option",
+        "body": "Giftie picks a gift within the {{collected}} collected and refunds the rest"
+      },
+      "refund": {
+        "title": "↩️ Refund everyone",
+        "body": "Cancel the fund and return {{collected}}"
+      }
+    },
+    "error": {
+      "not_collecting": "This fund is no longer collecting.",
+      "not_approved": "Approve the plan first.",
+      "nothing_affordable": "No item fits the amount collected."
+    }
+  },
+  "contribute": {
+    "pageTitle": "Chip in: {{title}}",
+    "invite": "{{name}} invited you to chip in",
+    "for": "A gift for {{name}}",
+    "name": "Your name",
+    "namePlaceholder": "e.g. Hiếu",
+    "amount": "Amount",
+    "wish": "A wish for the group card (optional)",
+    "wishPlaceholder": "A few words for {{name}}…",
+    "pay": "Chip in {{amount}} with the demo wallet",
+    "demoNote": "Simulated payment, no real money moves.",
+    "thanks": "You chipped in {{amount}}. Thank you!",
+    "thanksBody": "{{name}} and Giftie will handle the rest. You'll get the group card and delivery updates.",
+    "closed": {
+      "reached": "The fund is at 100% and Giftie is ordering the gift. Thank you!",
+      "ordered": "The fund is complete and the gift is ordered. Thank you!",
+      "refunded": "This fund was cancelled and refunded.",
+      "default": "This fund is no longer collecting."
+    },
+    "notFound": "Group gift not found",
+    "notFoundBody": "The link may be wrong, or the fund is closed.",
+    "madeWith": "Group gifts made easy with Giftie",
+    "error": {
+      "invalid": "Enter your name and at least 10,000₫.",
+      "not_collecting": "This fund is no longer collecting.",
+      "unknown": "Couldn't chip in. Please try again."
+    }
   }
 }

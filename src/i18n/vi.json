@@ -317,5 +317,100 @@
     "card": "Thiệp",
     "cardLocked": "Quà đã giao nên thiệp không sửa được nữa.",
     "editCardTitle": "Sửa thiệp cho {{name}}"
+  },
+  "groups": {
+    "title": "Quà nhóm",
+    "new": "Quà nhóm mới",
+    "newPrompt": "Team muốn góp quà sinh nhật sếp, mỗi người 200k, 10 người",
+    "empty": "Chưa có quỹ quà nhóm nào",
+    "active": "Đang góp",
+    "completed": "Đã xong",
+    "paidOf": "{{paid}}/{{members}} người",
+    "deadline": "Hạn chót {{when}}",
+    "deadlineAt": "Hạn chót: {{when}}",
+    "overdue": "Quá hạn",
+    "needsApproval": "Chờ bạn duyệt kế hoạch",
+    "notFound": "Không tìm thấy quỹ này.",
+    "status": {
+      "collecting": "Đang góp",
+      "reached": "Đủ 100%",
+      "ordered": "Đã đặt quà",
+      "deadline_missed": "Hết hạn",
+      "extended": "Đã gia hạn",
+      "downgraded": "Đã đổi quà",
+      "refunded": "Đã hoàn tiền"
+    },
+    "shareAndQr": "Link & QR",
+    "shareLink": "Chia sẻ link",
+    "shareSheetTitle": "Mời mọi người góp",
+    "shareTitle": "Góp quà: {{title}}",
+    "scanHint": "Quét mã để mở trang góp quà, không cần cài app hay đăng nhập.",
+    "remind": "Nhắc {{count}} người",
+    "demoTools": "Công cụ demo",
+    "simulate": "Mô phỏng đồng nghiệp",
+    "expireNow": "Hết hạn ngay",
+    "viewDetail": "Xem chi tiết quỹ",
+    "approveCta": "Duyệt kế hoạch bằng PIN",
+    "approveTitle": "Duyệt trước kế hoạch quà",
+    "approveButton": "Duyệt bằng PIN",
+    "approvePin": "Nhập PIN để duyệt",
+    "approveExplain": "Khi quỹ đủ 100%, Giftie sẽ tự đặt đúng các món này nếu tổng không vượt {{max}}. Nếu giá cao hơn, Giftie sẽ hỏi lại bạn. Tiền thừa được hoàn đều cho mọi người.",
+    "target": "Mục tiêu",
+    "plan": "Kế hoạch quà",
+    "autoBuy": "Khi đủ 100%, Giftie tự đặt quà (tối đa {{max}}, {{name}} đã duyệt bằng PIN) và hoàn tiền thừa.",
+    "contributors": "Người góp ({{paid}}/{{members}})",
+    "notPaid": "Chưa góp",
+    "reminded": "Đã nhắc {{when}}",
+    "refunded": "Đã hoàn tiền",
+    "feed": "Hoạt động",
+    "missedTitle": "Quỹ đã hết hạn",
+    "missedBody": "Mới góp được {{collected}} / {{target}}. Bạn muốn xử lý thế nào?",
+    "action": {
+      "extend": {
+        "title": "📅 Gia hạn thêm 2 ngày",
+        "body": "Giữ kế hoạch, nhắc mọi người góp tiếp"
+      },
+      "downgrade": {
+        "title": "🔄 Mua phương án rẻ hơn",
+        "body": "Giftie chọn món trong {{collected}} đã góp, hoàn phần thừa"
+      },
+      "refund": {
+        "title": "↩️ Hoàn tiền cho mọi người",
+        "body": "Huỷ quỹ, trả lại {{collected}}"
+      }
+    },
+    "error": {
+      "not_collecting": "Quỹ không còn nhận góp.",
+      "not_approved": "Cần duyệt kế hoạch trước.",
+      "nothing_affordable": "Không có món nào vừa số tiền đã góp."
+    }
+  },
+  "contribute": {
+    "pageTitle": "Góp quà: {{title}}",
+    "invite": "{{name}} mời bạn góp quà",
+    "for": "Quà cho {{name}}",
+    "name": "Tên của bạn",
+    "namePlaceholder": "Ví dụ: Hiếu",
+    "amount": "Số tiền góp",
+    "wish": "Lời chúc cho thiệp chung (không bắt buộc)",
+    "wishPlaceholder": "Gửi {{name}} một câu chúc…",
+    "pay": "Góp {{amount}} bằng ví demo",
+    "demoNote": "Thanh toán mô phỏng, không trừ tiền thật.",
+    "thanks": "Đã góp {{amount}}. Cảm ơn bạn!",
+    "thanksBody": "{{name}} và Giftie sẽ lo phần còn lại. Bạn sẽ nhận được thiệp chung và trạng thái giao quà.",
+    "closed": {
+      "reached": "Quỹ đã đủ 100%, Giftie đang đặt quà. Cảm ơn bạn!",
+      "ordered": "Quỹ đã đủ và quà đã được đặt. Cảm ơn bạn!",
+      "refunded": "Quỹ này đã huỷ và hoàn tiền.",
+      "default": "Quỹ này không còn nhận góp."
+    },
+    "notFound": "Không tìm thấy quỹ",
+    "notFoundBody": "Link có thể đã sai hoặc quỹ đã đóng.",
+    "madeWith": "Gom quà nhóm dễ dàng với Giftie",
+    "error": {
+      "invalid": "Nhập tên và số tiền từ 10.000₫ nhé.",
+      "not_collecting": "Quỹ không còn nhận góp.",
+      "unknown": "Chưa góp được. Thử lại nhé."
+    }
   }
 }

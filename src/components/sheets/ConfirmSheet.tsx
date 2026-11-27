@@ -6,12 +6,10 @@ import { ApiFailure, api } from '../../lib/api'
 import { formatShortDate } from '../../lib/dates'
 import { formatVnd } from '../../lib/format'
 import { useMe, useOrder, useRecipient } from '../../lib/queries'
-import demo from '../../shared/demo-accounts.json'
 import type { ApiResponse } from '../../shared/contracts'
 import { ErrorState, SkeletonList } from '../shell/States'
+import { PIN_LENGTH, PinField } from './PinField'
 import { Sheet } from './Sheet'
-
-const PIN_LENGTH = 6
 
 type PaidOrder = ApiResponse<'POST /orders/:id/approve'>
 
@@ -158,46 +156,16 @@ function Confirm({ onClose, orderId, onPaid }: ConfirmSheetProps) {
           )}
 
           {!blocked && (
-            <div className="flex flex-col items-center gap-2 pt-1">
-              <label htmlFor="pin" className="text-sm font-semibold">
-                {t('confirm.enterPin')}
-              </label>
-              <div className="relative">
-                <div className="flex gap-2" aria-hidden>
-                  {Array.from({ length: PIN_LENGTH }, (_, i) => (
-                    <span
-                      key={i}
-                      className={`grid size-11 place-items-center rounded-xl border text-xl ${
-                        i === pin.length ? 'border-brand' : 'border-line'
-                      }`}
-                    >
-                      {i < pin.length ? '•' : ''}
-                    </span>
-                  ))}
-                </div>
-                <input
-                  ref={pinRef}
-                  id="pin"
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  autoFocus
-                  maxLength={PIN_LENGTH}
-                  value={pin}
-                  onChange={(e) => {
-                    setPin(e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH))
-                    if (approve.isError) approve.reset()
-                  }}
-                  className="absolute inset-0 opacity-0"
-                />
-              </div>
-              {errorCode && (
-                <p role="alert" className="text-center text-sm text-danger">
-                  {t(`confirm.error.${errorCode}`, { defaultValue: t('confirm.error.unknown') })}
-                </p>
-              )}
-              <p className="text-xs text-muted">{t('confirm.demoPin', { pin: demo.pin })}</p>
-            </div>
+            <PinField
+              ref={pinRef}
+              label={t('confirm.enterPin')}
+              value={pin}
+              onChange={(v) => {
+                setPin(v)
+                if (approve.isError) approve.reset()
+              }}
+              error={errorCode && t(`confirm.error.${errorCode}`, { defaultValue: t('confirm.error.unknown') })}
+            />
           )}
         </form>
       )}

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { Occasion, OccasionType } from '../shared/contracts'
+import type { Occasion, OccasionType, FundStatus } from '../shared/contracts'
 import { api } from './api'
 import { daysBetween, nextOccurrence } from './dates'
 
@@ -17,6 +17,17 @@ export const useOrder = (id: string) =>
 export const useOrders = () => useQuery({ queryKey: ['orders'], queryFn: () => api('GET /orders') })
 export const useLedger = () => useQuery({ queryKey: ['ledger'], queryFn: () => api('GET /ledger') })
 export const useVouchers = () => useQuery({ queryKey: ['vouchers'], queryFn: () => api('GET /vouchers') })
+export const useFunds = () => useQuery({ queryKey: ['funds'], queryFn: () => api('GET /funds') })
+// While a fund is collecting (teammates paying, simulate running, auto-buy pending) the detail polls, so the
+// progress bar and feed move live without websockets.
+const LIVE: FundStatus[] = ['collecting', 'reached', 'extended']
+export const useFund = (id: string) =>
+  useQuery({
+    queryKey: ['funds', id],
+    queryFn: () => api('GET /funds/:id', { params: { id } }),
+    enabled: !!id,
+    refetchInterval: (q) => (q.state.data && LIVE.includes(q.state.data.fund.status) ? 1500 : false),
+  })
 export const useOccasions = () => useQuery({ queryKey: ['occasions'], queryFn: () => api('GET /occasions') })
 
 export const occasionIcon: Record<OccasionType, string> = {

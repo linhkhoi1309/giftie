@@ -17,3 +17,14 @@ export function formatVndShort(amount: number): string {
 export function formatSeconds(ms: number, lang: string): string {
   return (ms / 1000).toLocaleString(lang === 'en' ? 'en-GB' : 'vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 }
+
+// "3 phút trước" / "in 18 hours": feed items, reminders and deadlines
+export function formatRelative(iso: string, lang: string, nowMs = Date.now()): string {
+  const diff = new Date(iso).getTime() - nowMs
+  const abs = Math.abs(diff)
+  const rtf = new Intl.RelativeTimeFormat(lang === 'en' ? 'en' : 'vi', { numeric: 'auto' })
+  if (abs < 60_000) return rtf.format(0, 'second')
+  if (abs < 3_600_000) return rtf.format(Math.round(diff / 60_000), 'minute')
+  if (abs < 86_400_000) return rtf.format(Math.round(diff / 3_600_000), 'hour')
+  return rtf.format(Math.round(diff / 86_400_000), 'day')
+}

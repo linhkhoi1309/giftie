@@ -1,6 +1,7 @@
 import type { AgentEvent, AgentRequest, DeliverySlot, UiBlock } from '../shared/contracts'
 import { addDays, toIsoDate } from '../lib/dates'
 import { createPendingOrderMock, rememberCardMock } from './apiMock'
+import { createFundMock } from './fundsMock'
 import { composeCardMock } from './cardWriterMock'
 
 // Scripted agent used while VITE_AGENT_URL is unset (PLAN.md K1.4). It follows Khôi's persona (seed/personas.md)
@@ -11,6 +12,7 @@ import { composeCardMock } from './cardWriterMock'
 //   "thiệp" / "lục bát" / "card" → card flow: compose_card → card preview with 3 lục bát options
 //   "giờ giao"          → slot picker; picking a slot ("Giao …, 9:00–11:00") → approval card (pending order)
 //   "3 triệu"           → the same for a 3.2M gift, whose approval is over the per-payment cap
+//   "góp" / "nhóm" / "team" → create_group_fund → group fund card (needs PIN pre-approval); "cưới" = wedding fund
 //   anything else       → the solo gift flow: steps → text → 3 gift options → price breakdown
 
 type Scripted = { delay: number; event: AgentEvent }
@@ -151,6 +153,67 @@ function script(req: AgentRequest): Scripted[] {
             total: order.total,
             withinCap,
             capReason: withinCap ? undefined : 'Vượt hạn mức mỗi lần thanh toán (2.000.000₫)',
+          },
+        },
+      },
+      { delay: 100, event: { type: 'done', conversationId } },
+    ]
+  }
+
+  if (text.includes('góp') || text.includes('nhóm') || text.includes('team') || text.includes('chip in')) {
+    const wedding = text.includes('cưới') || text.includes('wedding')
+    const fund = wedding
+      ? createFundMock({
+          title: 'Mừng cưới Hải 💍',
+          recipientId: 'r-hai',
+          recipientName: 'Hải',
+          perPerson: 300_000,
+          members: ['Bạn', 'Long', 'Vy', 'Thắng', 'Hoa', 'Nam', 'Quyên', 'Sơn'],
+          plan: [
+            { productId: 'p-airfryer', name: 'Nồi chiên không dầu cao cấp', price: 1_890_000, quantity: 1 },
+            { productId: 'p-flower-basket', name: 'Lẵng hoa cưới', price: 450_000, quantity: 1 },
+          ],
+          planSummary: 'Nồi chiên không dầu + lẵng hoa cưới + thiệp chung',
+        })
+      : createFundMock({
+          title: 'Sinh nhật sếp 🎂',
+          recipientId: 'r-minh',
+          recipientName: 'Anh Minh',
+          perPerson: 200_000,
+          members: ['Bạn', 'Quang', 'Mai', 'Đức', 'Trang', 'Phong', 'Hiếu', 'Ngọc', 'Bình', 'Tâm'],
+          plan: [
+            { productId: 'p-coffee-box', name: 'Hộp quà cà phê specialty', price: 780_000, quantity: 1 },
+            { productId: 'p-hydration-vest', name: 'Áo vest nước chạy bộ', price: 1_000_000, quantity: 1 },
+          ],
+          planSummary: 'Hộp cà phê specialty + áo vest nước chạy bộ + thiệp chung',
+        })
+    const members = wedding ? 8 : 10
+    return [
+      ...steps([
+        ['get_recipient', `Nhớ lại hồ sơ của ${wedding ? 'Hải' : 'anh Minh'}`, 400, wedding ? 'Hải' : 'Anh Minh', wedding ? 'Bạn thân · thích đồ handmade, cầu lông' : 'Thích cà phê specialty, vừa chạy half-marathon'],
+        ['search_catalog', 'Chọn quà trong tổng quỹ', 700, `ngân sách ≤ ${(fund.targetAmount / 1000).toLocaleString('vi-VN')}k · quà nhóm`, '2 món phù hợp'],
+        ['create_group_fund', 'Tạo quỹ góp quà', 500, `${members} người × ${(fund.targetAmount / members / 1000).toLocaleString('vi-VN')}k`, `Quỹ ${fund.publicSlug} · chờ bạn duyệt`],
+      ]),
+      {
+        delay: 300,
+        event: {
+          type: 'message',
+          text: `Mình đã lên kế hoạch: ${fund.giftPlan.summary.toLowerCase()}. Bạn duyệt kế hoạch và mức chi tối đa bằng PIN một lần; khi đủ 100%, mình tự đặt quà, không cần hỏi lại.`,
+        },
+      },
+      {
+        delay: 200,
+        event: {
+          type: 'ui',
+          block: {
+            blockId: `b-fund-${fund.id}`,
+            kind: 'group_fund',
+            fundId: fund.id,
+            title: fund.title,
+            collected: fund.collected,
+            target: fund.targetAmount,
+            shareUrl: `/g/${fund.publicSlug}`,
+            deadline: fund.deadline,
           },
         },
       },

@@ -5,6 +5,7 @@ import type {
   ApiRoute,
   Card,
   ComposeCardRequest,
+  DeadlineAction,
   DeliverySlot,
   LedgerEntry,
   Occasion,
@@ -15,6 +16,7 @@ import type {
   Voucher,
 } from '../shared/contracts'
 import { composeCardMock } from './cardWriterMock'
+import * as funds from './fundsMock'
 
 // Answers REST routes with Khôi's persona (seed/personas.md) while the backend routes don't exist yet.
 // Enabled with VITE_MOCK_API=true (see .env.example). Dates are relative to today, like the real seed.
@@ -250,6 +252,24 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
   'GET /occasions': () => occasions,
   'GET /orders': () => orders,
   'GET /ledger': () => ledger,
+  'GET /funds': () => funds.listFunds(),
+  'GET /funds/:id': ({ id }) => funds.getFund(id),
+  'POST /funds/:id/remind': ({ id }) => funds.remindUnpaid(id),
+  'POST /funds/:id/simulate': ({ id }) => funds.simulateTeammates(id),
+  'POST /funds/:id/expire': ({ id }) => funds.expireFund(id),
+  'POST /funds/:id/deadline-action': ({ id }, body) => {
+    const b = body as { action: DeadlineAction; newDeadline?: string }
+    return funds.deadlineAction(id, b.action, b.newDeadline)
+  },
+  'POST /funds/:id/approve': ({ id }, body) => {
+    const b = body as { pin: string; approvedMaxPrice: number }
+    return funds.approveFund(id, b.pin, b.approvedMaxPrice)
+  },
+  'GET /public/funds/:slug': ({ slug }) => funds.getPublicFund(slug),
+  'POST /public/funds/:slug/contribute': ({ slug }, body) => {
+    const b = body as { name: string; amount: number; wish?: string }
+    return funds.contribute(slug, b.name, b.amount, b.wish)
+  },
   'GET /vouchers': () => vouchers,
   'GET /orders/:id': ({ id }) => {
     const o = orders.find((x) => x.id === id)
@@ -312,7 +332,12 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
 }
 
 // The writer takes a moment in real life too; keeps the studio's loading state visible
-const slow: Partial<Record<ApiRoute, number>> = { 'POST /cards/compose': 900, 'POST /orders/:id/approve': 700 }
+const slow: Partial<Record<ApiRoute, number>> = {
+  'POST /cards/compose': 900,
+  'POST /orders/:id/approve': 700,
+  'POST /public/funds/:slug/contribute': 700,
+  'POST /funds/:id/approve': 700,
+}
 
 export async function mockApi<R extends ApiRoute>(
   route: R,
