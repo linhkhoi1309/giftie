@@ -45,9 +45,41 @@
   },
   "settings": {
     "language": "Language",
-    "more": "Limits and demo tools",
     "signedInAs": "Signed in as {{name}} ({{username}})",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "account": "Account",
+    "limits": "Limits",
+    "limit": {
+      "txnCap": "Per-payment limit",
+      "monthlyCap": "Monthly spending limit",
+      "monthlyGiftBudget": "Monthly gift budget"
+    },
+    "limitHelp": {
+      "txnCap": "Giftie never lets a single payment above this go through, even with the right PIN.",
+      "monthlyCap": "Total for gifts, money + card transfers and group contributions in a month.",
+      "monthlyGiftBudget": "A planning number: Giftie warns you when you're heading over, but doesn't block payments."
+    },
+    "limitCurrent": "Current",
+    "limitCustom": "Or enter an amount (₫)",
+    "limitPin": "Raising a limit needs your PIN",
+    "limitSave": "Save {{amount}}",
+    "limitsNote": "Raising a payment limit always needs your PIN; lowering it doesn’t.",
+    "spentThisMonth": "{{amount}} spent this month",
+    "languageHelp": "The app's language and Giftie's replies",
+    "demoTools": "Demo tools",
+    "timeMachine": "Time machine",
+    "demoToday": "Demo date: {{date}}",
+    "offset_one": "+{{count}} day",
+    "offset_other": "+{{count}} days",
+    "jumpNext": "Jump to 7 days before the next occasion",
+    "plusDay": "+1 day",
+    "backToToday": "Back to today",
+    "timeMachineHelp": "Due reminders show up in the Inbox; deliveries and group deadlines follow the demo date.",
+    "resetData": "Reset demo data",
+    "resetHelp": "Puts this account back to its starting state: orders, wallet, group funds and the demo date.",
+    "resetConfirm": "Reset now",
+    "resetting": "Resetting…",
+    "cancel": "Cancel"
   },
   "login": {
     "title": "Log in",

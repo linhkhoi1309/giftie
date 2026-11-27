@@ -15,11 +15,9 @@ import PeoplePage from './pages/People'
 import OrderDetailPage from './pages/OrderDetail'
 import PersonDetailPage from './pages/PersonDetail'
 import PublicCardPage from './pages/PublicCard'
+import SettingsPage from './pages/Settings'
 import WalletPage from './pages/Wallet'
-import {
-  NotFoundPage,
-  SettingsPage,
-} from './pages/Stubs'
+import NotFoundPage from './pages/NotFound'
 
 const DevCardsPage = import.meta.env.DEV ? lazy(() => import('./pages/DevCards')) : null
 

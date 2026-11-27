@@ -147,7 +147,7 @@ function Confirm({ onClose, orderId, onPaid }: ConfirmSheetProps) {
           {blocked ? (
             <div role="alert" className="flex flex-col gap-1 rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-danger">
               <span className="font-semibold">⛔ {blocked}</span>
-              <Link to="/settings" className="font-semibold underline">
+              <Link to="/settings#limits" className="font-semibold underline">
                 {t('confirm.changeLimit')}
               </Link>
             </div>

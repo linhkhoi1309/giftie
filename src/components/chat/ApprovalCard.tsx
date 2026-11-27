@@ -37,7 +37,7 @@ export function ApprovalCard({ block }: { block: ApprovalBlock }) {
       ) : (
         <p className="text-sm text-danger">
           <span className="font-semibold">⛔ {block.capReason ?? t('approval.overCap')}</span>{' '}
-          <Link to="/settings" className="font-semibold underline">
+          <Link to="/settings#limits" className="font-semibold underline">
             {t('confirm.changeLimit')}
           </Link>
         </p>

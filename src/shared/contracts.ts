@@ -401,7 +401,11 @@ export interface ApiRoutes {
 
   // --- profile, wallet, ledger ---
   'GET /me': { req: void; res: UserProfile }
-  'PATCH /me': { req: Partial<Pick<UserProfile, 'language' | 'txnCap' | 'monthlyCap' | 'monthlyGiftBudget' | 'onboarded'>>; res: UserProfile }
+  // Raising txnCap or monthlyCap needs `pin` (403 wrong_pin); lowering them, the gift budget and language don't
+  'PATCH /me': {
+    req: Partial<Pick<UserProfile, 'language' | 'txnCap' | 'monthlyCap' | 'monthlyGiftBudget' | 'onboarded'>> & { pin?: string }
+    res: UserProfile
+  }
   'GET /ledger': { req: void; res: LedgerEntry[] }
   'GET /vouchers': { req: void; res: Voucher[] }
   'POST /wallet/topup/momo': { req: { amount: number }; res: { payUrl: string; orderId: string } }

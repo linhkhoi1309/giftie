@@ -286,6 +286,54 @@ type Handler = (params: Record<string, string>, body: unknown) => unknown
 
 const handlers: Partial<Record<ApiRoute, Handler>> = {
   'GET /me': () => me,
+  'PATCH /me': (_, body) => {
+    const { pin, ...changes } = body as Partial<UserProfile> & { pin?: string }
+    const raising =
+      (changes.txnCap !== undefined && changes.txnCap > me.txnCap) ||
+      (changes.monthlyCap !== undefined && changes.monthlyCap > me.monthlyCap)
+    if (raising && pin !== demo.pin) throw fail(403, 'wrong_pin')
+    Object.assign(me, changes)
+    return me
+  },
+  // Time machine (PLAN.md §4.4): shifts the user's "today"; jumping fires the reminder that would be due
+  'POST /demo/time': (_, body) => {
+    const { action } = body as { action: 'jump_next_occasion' | 'plus_day' | 'reset' }
+    if (action === 'reset') me.timeOffsetDays = 0
+    else if (action === 'plus_day') me.timeOffsetDays += 1
+    else {
+      const next = occasions
+        .map((o) => ({ o, date: nextOccurrence(o.date, me.today, o.recurring) }))
+        .map((x) => ({ ...x, left: daysBetween(me.today, x.date) }))
+        .filter((x) => x.left > 7)
+        .sort((a, b) => a.left - b.left)[0]
+      if (next) {
+        me.timeOffsetDays += next.left - 7
+        const person = recipients.find((r) => r.id === next.o.recipientId)
+        notifications.push({
+          id: `n-jump-${Date.now()}`,
+          type: 'reminder',
+          title: `${next.o.title} còn 7 ngày`,
+          body: person ? `Giftie nhớ ${person.interests.slice(0, 2).join(', ')}. Lên kế hoạch quà nhé?` : 'Lên kế hoạch quà nhé?',
+          link: person
+            ? planGiftLink(person, { id: next.o.id, title: next.o.title }, `Giúp mình lên kế hoạch quà ${next.o.title.toLowerCase()}`)
+            : '/calendar',
+          read: false,
+          createdAt: new Date().toISOString(),
+        })
+      }
+    }
+    me.today = addDays(T, me.timeOffsetDays)
+    return me
+  },
+  'POST /demo/reset': () => {
+    funds.resetFundsMock()
+    try {
+      localStorage.removeItem('giftie-mock-cards')
+    } catch {
+      // nothing stored
+    }
+    return me // the page reloads, which resets the rest of this in-memory mock
+  },
   'GET /recipients': () => recipients,
   'GET /recipients/:id': ({ id }) => {
     const r = recipients.find((x) => x.id === id)
@@ -297,8 +345,8 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
   'GET /insights/budget': () => {
     const typical: Record<string, number> = { mother: 500_000, father: 500_000, partner: 600_000, mentor: 400_000, friend: 300_000 }
     const upcomingOccasions = occasions
-      .map((o) => ({ o, date: nextOccurrence(o.date, T, o.recurring) }))
-      .filter(({ date }) => daysBetween(T, date) >= 0 && daysBetween(T, date) <= 30)
+      .map((o) => ({ o, date: nextOccurrence(o.date, me.today, o.recurring) }))
+      .filter(({ date }) => daysBetween(me.today, date) >= 0 && daysBetween(me.today, date) <= 30)
       .map(({ o, date }) => ({
         occasionId: o.id,
         title: o.title,

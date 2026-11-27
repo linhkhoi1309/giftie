@@ -45,9 +45,41 @@
   },
   "settings": {
     "language": "Ngôn ngữ",
-    "more": "Hạn mức và công cụ demo",
     "signedInAs": "Đang đăng nhập: {{name}} ({{username}})",
-    "signOut": "Đăng xuất"
+    "signOut": "Đăng xuất",
+    "account": "Tài khoản",
+    "limits": "Hạn mức",
+    "limit": {
+      "txnCap": "Hạn mức mỗi lần thanh toán",
+      "monthlyCap": "Hạn mức chi mỗi tháng",
+      "monthlyGiftBudget": "Ngân sách quà mỗi tháng"
+    },
+    "limitHelp": {
+      "txnCap": "Giftie không bao giờ cho thanh toán một đơn vượt mức này, kể cả khi bạn nhập đúng PIN.",
+      "monthlyCap": "Tổng chi cho quà, chuyển tiền kèm thiệp và góp quỹ trong một tháng.",
+      "monthlyGiftBudget": "Con số để lên kế hoạch: Giftie cảnh báo khi dự kiến vượt, nhưng không chặn thanh toán."
+    },
+    "limitCurrent": "Hiện tại",
+    "limitCustom": "Hoặc nhập số khác (₫)",
+    "limitPin": "Tăng hạn mức cần nhập PIN",
+    "limitSave": "Lưu {{amount}}",
+    "limitsNote": "Tăng hạn mức thanh toán luôn cần PIN; giảm thì không.",
+    "spentThisMonth": "Tháng này đã chi {{amount}}",
+    "languageHelp": "Ngôn ngữ ứng dụng và câu trả lời của Giftie",
+    "demoTools": "Công cụ demo",
+    "timeMachine": "Cỗ máy thời gian",
+    "demoToday": "Hôm nay trong demo: {{date}}",
+    "offset_one": "+{{count}} ngày",
+    "offset_other": "+{{count}} ngày",
+    "jumpNext": "Đến 7 ngày trước dịp tới",
+    "plusDay": "+1 ngày",
+    "backToToday": "Về hôm nay",
+    "timeMachineHelp": "Nhắc nhở đến hạn sẽ hiện trong Hộp thư, trạng thái giao quà và hạn chót quỹ nhóm chạy theo ngày demo.",
+    "resetData": "Đặt lại dữ liệu demo",
+    "resetHelp": "Đưa tài khoản này về trạng thái ban đầu: đơn hàng, ví, quỹ nhóm và ngày demo.",
+    "resetConfirm": "Đặt lại ngay",
+    "resetting": "Đang đặt lại…",
+    "cancel": "Huỷ"
   },
   "login": {
     "title": "Đăng nhập",
