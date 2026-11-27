@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { ApproveFundSheet } from '../components/groups/ApproveFundSheet'
 import { Confetti } from '../components/groups/Confetti'
 import { FundProgress } from '../components/groups/FundProgress'
@@ -12,6 +12,7 @@ import { PageHeader } from '../components/shell/TopBar'
 import { features } from '../features'
 import { ApiFailure, api } from '../lib/api'
 import { formatRelative, formatVnd } from '../lib/format'
+import { agentLink } from '../lib/links'
 import { useFund } from '../lib/queries'
 import { useCelebrate } from '../lib/useCelebrate'
 import { useNow } from '../lib/useNow'
@@ -105,7 +106,17 @@ export default function GroupFundDetailPage() {
   return (
     <>
       {celebrate && <Confetti />}
-      <PageHeader title={t('groups.title')} />
+      <PageHeader
+        title={t('groups.title')}
+        action={
+          <Link
+            to={agentLink({ fund: { id: f.id, title: f.title } })}
+            className="mr-1 flex h-9 shrink-0 items-center rounded-full border border-brand/30 px-3 text-sm font-semibold text-brand hover:bg-brand-soft"
+          >
+            ✨ {t('groups.askGiftie')}
+          </Link>
+        }
+      />
       <div className="flex flex-col gap-5 p-4">
         <section className="flex flex-col gap-3 rounded-[var(--radius-card)] bg-surface p-4 shadow-card">
           <div className="flex items-start justify-between gap-3">

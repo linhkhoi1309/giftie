@@ -61,11 +61,3 @@ export function upcoming(occasions: Occasion[], today: string): UpcomingOccasion
     .filter((o) => o.daysLeft >= 0)
     .sort((a, b) => a.daysLeft - b.daysLeft)
 }
-
-// Deep link that opens the Agent with this person (and occasion) attached as context (DESIGN.md §3).
-export function planGiftLink(recipient: { id: string; name: string }, occasion?: { id: string; title: string }, message?: string) {
-  const p = new URLSearchParams({ recipientId: recipient.id, label: recipient.name })
-  if (occasion) p.set('occasionId', occasion.id)
-  if (message) p.set('q', message)
-  return `/agent?${p}`
-}

@@ -398,7 +398,8 @@
       "not_collecting": "Quỹ không còn nhận góp.",
       "not_approved": "Cần duyệt kế hoạch trước.",
       "nothing_affordable": "Không có món nào vừa số tiền đã góp."
-    }
+    },
+    "askGiftie": "Hỏi Giftie"
   },
   "contribute": {
     "pageTitle": "Góp quà: {{title}}",

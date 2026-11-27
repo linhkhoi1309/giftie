@@ -5,6 +5,7 @@ import { FundStatusChip } from '../components/groups/FundStatusChip'
 import { EmptyState, ErrorState, SkeletonList } from '../components/shell/States'
 import { formatRelative } from '../lib/format'
 import { useFunds } from '../lib/queries'
+import { askLink } from '../lib/links'
 import { useNow } from '../lib/useNow'
 import type { FundStatus, GroupFund } from '../shared/contracts'
 
@@ -17,7 +18,7 @@ export default function GroupsPage() {
 
   const newGift = (
     <Link
-      to={`/agent?q=${encodeURIComponent(t('groups.newPrompt'))}`}
+      to={askLink(t('groups.newPrompt'))}
       className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-raised"
     >
       + {t('groups.new')}

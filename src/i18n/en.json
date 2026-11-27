@@ -398,7 +398,8 @@
       "not_collecting": "This fund is no longer collecting.",
       "not_approved": "Approve the plan first.",
       "nothing_affordable": "No item fits the amount collected."
-    }
+    },
+    "askGiftie": "Ask Giftie"
   },
   "contribute": {
     "pageTitle": "Chip in: {{title}}",

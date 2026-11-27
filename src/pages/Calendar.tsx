@@ -6,7 +6,8 @@ import { ErrorState, SkeletonList } from '../components/shell/States'
 import { addDays, dateInMonth, daysBetween, monthGrid, parseDate } from '../lib/dates'
 import { lowerFirst } from '../lib/format'
 import { holidays } from '../lib/holidays'
-import { occasionIcon, planGiftLink, useMe, useOccasions, useRecipients } from '../lib/queries'
+import { occasionIcon, useMe, useOccasions, useRecipients } from '../lib/queries'
+import { askLink, planGiftLink } from '../lib/links'
 import { useDaysLeftLabel } from '../lib/useDaysLeftLabel'
 import type { OccasionType } from '../shared/contracts'
 
@@ -57,7 +58,7 @@ export default function CalendarPage() {
       holiday: false,
       link: person
         ? planGiftLink(person, o, t('people.planMessageOccasion', { occasion: lowerFirst(o.title) }))
-        : `/agent?q=${encodeURIComponent(t('calendar.holidayPrompt', { title: lowerFirst(o.title) }))}`,
+        : askLink(t('calendar.holidayPrompt', { title: lowerFirst(o.title) })),
     })
   }
   for (const h of holidays) {
@@ -70,7 +71,7 @@ export default function CalendarPage() {
       type: h.type,
       title,
       holiday: true,
-      link: `/agent?q=${encodeURIComponent(t('calendar.holidayPrompt', { title }))}`,
+      link: askLink(t('calendar.holidayPrompt', { title })),
     })
   }
   items.sort((a, b) => a.date.localeCompare(b.date) || Number(a.holiday) - Number(b.holiday))

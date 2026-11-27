@@ -16,6 +16,12 @@ export function Composer({
 }) {
   const { t } = useTranslation()
   const [text, setText] = useState(initialText)
+  // A new deep link while the Agent is already open replaces the text; removing the chip ('' ) keeps what was typed
+  const [lastInitial, setLastInitial] = useState(initialText)
+  if (initialText !== lastInitial) {
+    setLastInitial(initialText)
+    if (initialText) setText(initialText)
+  }
   const ref = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
@@ -38,6 +44,7 @@ export function Composer({
       <div className="flex items-end gap-2">
         <textarea
           ref={ref}
+          autoFocus // DESIGN.md §4.2: "Ask Giftie" opens the Agent with the keyboard up
           rows={1}
           value={text}
           onChange={(e) => setText(e.target.value)}

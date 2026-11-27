@@ -5,16 +5,8 @@ import { SparklesIcon } from '../components/shell/icons'
 import { features } from '../features'
 import { formatVnd, formatVndShort, lowerFirst } from '../lib/format'
 import { upcomingHolidays } from '../lib/holidays'
-import {
-  occasionIcon,
-  planGiftLink,
-  upcoming,
-  useBudgetInsight,
-  useMe,
-  useOccasions,
-  useOrders,
-  useRecipients,
-} from '../lib/queries'
+import { occasionIcon, upcoming, useBudgetInsight, useMe, useOccasions, useOrders, useRecipients } from '../lib/queries'
+import { askLink, planGiftLink } from '../lib/links'
 import { useDaysLeftLabel } from '../lib/useDaysLeftLabel'
 
 const UPCOMING_DAYS = 60
@@ -98,7 +90,7 @@ function Upcoming() {
           daysLeft: o.daysLeft,
           link: person
             ? planGiftLink(person, o, t('people.planMessageOccasion', { occasion: lowerFirst(o.title) }))
-            : `/agent?q=${encodeURIComponent(t('calendar.holidayPrompt', { title: lowerFirst(o.title) }))}`,
+            : askLink(t('calendar.holidayPrompt', { title: lowerFirst(o.title) })),
         }
       }),
     ...upcomingHolidays(today, UPCOMING_DAYS).map((h) => {
@@ -109,7 +101,7 @@ function Upcoming() {
         title,
         sub: t('calendar.holiday'),
         daysLeft: h.daysLeft,
-        link: `/agent?q=${encodeURIComponent(t('calendar.holidayPrompt', { title }))}`,
+        link: askLink(t('calendar.holidayPrompt', { title })),
       }
     }),
   ].sort((a, b) => a.daysLeft - b.daysLeft)
@@ -200,7 +192,7 @@ function BudgetWidget() {
           </p>
         )}
         <Link
-          to={`/agent?q=${encodeURIComponent(t('home.budgetPrompt'))}`}
+          to={askLink(t('home.budgetPrompt'))}
           className="self-start text-sm font-semibold text-brand"
         >
           {t('home.budgetPlan')} ›
@@ -215,7 +207,7 @@ function QuickActions() {
   const actions = [
     { to: '/agent', icon: '🎁', label: t('home.actionPlan') },
     ...(features.groupGifting
-      ? [{ to: `/agent?q=${encodeURIComponent(t('groups.newPrompt'))}`, icon: '👥', label: t('home.actionGroup') }]
+      ? [{ to: askLink(t('groups.newPrompt')), icon: '👥', label: t('home.actionGroup') }]
       : []),
     { to: '/people', icon: '💞', label: t('people.title') },
   ]

@@ -16,6 +16,7 @@ import type {
   UserProfile,
   Voucher,
 } from '../shared/contracts'
+import { planGiftLink } from '../lib/links'
 import { composeCardMock } from './cardWriterMock'
 import * as funds from './fundsMock'
 
@@ -180,7 +181,7 @@ const notifications: Notification[] = [
     type: 'reminder',
     title: 'Sinh nhật Mẹ còn 3 ngày 🎂',
     body: 'Mẹ thích trà sen, không ăn đồ ngọt. Giftie lên kế hoạch quà giúp bạn nhé?',
-    link: `/agent?${new URLSearchParams({ recipientId: 'r-me', label: 'Mẹ', occasionId: 'o-bday-r-me', q: 'Giúp mình lên kế hoạch quà sinh nhật Mẹ, tầm 500k' })}`,
+    link: planGiftLink({ id: 'r-me', name: 'Mẹ' }, { id: 'o-bday-r-me', title: 'Sinh nhật Mẹ' }, 'Giúp mình lên kế hoạch quà sinh nhật Mẹ, tầm 500k'),
     read: false,
     createdAt: hoursAgo(3),
   },

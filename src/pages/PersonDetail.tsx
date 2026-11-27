@@ -6,7 +6,8 @@ import { PageHeader } from '../components/shell/TopBar'
 import { ApiFailure } from '../lib/api'
 import { formatShortDate, parseDate } from '../lib/dates'
 import { formatVnd, lowerFirst } from '../lib/format'
-import { occasionIcon, planGiftLink, upcoming, useMe, useRecipient } from '../lib/queries'
+import { planGiftLink } from '../lib/links'
+import { occasionIcon, upcoming, useMe, useRecipient } from '../lib/queries'
 import { useDaysLeftLabel } from '../lib/useDaysLeftLabel'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
