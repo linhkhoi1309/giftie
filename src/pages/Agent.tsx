@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { BlockView } from '../components/chat/BlockView'
 import { ContextChip, SuggestionChips } from '../components/chat/Chips'
 import { Composer } from '../components/chat/Composer'
 import { ProgressSteps } from '../components/chat/ProgressSteps'
+import { TracePanel } from '../components/sheets/TracePanel'
 import { SparklesIcon } from '../components/shell/icons'
 import { PageHeader } from '../components/shell/TopBar'
 import { useOnline } from '../lib/useOnline'
@@ -37,11 +38,13 @@ function AssistantTurnView({
   busy,
   onSend,
   onRetry,
+  onTrace,
 }: {
   turn: AssistantTurn
   busy: boolean
   onSend: (text: string) => void
   onRetry: () => void
+  onTrace: () => void
 }) {
   const { t } = useTranslation()
   const thinking = turn.status === 'streaming' && !turn.steps.length && !turn.parts.length
@@ -51,7 +54,7 @@ function AssistantTurnView({
         <SparklesIcon size={18} />
         {thinking && <span className="text-sm text-muted">{t('agent.thinking')}</span>}
       </div>
-      <ProgressSteps steps={turn.steps} />
+      <ProgressSteps steps={turn.steps} onOpen={onTrace} />
       {turn.parts.map((part, i) =>
         part.type === 'text' ? (
           <p key={i} className="max-w-[92%] rounded-3xl rounded-tl-md bg-surface px-4 py-2.5 whitespace-pre-wrap shadow-card">
@@ -114,6 +117,10 @@ export default function AgentPage() {
   const deepLink = useDeepLinkContext()
   const bottomRef = useRef<HTMLDivElement>(null)
   const busy = streaming || !online
+  const [traceTurnId, setTraceTurnId] = useState<string | null>(null)
+  const traceTurn = items.find((i): i is AssistantTurn => i.id === traceTurnId && i.role === 'assistant')
+  // Header button: the latest turn that used any tools
+  const lastWithSteps = items.findLast((i): i is AssistantTurn => i.role === 'assistant' && i.steps.length > 0)
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
@@ -124,7 +131,20 @@ export default function AgentPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader title={t('app.name')} />
+      <PageHeader
+        title={t('app.name')}
+        action={
+          lastWithSteps && (
+            <button
+              type="button"
+              onClick={() => setTraceTurnId(lastWithSteps.id)}
+              className="mr-1 h-9 shrink-0 rounded-full border border-brand/30 px-3 text-sm font-semibold text-brand hover:bg-brand-soft"
+            >
+              🔎 {t('trace.open')}
+            </button>
+          )
+        }
+      />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4" aria-live="polite">
         {items.length === 0 ? (
           <EmptyState onSend={onSend} />
@@ -134,7 +154,14 @@ export default function AgentPage() {
               item.role === 'user' ? (
                 <UserBubble key={item.id} text={item.text} />
               ) : (
-                <AssistantTurnView key={item.id} turn={item} busy={busy} onSend={onSend} onRetry={() => retry(item.id)} />
+                <AssistantTurnView
+                  key={item.id}
+                  turn={item}
+                  busy={busy}
+                  onSend={onSend}
+                  onRetry={() => retry(item.id)}
+                  onTrace={() => setTraceTurnId(item.id)}
+                />
               ),
             )}
             <SuggestionChips suggestions={suggestions} disabled={busy} onSend={onSend} />
@@ -148,6 +175,7 @@ export default function AgentPage() {
         initialText={deepLink.prefill}
         chips={deepLink.context && deepLink.label ? <ContextChip label={deepLink.label} onRemove={deepLink.clear} /> : undefined}
       />
+      <TracePanel open={!!traceTurn} onClose={() => setTraceTurnId(null)} steps={traceTurn?.steps ?? []} />
     </div>
   )
 }

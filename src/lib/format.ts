@@ -12,3 +12,8 @@ export function formatVndShort(amount: number): string {
   if (amount >= 1_000) return `${Math.round(amount / 1_000)}k`
   return `${amount}₫`
 }
+
+// 2450 → "2,5" (vi) / "2.5" (en): step timings in ProgressSteps and the trace panel
+export function formatSeconds(ms: number, lang: string): string {
+  return (ms / 1000).toLocaleString(lang === 'en' ? 'en-GB' : 'vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+}

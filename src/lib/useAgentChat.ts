@@ -8,6 +8,9 @@ export interface StepState {
   label: string
   status: 'running' | 'done' | 'error'
   ms?: number
+  input?: string
+  output?: string
+  guardrail?: boolean
 }
 
 export type TurnPart = { type: 'text'; text: string } | { type: 'block'; block: UiBlock }
@@ -32,9 +35,13 @@ const newId = () => `m${Date.now()}-${seq++}`
 function applyEvent(turn: AssistantTurn, e: AgentEvent): AssistantTurn {
   switch (e.type) {
     case 'step': {
+      const { type: _, ...step } = e
       const exists = turn.steps.some((s) => s.stepId === e.stepId)
-      const step: StepState = { stepId: e.stepId, tool: e.tool, label: e.label, status: e.status, ms: e.ms }
-      return { ...turn, steps: exists ? turn.steps.map((s) => (s.stepId === e.stepId ? step : s)) : [...turn.steps, step] }
+      // The done event carries the summaries; keep anything an earlier event already sent
+      return {
+        ...turn,
+        steps: exists ? turn.steps.map((s) => (s.stepId === e.stepId ? { ...s, ...step } : s)) : [...turn.steps, step],
+      }
     }
     case 'message': {
       // Consecutive text events merge into one bubble (the model may stream text in pieces).

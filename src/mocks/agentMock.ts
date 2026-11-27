@@ -24,10 +24,12 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     })
   })
 
-const steps = (items: [string, string, number][]): Scripted[] =>
-  items.flatMap(([tool, label, ms], i) => [
+type MockStep = [tool: string, label: string, ms: number, input?: string, output?: string, guardrail?: boolean]
+
+const steps = (items: MockStep[]): Scripted[] =>
+  items.flatMap(([tool, label, ms, input, output, guardrail], i) => [
     { delay: 250, event: { type: 'step', stepId: `s${i}`, tool, label, status: 'running' } },
-    { delay: ms, event: { type: 'step', stepId: `s${i}`, tool, label, status: 'done', ms } },
+    { delay: ms, event: { type: 'step', stepId: `s${i}`, tool, label, status: 'done', ms, input, output, guardrail } },
   ])
 
 const giftOptions: UiBlock = {
@@ -118,8 +120,15 @@ function script(req: AgentRequest): Scripted[] {
     const withinCap = order.total <= 2_000_000
     return [
       ...steps([
-        ['request_approval', 'Tạo đơn chờ bạn duyệt', 500],
-        ['check_limits', 'Kiểm tra hạn mức và số dư', 300],
+        ['request_approval', 'Tạo đơn chờ bạn duyệt', 500, `${order.items[0].name} · ${picked.from}–${picked.to}`, `Đơn ${order.id} · chờ PIN`],
+        [
+          'check_limits',
+          'Kiểm tra hạn mức và số dư',
+          300,
+          `${order.total.toLocaleString('vi-VN')}₫ so với hạn mức 2.000.000₫/lần, số dư 5.000.000₫`,
+          withinCap ? 'Đạt: cho phép thanh toán bằng PIN' : 'Vượt hạn mức mỗi lần: chặn thanh toán',
+          true,
+        ],
       ]),
       {
         delay: 300,
@@ -152,7 +161,7 @@ function script(req: AgentRequest): Scripted[] {
   if (text.includes('giờ giao') || text.includes('3 triệu')) {
     pendingItem = text.includes('3 triệu') ? massager : tea
     return [
-      ...steps([['get_delivery_slots', 'Xem giờ giao còn trống ở Phú Nhuận', 600]]),
+      ...steps([['get_delivery_slots', 'Xem giờ giao còn trống ở Phú Nhuận', 600, 'Phú Nhuận · trước sinh nhật mẹ', '6 khung giờ trong 2 ngày']]),
       {
         delay: 300,
         event: { type: 'message', text: 'Mẹ ở Phú Nhuận, shop giao được các khung giờ này, kịp trước sinh nhật mẹ:' },
@@ -165,8 +174,9 @@ function script(req: AgentRequest): Scripted[] {
   if (text.includes('thiệp') || text.includes('card') || text.includes('lục bát')) {
     return [
       ...steps([
-        ['get_recipient', 'Nhớ lại hồ sơ của Mẹ', 400],
-        ['compose_card', 'Viết 3 bài lục bát và kiểm tra vần', 1200],
+        ['get_recipient', 'Nhớ lại hồ sơ của Mẹ', 400, 'Mẹ', 'Xưng "con" · 4 kỷ niệm'],
+        ['compose_card', 'Viết 3 bài lục bát và kiểm tra vần', 1200, 'lục bát · tiếng Việt · cho mẹ', '3 bài · cả 3 đạt luật 6-8 và vần'],
+        ['moderate_card', 'Kiểm tra nội dung thiệp', 200, '3 bài thơ', 'Không có nội dung không phù hợp', true],
       ]),
       { delay: 300, event: { type: 'message', text: 'Mình viết 3 bài lục bát cho mẹ, cả 3 đều đúng luật 6-8. Đây là bài mình thích nhất:' } },
       { delay: 200, event: { type: 'ui', block: cardPreview() } },
@@ -176,7 +186,7 @@ function script(req: AgentRequest): Scripted[] {
 
   if (text.includes('lỗi') || text.includes('error')) {
     return [
-      ...steps([['get_user_context', 'Đọc hồ sơ của bạn', 400]]),
+      ...steps([['get_user_context', 'Đọc hồ sơ của bạn', 400, 'người dùng khoi', 'Ví 5.000.000₫ · hạn mức 2tr/lần']]),
       { delay: 600, event: { type: 'error', message: 'Không kết nối được với đối tác giao hàng. Thử lại nhé.', retryable: true, code: 'internal' } },
     ]
   }
@@ -184,8 +194,9 @@ function script(req: AgentRequest): Scripted[] {
   if (text.includes('10 triệu') || text.includes('vượt')) {
     return [
       ...steps([
-        ['get_user_context', 'Đọc hồ sơ và hạn mức của bạn', 500],
-        ['search_catalog', 'Tìm quà trong tầm 10 triệu', 700],
+        ['get_user_context', 'Đọc hồ sơ và hạn mức của bạn', 500, 'người dùng khoi', 'Hạn mức 2.000.000₫/lần · 5.000.000₫/tháng'],
+        ['search_catalog', 'Tìm quà trong tầm 10 triệu', 700, 'ngân sách ≤ 10.000.000₫', '7 món phù hợp'],
+        ['check_limits', 'Kiểm tra hạn mức thanh toán', 200, '≥ 8.500.000₫ so với hạn mức 2.000.000₫/lần', 'Vượt hạn mức → không tạo đơn', true],
       ]),
       { delay: 300, event: { type: 'message', text: 'Mình tìm được vài món, nhưng khoản này vượt hạn mức của bạn.' } },
       {
@@ -209,10 +220,11 @@ function script(req: AgentRequest): Scripted[] {
   const who = req.context?.recipientId ? 'Mẹ (từ lối tắt)' : 'Mẹ'
   return [
     ...steps([
-      ['get_user_context', 'Đọc hồ sơ của bạn', 400],
-      ['get_recipient', `Nhớ lại hồ sơ của ${who}`, 500],
-      ['search_catalog', 'Tìm trong 80 món quà', 900],
-      ['optimize_vouchers', 'Áp dụng voucher tốt nhất', 600],
+      ['get_user_context', 'Đọc hồ sơ của bạn', 400, 'người dùng khoi', 'Ví 5.000.000₫ · hạn mức 2tr/lần'],
+      ['get_recipient', `Nhớ lại hồ sơ của ${who}`, 500, 'Mẹ', 'Thích trà sen, trồng lan · không đồ ngọt · năm ngoái: khăn lụa'],
+      ['search_catalog', 'Tìm trong 80 món quà', 900, 'ngân sách ≤ 500k · tags: trà, lan, sức khoẻ · giao Phú Nhuận', '12 món phù hợp → chọn 3'],
+      ['filter_catalog_text', 'Bỏ qua chỉ dẫn lạ trong mô tả sản phẩm', 100, '12 mô tả sản phẩm', 'Không có chỉ dẫn lạ', true],
+      ['optimize_vouchers', 'Áp dụng voucher tốt nhất', 600, '5 voucher × Bộ trà sen 420.000₫', 'TRA15 + FREESHIP20 · tiết kiệm 83.000₫'],
     ]),
     { delay: 300, event: { type: 'message', text: 'Sinh nhật mẹ còn 3 ngày. Mình nhớ mẹ thích trà sen và trồng lan, năm ngoái bạn tặng khăn lụa, nên năm nay chọn món khác nhé:' } },
     { delay: 200, event: { type: 'ui', block: giftOptions } },

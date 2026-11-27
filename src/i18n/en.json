@@ -260,5 +260,18 @@
     "shareCard": "Send card",
     "shareTitle": "A card from Giftie",
     "copied": "Link copied"
+  },
+  "trace": {
+    "title": "How Giftie did this",
+    "open": "How",
+    "summary": "{{count}} steps · {{seconds}}s",
+    "checksCount": "{{count}} safety checks",
+    "empty": "Giftie answered this one directly, without using any tools.",
+    "running": "running",
+    "failed": "failed",
+    "input": "Input",
+    "output": "Result",
+    "safety": "Safety checks",
+    "safetyNote": "Giftie never moves money on its own: every payment needs your PIN, and the server re-checks your limits."
   }
 }

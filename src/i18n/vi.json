@@ -260,5 +260,18 @@
     "shareCard": "Gửi thiệp",
     "shareTitle": "Thiệp từ Giftie",
     "copied": "Đã sao chép link"
+  },
+  "trace": {
+    "title": "Giftie đã làm gì",
+    "open": "Cách làm",
+    "summary": "{{count}} bước · {{seconds}} giây",
+    "checksCount": "{{count}} kiểm tra an toàn",
+    "empty": "Lượt này Giftie trả lời trực tiếp, không dùng công cụ nào.",
+    "running": "đang chạy",
+    "failed": "lỗi",
+    "input": "Đầu vào",
+    "output": "Kết quả",
+    "safety": "Kiểm tra an toàn",
+    "safetyNote": "Giftie không bao giờ tự chuyển tiền: mọi khoản thanh toán đều cần bạn xác nhận bằng PIN, và luôn được kiểm tra lại hạn mức ở máy chủ."
   }
 }

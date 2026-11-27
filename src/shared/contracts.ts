@@ -25,7 +25,18 @@ export interface AgentRequest {
 
 // One JSON object per line. The stream always ends with `done` or `error`.
 export type AgentEvent =
-  | { type: 'step'; stepId: string; tool: string; label: string; status: 'running' | 'done' | 'error'; ms?: number }
+  | {
+      type: 'step'
+      stepId: string
+      tool: string
+      label: string // plain words: "Searching 80 gifts"
+      status: 'running' | 'done' | 'error'
+      ms?: number
+      // Trace panel (K3.1), sent with the done/error event; the same text is saved as AgentTrace (B1.8)
+      input?: string // "budget ≤ 500k · tags: tea, orchid"
+      output?: string // "12 matches → top 3"
+      guardrail?: boolean // a safety check (caps, approval, catalog-text filter), listed under "Safety checks"
+    }
   | { type: 'message'; text: string }
   | { type: 'ui'; block: UiBlock }
   | { type: 'done'; conversationId: string }
@@ -312,6 +323,7 @@ export interface AgentTrace {
   inputSummary: string
   outputSummary: string
   ms: number
+  guardrail?: boolean
 }
 
 export interface ChatMessage {

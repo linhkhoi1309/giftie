@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { formatSeconds } from '../../lib/format'
 import type { StepState } from '../../lib/useAgentChat'
 
 function StepIcon({ status }: { status: StepState['status'] }) {
@@ -8,9 +9,9 @@ function StepIcon({ status }: { status: StepState['status'] }) {
   return <span className="text-success" aria-hidden>✓</span>
 }
 
-// Live tool steps for one agent turn (DESIGN.md §4.3). Tapping opens the trace panel (K3.1).
+// Live tool steps for one agent turn (DESIGN.md §4.3). Tapping opens the trace panel.
 export function ProgressSteps({ steps, onOpen }: { steps: StepState[]; onOpen?: () => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   if (!steps.length) return null
   return (
     <button
@@ -26,7 +27,7 @@ export function ProgressSteps({ steps, onOpen }: { steps: StepState[]; onOpen?: 
             <StepIcon status={s.status} />
           </span>
           <span className={s.status === 'running' ? 'text-ink' : ''}>{s.label}</span>
-          {s.ms !== undefined && <span className="text-[11px] opacity-60">{(s.ms / 1000).toFixed(1)}s</span>}
+          {s.ms !== undefined && <span className="text-[11px] opacity-60">{formatSeconds(s.ms, i18n.language)}s</span>}
         </span>
       ))}
     </button>
