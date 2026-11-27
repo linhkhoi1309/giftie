@@ -14,6 +14,11 @@ export const AGENT_MODEL_ID = 'global.amazon.nova-2-lite-v1:0'
 // Cheap sub-tasks (catalog ranking, scam-link triage)
 export const FAST_MODEL_ID = 'apac.amazon.nova-micro-v1:0'
 
-// P2 AI card backgrounds: no image model is available to the Lambda role (Nova Canvas is end-of-life,
-// Titan Image and Stability are outside the role's policy). Blocked unless the organisers change the role.
-export const IMAGE_MODEL_ID: string | null = null
+// P2 AI card backgrounds: the Lambda role can't call any image model, and no text-to-image model exists in the
+// two regions open to us. Backgrounds are pre-generated from CloudShell (as our user) by infra/gen-backgrounds.sh
+// with Stability Control Sketch / Style Guide, then shipped as static assets. Not used by Lambdas.
+export const IMAGE_MODEL_REGION = 'us-east-1'
+export const IMAGE_MODEL_IDS = {
+  sketch: 'us.stability.stable-image-control-sketch-v1:0',
+  styleGuide: 'us.stability.stable-image-style-guide-v1:0',
+}
