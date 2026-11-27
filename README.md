@@ -24,10 +24,10 @@ The backend runs on the contest AWS account, which only allows AWS commands from
 
 ## Deploy (CloudShell)
 
-1. Get the code into CloudShell: `git archive --format=tar.gz -o giftie.tar.gz HEAD` on your laptop, then CloudShell → Actions → Upload file (delete the old `~/giftie.tar.gz` first; CloudShell won't overwrite). Or `git clone` with your own GitHub token.
-2. Unpack into `/tmp` (the 1 GB home folder is too small for `node_modules`) and load Node 22:
+1. Get the code into CloudShell: `git archive --format=tar.gz -o giftie-$(git rev-parse --short HEAD).tar.gz HEAD` on your laptop, then CloudShell → Actions → Upload file. Name the archive after the commit: CloudShell refuses to overwrite an existing upload, and a reused name can silently leave the old archive in place. Or `git clone` with your own GitHub token.
+2. Unpack into `/tmp` (the 1 GB home folder is too small for `node_modules`) and load Node 22 (replace `<sha>`):
    ```bash
-   rm -rf /tmp/giftie && mkdir -p /tmp/giftie && tar -xzf ~/giftie.tar.gz -C /tmp/giftie && cd /tmp/giftie
+   rm -rf /tmp/giftie && mkdir -p /tmp/giftie && tar -xzf ~/giftie-<sha>.tar.gz -C /tmp/giftie && cd /tmp/giftie
    source infra/node22.sh
    ```
 3. Run what you need:
