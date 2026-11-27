@@ -27,12 +27,11 @@ export default defineConfig({
       workbox: {
         // Public card and group pages are served by the app shell too
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
       },
     }),
   ],
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts', 'amplify/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'backend/**/*.test.ts'],
   },
 })
