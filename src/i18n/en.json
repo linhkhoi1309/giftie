@@ -18,13 +18,15 @@
     "settings": "Settings",
     "back": "Back",
     "offline": "You're offline. The agent needs a connection.",
-    "comingSoon": "Coming soon (task {{task}})",
-    "notFound": "Page not found"
+    "comingSoon": "Coming soon",
+    "notFound": "Page not found",
+    "goHome": "Go home"
   },
   "home": {
     "greeting": "Hi {{name}} 👋",
     "ask": "Ask Giftie…",
-    "people": "Your people"
+    "people": "Your people",
+    "you": "there"
   },
   "settings": {
     "language": "Language",
@@ -60,7 +62,6 @@
     }
   },
   "public": {
-    "card": "Your card",
     "contribute": "Chip in for a group gift",
     "fromLine": "{{name}} sent you a card",
     "forName": "For {{name}}",
@@ -144,10 +145,11 @@
       "teacher": "Teacher",
       "client": "Client",
       "mother-in-law": "Mother-in-law"
-    }
+    },
+    "emptyAction": "Tell Giftie about someone"
   },
   "states": {
-    "errorTitle": "Could not load this",
+    "errorTitle": "Couldn't load this",
     "errorBody": "Check your connection and try again."
   },
   "orders": {
@@ -300,7 +302,8 @@
     "vNoStack": "can't combine with % vouchers",
     "vGroupOnly": "group gifts only",
     "expires": "Expires {{date}}",
-    "expiringSoon": "Expiring soon"
+    "expiringSoon": "Expiring soon",
+    "firstGift": "Plan your first gift"
   },
   "orderDetail": {
     "title": "Order details",

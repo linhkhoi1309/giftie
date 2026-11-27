@@ -21,7 +21,13 @@ export default function PeoplePage() {
   const rows =
     me.data && recipients.data && occasions.data
       ? recipients.data
-          .map((r) => ({ r, next: upcoming(occasions.data.filter((o) => o.recipientId === r.id), me.data.today)[0] }))
+          .map((r) => ({
+            r,
+            next: upcoming(
+              occasions.data.filter((o) => o.recipientId === r.id),
+              me.data.today,
+            )[0],
+          }))
           .sort((a, b) => (a.next?.daysLeft ?? 9999) - (b.next?.daysLeft ?? 9999))
       : []
 
@@ -33,7 +39,15 @@ export default function PeoplePage() {
       ) : failed ? (
         <ErrorState onRetry={retry} />
       ) : rows.length === 0 ? (
-        <EmptyState icon="👥" title={t('people.empty')} />
+        <EmptyState
+          icon="👥"
+          title={t('people.empty')}
+          action={
+            <Link to="/agent" className="rounded-full bg-brand px-5 py-2.5 font-semibold text-white">
+              {t('people.emptyAction')}
+            </Link>
+          }
+        />
       ) : (
         <ul className="flex flex-col gap-2 p-4">
           {rows.map(({ r, next }) => (
@@ -45,14 +59,18 @@ export default function PeoplePage() {
                 <Avatar name={r.name} />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{r.name}</p>
-                  <p className="truncate text-sm text-muted">{t(`people.rel.${r.relationship}`, { defaultValue: r.relationship })}</p>
+                  <p className="truncate text-sm text-muted">
+                    {t(`people.rel.${r.relationship}`, { defaultValue: r.relationship })}
+                  </p>
                 </div>
                 {next && (
                   <div className="shrink-0 text-right">
                     <p className="text-sm">
                       {occasionIcon[next.type]} {formatShortDate(next.nextDate, i18n.language)}
                     </p>
-                    <p className={`text-xs font-medium ${next.daysLeft <= 7 ? 'text-brand' : 'text-muted'}`}>{daysLeft(next.daysLeft)}</p>
+                    <p className={`text-xs font-medium ${next.daysLeft <= 7 ? 'text-brand' : 'text-muted'}`}>
+                      {daysLeft(next.daysLeft)}
+                    </p>
                   </div>
                 )}
               </Link>

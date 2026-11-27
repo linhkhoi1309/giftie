@@ -24,7 +24,11 @@ export default function Home() {
   const me = useMe()
   return (
     <div className="flex flex-col gap-4 p-4">
-      <h1 className="text-2xl font-bold">{t('home.greeting', { name: me.data?.name ?? '' })}</h1>
+      {me.isPending ? (
+        <div className="h-8 w-40 animate-pulse rounded-lg bg-surface" aria-busy="true" />
+      ) : (
+        <h1 className="text-2xl font-bold">{t('home.greeting', { name: me.data?.name ?? t('home.you') })}</h1>
+      )}
       <Link
         to="/agent"
         className="flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3.5 text-muted shadow-card"

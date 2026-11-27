@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Placeholder } from '../components/shell/Placeholder'
+import { EmptyState } from '../components/shell/States'
 import { PageHeader } from '../components/shell/TopBar'
 import { setLanguage } from '../i18n'
 import { authEnabled, signOutUser, useAuth } from '../lib/auth'
@@ -87,7 +88,17 @@ export function SettingsPage() {
 
 export function NotFoundPage() {
   const { t } = useTranslation()
-  return <Placeholder title={t('shell.notFound')} task="—" />
+  return (
+    <EmptyState
+      icon="🧭"
+      title={t('shell.notFound')}
+      action={
+        <Link to="/" className="rounded-full bg-brand px-5 py-2.5 font-semibold text-white">
+          {t('shell.goHome')}
+        </Link>
+      }
+    />
+  )
 }
 
 

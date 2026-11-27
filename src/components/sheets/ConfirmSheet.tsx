@@ -8,7 +8,7 @@ import { formatVnd } from '../../lib/format'
 import { useMe, useOrder, useRecipient } from '../../lib/queries'
 import demo from '../../shared/demo-accounts.json'
 import type { ApiResponse } from '../../shared/contracts'
-import { SkeletonList } from '../shell/States'
+import { ErrorState, SkeletonList } from '../shell/States'
 import { Sheet } from './Sheet'
 
 const PIN_LENGTH = 6
@@ -95,8 +95,8 @@ function Confirm({ onClose, orderId, onPaid }: ConfirmSheetProps) {
       }
     >
       {!o || !m ? (
-        order.isError ? (
-          <p className="py-8 text-center text-muted">{t('states.errorBody')}</p>
+        order.isError || me.isError ? (
+          <ErrorState onRetry={() => void Promise.all([order.refetch(), me.refetch()])} />
         ) : (
           <SkeletonList rows={3} />
         )

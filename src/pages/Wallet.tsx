@@ -99,7 +99,18 @@ function OrdersList() {
   const recipients = useRecipients()
   if (orders.isPending) return <SkeletonList rows={3} />
   if (orders.isError) return <ErrorState onRetry={() => void orders.refetch()} />
-  if (!orders.data.length) return <EmptyState icon="🎁" title={t('wallet.noOrders')} />
+  if (!orders.data.length)
+    return (
+      <EmptyState
+        icon="🎁"
+        title={t('wallet.noOrders')}
+        action={
+          <Link to="/agent" className="rounded-full bg-brand px-5 py-2.5 font-semibold text-white">
+            {t('wallet.firstGift')}
+          </Link>
+        }
+      />
+    )
   const sorted = [...orders.data].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   return (
     <ul className="flex flex-col gap-2">

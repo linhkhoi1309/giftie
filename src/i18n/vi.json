@@ -18,13 +18,15 @@
     "settings": "Cài đặt",
     "back": "Quay lại",
     "offline": "Bạn đang offline. Trợ lý cần kết nối mạng.",
-    "comingSoon": "Sắp ra mắt (task {{task}})",
-    "notFound": "Không tìm thấy trang"
+    "comingSoon": "Sắp ra mắt",
+    "notFound": "Không tìm thấy trang",
+    "goHome": "Về trang chủ"
   },
   "home": {
     "greeting": "Chào {{name}} 👋",
     "ask": "Hỏi Giftie…",
-    "people": "Người thân của bạn"
+    "people": "Người thân của bạn",
+    "you": "bạn"
   },
   "settings": {
     "language": "Ngôn ngữ",
@@ -60,7 +62,6 @@
     }
   },
   "public": {
-    "card": "Thiệp của bạn",
     "contribute": "Góp quà cùng nhóm",
     "fromLine": "{{name}} gửi bạn một tấm thiệp",
     "forName": "Gửi {{name}}",
@@ -144,7 +145,8 @@
       "teacher": "Thầy cô",
       "client": "Khách hàng",
       "mother-in-law": "Mẹ vợ"
-    }
+    },
+    "emptyAction": "Kể cho Giftie về người thân"
   },
   "states": {
     "errorTitle": "Không tải được",
@@ -300,7 +302,8 @@
     "vNoStack": "không dùng chung voucher %",
     "vGroupOnly": "chỉ cho quà nhóm",
     "expires": "HSD {{date}}",
-    "expiringSoon": "Sắp hết hạn"
+    "expiringSoon": "Sắp hết hạn",
+    "firstGift": "Lên kế hoạch món quà đầu tiên"
   },
   "orderDetail": {
     "title": "Chi tiết đơn",
