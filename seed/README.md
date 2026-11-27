@@ -1,0 +1,1 @@
+- seed data (PLAN.md §7) goes here: catalog.json, vouchers.json, personas/*.json, templates.json

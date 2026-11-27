@@ -1,0 +1,17 @@
+{
+  "app": {
+    "name": "Giftie",
+    "tagline": "An AI gifting agent inside your wallet",
+    "demoBanner": "Demo mode · partners and wallet are simulated"
+  },
+  "tabs": {
+    "home": "Home",
+    "calendar": "Calendar",
+    "agent": "Agent",
+    "groups": "Groups",
+    "wallet": "Wallet"
+  },
+  "setup": {
+    "ready": "The environment is ready. Start with Day 1 in PLAN.md."
+  }
+}

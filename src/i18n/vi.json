@@ -1,0 +1,17 @@
+{
+  "app": {
+    "name": "Giftie",
+    "tagline": "Trợ lý quà tặng AI trong ví của bạn",
+    "demoBanner": "Chế độ demo · đối tác và ví đều là dữ liệu mô phỏng"
+  },
+  "tabs": {
+    "home": "Trang chủ",
+    "calendar": "Lịch",
+    "agent": "Trợ lý",
+    "groups": "Nhóm",
+    "wallet": "Ví"
+  },
+  "setup": {
+    "ready": "Môi trường đã sẵn sàng. Bắt đầu với Day 1 trong PLAN.md."
+  }
+}
