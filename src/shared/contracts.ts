@@ -396,7 +396,9 @@ export interface ApiRoutes {
   // --- orders, payment, cards ---
   'GET /orders': { req: void; res: Order[] }
   'GET /orders/:id': { req: void; res: Order & { card?: Card } }
-  'POST /orders/:id/approve': { req: { pin: string }; res: Order } // re-checks caps + balance server-side
+  // Re-checks PIN, caps and balance server-side. Errors (ApiError.error): wrong_pin (403), over_txn_cap,
+  // over_monthly_cap, insufficient_funds, not_pending (409). The demo PIN is in src/shared/demo-accounts.json.
+  'POST /orders/:id/approve': { req: { pin: string }; res: Order & { card?: Card } }
   'POST /orders/:id/cancel': { req: void; res: Order }
   'PATCH /cards/:id': { req: Partial<Pick<Card, 'message' | 'templateId' | 'style' | 'mode' | 'language'>>; res: Card }
   'POST /cards/compose': { req: ComposeCardRequest; res: { options: CardOption[] } } // 3 options (1 for fix_spelling)

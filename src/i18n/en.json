@@ -203,5 +203,50 @@
     "saving": "Saving…",
     "composeError": "Couldn't write options. Please try again.",
     "saveError": "Couldn't save the card. Please try again."
+  },
+  "slots": {
+    "title": "Pick a delivery time",
+    "free": "Free",
+    "message": "Deliver {{when}}, {{from}}–{{to}}"
+  },
+  "approval": {
+    "title": "Waiting for your approval",
+    "withinCap": "Within your limits",
+    "overCap": "Over your limit",
+    "review": "Review & pay"
+  },
+  "confirm": {
+    "title": "Confirm gift",
+    "subtotal": "Subtotal",
+    "vouchers": "Vouchers ({{count}})",
+    "shipping": "Shipping",
+    "paidFrom": "Paid from",
+    "demoWallet": "Demo wallet",
+    "withinCap": "Within your per-payment limit ({{cap}})",
+    "overTxnCap": "Over your per-payment limit ({{cap}})",
+    "overMonthlyCap": "Over your monthly limit ({{cap}}, {{spent}} spent)",
+    "insufficient": "Not enough balance ({{balance}})",
+    "changeLimit": "Change limit",
+    "enterPin": "Enter your PIN to pay",
+    "demoPin": "Demo PIN: {{pin}}",
+    "pay": "Pay {{amount}}",
+    "paying": "Paying…",
+    "error": {
+      "wrong_pin": "That PIN isn't right. Try again.",
+      "not_pending": "This order was already handled.",
+      "over_txn_cap": "Over your per-payment limit.",
+      "over_monthly_cap": "Over your monthly limit.",
+      "insufficient_funds": "Not enough balance.",
+      "unknown": "Couldn't complete the payment. Try again."
+    }
+  },
+  "status": {
+    "paidAmount": "Paid {{amount}}",
+    "scheduled": "Delivery scheduled: {{when}}",
+    "cardReady": "Card ready to send",
+    "viewOrder": "View order",
+    "shareCard": "Send card",
+    "shareTitle": "A card from Giftie",
+    "copied": "Link copied"
   }
 }

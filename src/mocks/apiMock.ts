@@ -1,5 +1,17 @@
 import { addDays, toIsoDate } from '../lib/dates'
-import type { ApiResponse, ApiRoute, Card, ComposeCardRequest, Occasion, Order, Recipient, UserProfile } from '../shared/contracts'
+import demo from '../shared/demo-accounts.json'
+import type {
+  ApiResponse,
+  ApiRoute,
+  Card,
+  ComposeCardRequest,
+  DeliverySlot,
+  Occasion,
+  Order,
+  OrderItem,
+  Recipient,
+  UserProfile,
+} from '../shared/contracts'
 import { composeCardMock } from './cardWriterMock'
 
 // Answers REST routes with Khôi's persona (seed/personas.md) while the backend routes don't exist yet.
@@ -124,6 +136,39 @@ const orders: Order[] = [
 
 // Cards created by the agent mock's card flow (the real ones come from request_approval, B2.4)
 const cards = new Map<string, Card>()
+let lastCardId: string | undefined
+
+export function rememberCardMock(card: Card) {
+  cards.set(card.id, card)
+  lastCardId = card.id
+}
+
+// What the agent mock's request_approval step creates: a pending order with the chosen slot and the latest card
+export function createPendingOrderMock(slot: DeliverySlot, item: OrderItem, discount: number): Order {
+  const shipping = 20_000 + slot.fee
+  const order: Order = {
+    id: `ord-${Date.now()}`,
+    type: 'gift',
+    recipientId: 'r-me',
+    items: [item],
+    voucherIds: discount ? ['v-tra15', 'v-freeship20'] : [],
+    subtotal: item.price,
+    discount,
+    shipping,
+    total: item.price - discount + shipping,
+    status: 'pending_approval',
+    statusHistory: [{ status: 'pending_approval', at: new Date().toISOString() }],
+    deliverySlot: slot,
+    cardId: lastCardId,
+    createdAt: new Date().toISOString(),
+  }
+  orders.unshift(order)
+  return order
+}
+
+const fail = (status: number, code: string) => Object.assign(new Error(code), { status })
+
+const withCard = (o: Order) => ({ ...o, card: o.cardId ? cards.get(o.cardId) : undefined })
 
 type Handler = (params: Record<string, string>, body: unknown) => unknown
 
@@ -137,6 +182,28 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
   },
   'GET /occasions': () => occasions,
   'GET /orders': () => orders,
+  'GET /orders/:id': ({ id }) => {
+    const o = orders.find((x) => x.id === id)
+    if (!o) throw fail(404, 'not_found')
+    return withCard(o)
+  },
+  // Same checks, in the same order, as the real payment (B2.5): PIN, state, caps, balance
+  'POST /orders/:id/approve': ({ id }, body) => {
+    const o = orders.find((x) => x.id === id)
+    if (!o) throw fail(404, 'not_found')
+    if ((body as { pin: string }).pin !== demo.pin) throw fail(403, 'wrong_pin')
+    if (o.status !== 'pending_approval') throw fail(409, 'not_pending')
+    if (o.total > me.txnCap) throw fail(409, 'over_txn_cap')
+    if (me.monthSpent + o.total > me.monthlyCap) throw fail(409, 'over_monthly_cap')
+    if (o.total > me.walletBalance) throw fail(409, 'insufficient_funds')
+    me.walletBalance -= o.total
+    me.monthSpent += o.total
+    const now = new Date().toISOString()
+    o.status = o.deliverySlot ? 'scheduled' : 'paid'
+    o.statusHistory.push({ status: 'paid', at: now })
+    if (o.deliverySlot) o.statusHistory.push({ status: 'scheduled', at: now })
+    return withCard(o)
+  },
   'POST /cards/compose': (_, body) => {
     const req = body as ComposeCardRequest
     return { options: composeCardMock(req, recipients.find((r) => r.id === req.recipientId)) }
@@ -160,7 +227,7 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
 }
 
 // The writer takes a moment in real life too; keeps the studio's loading state visible
-const slow: Partial<Record<ApiRoute, number>> = { 'POST /cards/compose': 900 }
+const slow: Partial<Record<ApiRoute, number>> = { 'POST /cards/compose': 900, 'POST /orders/:id/approve': 700 }
 
 export async function mockApi<R extends ApiRoute>(
   route: R,

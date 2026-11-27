@@ -1,4 +1,6 @@
-import type { AgentEvent, AgentRequest, UiBlock } from '../shared/contracts'
+import type { AgentEvent, AgentRequest, DeliverySlot, UiBlock } from '../shared/contracts'
+import { addDays, toIsoDate } from '../lib/dates'
+import { createPendingOrderMock, rememberCardMock } from './apiMock'
 import { composeCardMock } from './cardWriterMock'
 
 // Scripted agent used while VITE_AGENT_URL is unset (PLAN.md K1.4). It follows Khôi's persona (seed/personas.md)
@@ -7,6 +9,8 @@ import { composeCardMock } from './cardWriterMock'
 //   "lỗi" / "error"     → a retryable error mid-stream
 //   "10 triệu" / "vượt" → a blocking warning (over the cap)
 //   "thiệp" / "lục bát" / "card" → card flow: compose_card → card preview with 3 lục bát options
+//   "giờ giao"          → slot picker; picking a slot ("Giao …, 9:00–11:00") → approval card (pending order)
+//   "3 triệu"           → the same for a 3.2M gift, whose approval is over the per-payment cap
 //   anything else       → the solo gift flow: steps → text → 3 gift options → price breakdown
 
 type Scripted = { delay: number; event: AgentEvent }
@@ -54,10 +58,21 @@ const priceBreakdown: UiBlock = {
 function cardPreview(): UiBlock {
   const mom = { name: 'Mẹ', kinshipTerm: 'mẹ', relationship: 'mother' } as const
   const options = composeCardMock({ mode: 'ai', style: 'luc_bat', length: 'medium', language: 'vi' }, mom as never)
+  const cardId = `card-${Date.now()}`
+  rememberCardMock({
+    id: cardId,
+    templateId: 'birthday-corners',
+    message: options[0].message,
+    style: 'luc_bat',
+    mode: 'ai',
+    language: 'vi',
+    fromNames: ['Khôi'],
+    publicSlug: `k${Date.now().toString(36)}`,
+  })
   return {
     blockId: `b-card-${Date.now()}`,
     kind: 'card_preview',
-    cardId: `card-${Date.now()}`,
+    cardId,
     templateId: 'birthday-corners',
     message: options[0].message,
     style: 'luc_bat',
@@ -69,9 +84,83 @@ function cardPreview(): UiBlock {
   }
 }
 
+// Two days of slots, starting the day after tomorrow (Mẹ's birthday is in 3 days)
+function slots(): DeliverySlot[] {
+  const today = toIsoDate(new Date())
+  const times: [string, string, number][] = [
+    ['09:00', '11:00', 0],
+    ['14:00', '16:00', 0],
+    ['18:00', '20:00', 15_000],
+  ]
+  return [2, 3].flatMap((d) =>
+    times.map(([from, to, fee]) => ({ slotId: `slot-${d}-${from}`, date: addDays(today, d), from, to, fee })),
+  )
+}
+
+const tea = { productId: 'p-tea-set', name: 'Bộ trà sen Tây Hồ', price: 420_000, quantity: 1 }
+const massager = { productId: 'p-massager', name: 'Máy massage cổ vai gáy', price: 3_200_000, quantity: 1 }
+let pendingItem = tea
+
+// SlotPicker sends "Giao <weekday>, <d/m>, <from>–<to>"
+const slotFromText = (text: string) =>
+  text.startsWith('giao') || text.startsWith('deliver')
+    ? slots().find((s) => text.includes(`${s.from}–${s.to}`) && text.includes(`${Number(s.date.slice(8))}/`))
+    : undefined
+
 function script(req: AgentRequest): Scripted[] {
   const text = req.message.toLowerCase()
   const conversationId = req.conversationId ?? `mock-${Date.now()}`
+
+  const picked = slotFromText(text)
+  if (picked) {
+    const big = pendingItem === massager
+    const order = createPendingOrderMock(picked, pendingItem, big ? 0 : 83_000)
+    const withinCap = order.total <= 2_000_000
+    return [
+      ...steps([
+        ['request_approval', 'Tạo đơn chờ bạn duyệt', 500],
+        ['check_limits', 'Kiểm tra hạn mức và số dư', 300],
+      ]),
+      {
+        delay: 300,
+        event: {
+          type: 'message',
+          text: withinCap
+            ? 'Mọi thứ đã sẵn sàng. Bạn xem lại rồi xác nhận bằng PIN nhé:'
+            : 'Đơn này vượt hạn mức mỗi lần thanh toán của bạn:',
+        },
+      },
+      {
+        delay: 200,
+        event: {
+          type: 'ui',
+          block: {
+            blockId: `b-approval-${order.id}`,
+            kind: 'approval',
+            orderId: order.id,
+            summary: `${order.items[0].name} → Mẹ · thiệp lục bát`,
+            total: order.total,
+            withinCap,
+            capReason: withinCap ? undefined : 'Vượt hạn mức mỗi lần thanh toán (2.000.000₫)',
+          },
+        },
+      },
+      { delay: 100, event: { type: 'done', conversationId } },
+    ]
+  }
+
+  if (text.includes('giờ giao') || text.includes('3 triệu')) {
+    pendingItem = text.includes('3 triệu') ? massager : tea
+    return [
+      ...steps([['get_delivery_slots', 'Xem giờ giao còn trống ở Phú Nhuận', 600]]),
+      {
+        delay: 300,
+        event: { type: 'message', text: 'Mẹ ở Phú Nhuận, shop giao được các khung giờ này, kịp trước sinh nhật mẹ:' },
+      },
+      { delay: 200, event: { type: 'ui', block: { blockId: `b-slots-${Date.now()}`, kind: 'slot_picker', slots: slots() } } },
+      { delay: 100, event: { type: 'done', conversationId } },
+    ]
+  }
 
   if (text.includes('thiệp') || text.includes('card') || text.includes('lục bát')) {
     return [

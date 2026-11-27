@@ -203,5 +203,50 @@
     "saving": "Đang lưu…",
     "composeError": "Chưa viết được lời chúc. Thử lại nhé.",
     "saveError": "Chưa lưu được thiệp. Thử lại nhé."
+  },
+  "slots": {
+    "title": "Chọn giờ giao",
+    "free": "Miễn phí",
+    "message": "Giao {{when}}, {{from}}–{{to}}"
+  },
+  "approval": {
+    "title": "Đơn chờ bạn duyệt",
+    "withinCap": "Trong hạn mức của bạn",
+    "overCap": "Vượt hạn mức của bạn",
+    "review": "Xem lại & thanh toán"
+  },
+  "confirm": {
+    "title": "Xác nhận quà tặng",
+    "subtotal": "Tạm tính",
+    "vouchers": "Voucher ({{count}})",
+    "shipping": "Phí giao hàng",
+    "paidFrom": "Thanh toán từ",
+    "demoWallet": "Ví demo",
+    "withinCap": "Trong hạn mức mỗi lần thanh toán ({{cap}})",
+    "overTxnCap": "Vượt hạn mức mỗi lần thanh toán ({{cap}})",
+    "overMonthlyCap": "Vượt hạn mức tháng ({{cap}}, đã chi {{spent}})",
+    "insufficient": "Số dư ví không đủ ({{balance}})",
+    "changeLimit": "Đổi hạn mức",
+    "enterPin": "Nhập mã PIN để thanh toán",
+    "demoPin": "PIN demo: {{pin}}",
+    "pay": "Thanh toán {{amount}}",
+    "paying": "Đang thanh toán…",
+    "error": {
+      "wrong_pin": "Mã PIN chưa đúng. Thử lại nhé.",
+      "not_pending": "Đơn này đã được xử lý rồi.",
+      "over_txn_cap": "Vượt hạn mức mỗi lần thanh toán.",
+      "over_monthly_cap": "Vượt hạn mức tháng.",
+      "insufficient_funds": "Số dư ví không đủ.",
+      "unknown": "Chưa thanh toán được. Thử lại nhé."
+    }
+  },
+  "status": {
+    "paidAmount": "Đã thanh toán {{amount}}",
+    "scheduled": "Đã hẹn giao: {{when}}",
+    "cardReady": "Thiệp đã sẵn sàng để gửi",
+    "viewOrder": "Xem đơn",
+    "shareCard": "Gửi thiệp",
+    "shareTitle": "Thiệp từ Giftie",
+    "copied": "Đã sao chép link"
   }
 }

@@ -15,18 +15,25 @@ export function Sheet({ open, onClose, title, children, footer }: SheetProps) {
   const { t } = useTranslation()
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
+  // Parents pass inline arrows; reading it through a ref keeps the effect below from re-running (and re-focusing
+  // the panel, which would steal focus from e.g. the PIN input) on every parent render.
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  })
 
   useEffect(() => {
     if (!open) return
     const previous = document.activeElement as HTMLElement | null
-    panelRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    // Focus the panel unless something inside already took focus (autoFocus fields)
+    if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCloseRef.current()
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
       previous?.focus()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
   return createPortal(

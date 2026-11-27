@@ -12,6 +12,8 @@ export const useRecipient = (id: string) =>
     queryFn: () => api('GET /recipients/:id', { params: { id } }),
     enabled: !!id,
   })
+export const useOrder = (id: string) =>
+  useQuery({ queryKey: ['orders', id], queryFn: () => api('GET /orders/:id', { params: { id } }), enabled: !!id })
 export const useOccasions = () => useQuery({ queryKey: ['occasions'], queryFn: () => api('GET /occasions') })
 
 export const occasionIcon: Record<OccasionType, string> = {
