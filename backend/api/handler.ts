@@ -1,5 +1,6 @@
 import type { LambdaFunctionURLEvent, LambdaFunctionURLResult } from 'aws-lambda'
 import { DescribeTableCommand, DynamoDBClient } from '@aws-sdk/client-dynamodb'
+import type { ApiResponse } from '../../src/shared/contracts'
 import { json } from '../shared/http'
 
 const db = new DynamoDBClient({})
@@ -11,7 +12,8 @@ export async function handler(event: LambdaFunctionURLEvent): Promise<LambdaFunc
 
   if (method === 'GET' && path === '/health') {
     const { Table } = await db.send(new DescribeTableCommand({ TableName: TABLE_NAME }))
-    return json(200, { ok: true, table: Table?.TableStatus, time: new Date().toISOString() })
+    const body: ApiResponse<'GET /health'> = { ok: true, table: Table?.TableStatus, time: new Date().toISOString() }
+    return json(200, body)
   }
 
   return json(404, { error: 'not_found', method, path })
