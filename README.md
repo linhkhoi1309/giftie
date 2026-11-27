@@ -17,6 +17,27 @@ npm run build        # production build
 
 The backend runs on the contest AWS account, which only allows AWS commands from **CloudShell** (no CLI keys on laptops). Infra setup and Lambda deploys are scripts in `infra/`, run from CloudShell. See `../PLAN.md` §2.1.
 
+| | URL |
+|---|---|
+| Web app | https://main.d8s9jah4hvg2x.amplifyapp.com |
+| API (`giftie-api` Function URL) | https://ioz4disbkeqhsraypbfn5e46440ikfru.lambda-url.ap-southeast-1.on.aws (`/health`) |
+
+## Deploy (CloudShell)
+
+1. Get the code into CloudShell: `git archive --format=tar.gz -o giftie.tar.gz HEAD` on your laptop, then CloudShell → Actions → Upload file (delete the old `~/giftie.tar.gz` first; CloudShell won't overwrite). Or `git clone` with your own GitHub token.
+2. Unpack into `/tmp` (the 1 GB home folder is too small for `node_modules`) and load Node 22:
+   ```bash
+   rm -rf /tmp/giftie && mkdir -p /tmp/giftie && tar -xzf ~/giftie.tar.gz -C /tmp/giftie && cd /tmp/giftie
+   source infra/node22.sh
+   ```
+3. Run what you need:
+   ```bash
+   bash infra/setup.sh        # create/update infra (idempotent); prints the VITE_* values
+   bash infra/deploy.sh [fn]  # bundle + upload Lambda code (all, or one, e.g. api)
+   bash infra/deploy-web.sh   # build the PWA and publish it to Amplify Hosting
+   ```
+Only one person should deploy at a time. The scripts refuse to run against any account other than the contest one.
+
 ## Tech stack
 
 - Frontend: Vite, React 19, TypeScript, Tailwind CSS 4, vite-plugin-pwa, React Router, TanStack Query, react-i18next, MSW (mocks), `aws-amplify` (Cognito auth only); hosted on Amplify Hosting
