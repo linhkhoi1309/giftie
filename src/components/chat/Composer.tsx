@@ -4,7 +4,7 @@ import { features } from '../../features'
 import { useSpeechInput } from '../../lib/useSpeechInput'
 
 // Message input at the bottom of the chat: context chips above, auto-growing text box, send button.
-// Enter sends, Shift+Enter adds a line. (🎤 voice input is P2, task K4.10.)
+// Enter sends, Shift+Enter adds a line. 🎤 (P2) dictates into the box where the browser supports speech.
 export function Composer({
   onSend,
   disabled,

@@ -6,6 +6,7 @@ import { ApproveFundSheet } from '../components/groups/ApproveFundSheet'
 import { Confetti } from '../components/groups/Confetti'
 import { FundProgress } from '../components/groups/FundProgress'
 import { FundStatusChip } from '../components/groups/FundStatusChip'
+import { GroupCardSection } from '../components/groups/GroupCardSection'
 import { ShareFundSheet } from '../components/groups/ShareFundSheet'
 import { Avatar, ErrorState, SkeletonList } from '../components/shell/States'
 import { PageHeader } from '../components/shell/TopBar'
@@ -236,6 +237,8 @@ export default function GroupFundDetailPage() {
             </p>
           )}
         </Section>
+
+        {features.combinedGroupCard && <GroupCardSection detail={d} />}
 
         <Section title={t('groups.contributors', { paid: paid.length, members: d.contributions.length })}>
           <ul className="flex flex-col divide-y divide-line">

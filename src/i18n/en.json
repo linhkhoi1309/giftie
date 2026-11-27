@@ -469,7 +469,8 @@
       "invalid": "Enter your name and at least 10,000₫.",
       "not_collecting": "This fund is no longer collecting.",
       "unknown": "Couldn't chip in. Please try again."
-    }
+    },
+    "wishAdded": "Your wish was added to the group card for {{name}}."
   },
   "calendar": {
     "weekdays": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
@@ -580,5 +581,13 @@
     "deleteMemory": "Delete: {{text}}",
     "forgetLearned": "Delete everything Giftie learned",
     "confirmAll": "Delete the {{count}} facts Giftie learned? This can't be undone."
+  },
+  "groupCard": {
+    "title": "Group card",
+    "count": "{{wishes}} wishes from {{people}} people",
+    "help": "Everyone writes a line when they chip in; Giftie puts them together into one card that goes with the gift.",
+    "sent": "The group card went out with the gift.",
+    "open": "View card",
+    "fallback": "Warmest wishes from the whole team!"
   }
 }

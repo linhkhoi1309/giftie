@@ -469,7 +469,8 @@
       "invalid": "Nhập tên và số tiền từ 10.000₫ nhé.",
       "not_collecting": "Quỹ không còn nhận góp.",
       "unknown": "Chưa góp được. Thử lại nhé."
-    }
+    },
+    "wishAdded": "Lời chúc của bạn đã được thêm vào thiệp chung gửi {{name}}."
   },
   "calendar": {
     "weekdays": "T2,T3,T4,T5,T6,T7,CN",
@@ -580,5 +581,13 @@
     "deleteMemory": "Xoá: {{text}}",
     "forgetLearned": "Xoá mọi điều Giftie tự học",
     "confirmAll": "Xoá {{count}} điều Giftie đã tự học? Không thể hoàn tác."
+  },
+  "groupCard": {
+    "title": "Thiệp chung",
+    "count": "{{wishes}} lời chúc từ {{people}} người",
+    "help": "Mỗi người viết một câu khi góp tiền; Giftie gộp lại thành một tấm thiệp gửi kèm quà.",
+    "sent": "Thiệp chung đã được gửi kèm quà.",
+    "open": "Xem thiệp",
+    "fallback": "Cả team gửi những lời chúc tốt đẹp nhất!"
   }
 }

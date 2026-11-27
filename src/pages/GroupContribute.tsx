@@ -26,6 +26,7 @@ export default function GroupContributePage() {
   const [amount, setAmount] = useState<number | null>(null)
   const [wish, setWish] = useState('')
   const [paidAmount, setPaidAmount] = useState<number | null>(null)
+  const [wishSent, setWishSent] = useState(false)
   const data = query.data
   const celebrate = useCelebrate(data ? data.fund.collected >= data.fund.targetAmount : undefined)
 
@@ -39,6 +40,7 @@ export default function GroupContributePage() {
     onSuccess: (fresh, body) => {
       queryClient.setQueryData(key, fresh)
       setPaidAmount(body.amount)
+      setWishSent(!!body.wish)
     },
   })
 
@@ -122,6 +124,7 @@ export default function GroupContributePage() {
           </p>
           <p className="text-lg font-bold text-success">{t('contribute.thanks', { amount: formatVnd(paidAmount) })}</p>
           <p className="text-sm">{t('contribute.thanksBody', { name: fund.organizerName })}</p>
+          {wishSent && <p className="text-sm font-medium">💌 {t('contribute.wishAdded', { name: recipientName })}</p>}
         </section>
       ) : !open ? (
         <p className="rounded-[var(--radius-card)] bg-surface p-4 text-center text-sm shadow-card">
