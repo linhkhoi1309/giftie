@@ -153,7 +153,15 @@
     "emptyBody": "Cho mình biết tặng ai, khi nào và tầm bao nhiêu. Mình nhớ những người bạn thương.",
     "starter1": "Sinh nhật mẹ thứ 6 này, tầm 500k, mẹ thích trà",
     "starter2": "Team muốn góp quà sinh nhật sếp",
-    "starter3": "Viết thơ lục bát tặng mẹ"
+    "starter3": "Viết thơ lục bát tặng mẹ",
+    "listening": "Đang nghe… nói đi bạn",
+    "voiceStart": "Nói thay vì gõ",
+    "voiceStop": "Dừng ghi âm",
+    "voiceError": {
+      "not-allowed": "Hãy cho phép trình duyệt dùng micro để nói với Giftie.",
+      "no-speech": "Mình chưa nghe thấy gì. Thử nói lại nhé.",
+      "other": "Không nhận được giọng nói. Bạn gõ giúp mình nhé."
+    }
   },
   "people": {
     "title": "Người thân",

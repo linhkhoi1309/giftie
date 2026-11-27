@@ -153,7 +153,15 @@
     "emptyBody": "Tell me who, when and roughly how much. I remember the people you care about.",
     "starter1": "Mom's birthday is Friday, about 500k, she likes tea",
     "starter2": "The team wants to chip in for our boss",
-    "starter3": "Write a lục bát poem for Mom"
+    "starter3": "Write a lục bát poem for Mom",
+    "listening": "Listening… go ahead",
+    "voiceStart": "Speak instead of typing",
+    "voiceStop": "Stop listening",
+    "voiceError": {
+      "not-allowed": "Allow microphone access to talk to Giftie.",
+      "no-speech": "I didn't hear anything. Try again.",
+      "other": "Couldn't get your voice. Please type instead."
+    }
   },
   "people": {
     "title": "Your people",
