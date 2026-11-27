@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen:templates": "node scripts/gen-card-templates.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

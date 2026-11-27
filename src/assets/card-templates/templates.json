@@ -1,0 +1,438 @@
+{
+  "width": 800,
+  "height": 1000,
+  "templates": [
+    {
+      "id": "birthday-corners",
+      "occasion": "birthday",
+      "layout": "corners",
+      "label": {
+        "vi": "Sinh nhật",
+        "en": "Birthday"
+      },
+      "file": "birthday-corners.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#ff6b6b",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "birthday-band",
+      "occasion": "birthday",
+      "layout": "band",
+      "label": {
+        "vi": "Sinh nhật",
+        "en": "Birthday"
+      },
+      "file": "birthday-band.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#ff6b6b",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "birthday-pattern",
+      "occasion": "birthday",
+      "layout": "pattern",
+      "label": {
+        "vi": "Sinh nhật",
+        "en": "Birthday"
+      },
+      "file": "birthday-pattern.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#ff6b6b",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "birthday-bold",
+      "occasion": "birthday",
+      "layout": "bold",
+      "label": {
+        "vi": "Sinh nhật",
+        "en": "Birthday"
+      },
+      "file": "birthday-bold.svg",
+      "textColor": "#ffffff",
+      "accentColor": "#ffffff",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "women-corners",
+      "occasion": "women",
+      "layout": "corners",
+      "label": {
+        "vi": "20/10 · 8/3",
+        "en": "Women's Day"
+      },
+      "file": "women-corners.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#e91e63",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "women-band",
+      "occasion": "women",
+      "layout": "band",
+      "label": {
+        "vi": "20/10 · 8/3",
+        "en": "Women's Day"
+      },
+      "file": "women-band.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#e91e63",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "women-pattern",
+      "occasion": "women",
+      "layout": "pattern",
+      "label": {
+        "vi": "20/10 · 8/3",
+        "en": "Women's Day"
+      },
+      "file": "women-pattern.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#e91e63",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "women-bold",
+      "occasion": "women",
+      "layout": "bold",
+      "label": {
+        "vi": "20/10 · 8/3",
+        "en": "Women's Day"
+      },
+      "file": "women-bold.svg",
+      "textColor": "#ffffff",
+      "accentColor": "#ffffff",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "teacher-corners",
+      "occasion": "teacher",
+      "layout": "corners",
+      "label": {
+        "vi": "20/11",
+        "en": "Teachers' Day"
+      },
+      "file": "teacher-corners.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#1565c0",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "teacher-band",
+      "occasion": "teacher",
+      "layout": "band",
+      "label": {
+        "vi": "20/11",
+        "en": "Teachers' Day"
+      },
+      "file": "teacher-band.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#1565c0",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "teacher-pattern",
+      "occasion": "teacher",
+      "layout": "pattern",
+      "label": {
+        "vi": "20/11",
+        "en": "Teachers' Day"
+      },
+      "file": "teacher-pattern.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#1565c0",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "teacher-bold",
+      "occasion": "teacher",
+      "layout": "bold",
+      "label": {
+        "vi": "20/11",
+        "en": "Teachers' Day"
+      },
+      "file": "teacher-bold.svg",
+      "textColor": "#ffffff",
+      "accentColor": "#ffffff",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "tet-corners",
+      "occasion": "tet",
+      "layout": "corners",
+      "label": {
+        "vi": "Tết",
+        "en": "Lunar New Year"
+      },
+      "file": "tet-corners.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#ffc107",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "tet-band",
+      "occasion": "tet",
+      "layout": "band",
+      "label": {
+        "vi": "Tết",
+        "en": "Lunar New Year"
+      },
+      "file": "tet-band.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#ffc107",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "tet-pattern",
+      "occasion": "tet",
+      "layout": "pattern",
+      "label": {
+        "vi": "Tết",
+        "en": "Lunar New Year"
+      },
+      "file": "tet-pattern.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#ffc107",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "tet-bold",
+      "occasion": "tet",
+      "layout": "bold",
+      "label": {
+        "vi": "Tết",
+        "en": "Lunar New Year"
+      },
+      "file": "tet-bold.svg",
+      "textColor": "#ffffff",
+      "accentColor": "#ffffff",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "wedding-corners",
+      "occasion": "wedding",
+      "layout": "corners",
+      "label": {
+        "vi": "Đám cưới",
+        "en": "Wedding"
+      },
+      "file": "wedding-corners.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#c9a227",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "wedding-band",
+      "occasion": "wedding",
+      "layout": "band",
+      "label": {
+        "vi": "Đám cưới",
+        "en": "Wedding"
+      },
+      "file": "wedding-band.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#c9a227",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "wedding-pattern",
+      "occasion": "wedding",
+      "layout": "pattern",
+      "label": {
+        "vi": "Đám cưới",
+        "en": "Wedding"
+      },
+      "file": "wedding-pattern.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#c9a227",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "wedding-bold",
+      "occasion": "wedding",
+      "layout": "bold",
+      "label": {
+        "vi": "Đám cưới",
+        "en": "Wedding"
+      },
+      "file": "wedding-bold.svg",
+      "textColor": "#ffffff",
+      "accentColor": "#ffffff",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "thanks-corners",
+      "occasion": "thanks",
+      "layout": "corners",
+      "label": {
+        "vi": "Cảm ơn",
+        "en": "Thank you"
+      },
+      "file": "thanks-corners.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#2e7d32",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "thanks-band",
+      "occasion": "thanks",
+      "layout": "band",
+      "label": {
+        "vi": "Cảm ơn",
+        "en": "Thank you"
+      },
+      "file": "thanks-band.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#2e7d32",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "thanks-pattern",
+      "occasion": "thanks",
+      "layout": "pattern",
+      "label": {
+        "vi": "Cảm ơn",
+        "en": "Thank you"
+      },
+      "file": "thanks-pattern.svg",
+      "textColor": "#1f1f24",
+      "accentColor": "#2e7d32",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    },
+    {
+      "id": "thanks-bold",
+      "occasion": "thanks",
+      "layout": "bold",
+      "label": {
+        "vi": "Cảm ơn",
+        "en": "Thank you"
+      },
+      "file": "thanks-bold.svg",
+      "textColor": "#ffffff",
+      "accentColor": "#ffffff",
+      "safeArea": {
+        "x": 110,
+        "y": 260,
+        "width": 580,
+        "height": 480
+      }
+    }
+  ]
+}
