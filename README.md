@@ -33,6 +33,7 @@ The backend runs on the contest AWS account, which only allows AWS commands from
 3. Run what you need:
    ```bash
    bash infra/setup.sh        # create/update infra (idempotent); prints the VITE_* values
+   bash infra/demo-users.sh   # create/reset the 3 demo logins (khoi, lan, hung) from src/shared/demo-accounts.json
    bash infra/deploy.sh [fn]  # bundle + upload Lambda code (all, or one, e.g. api)
    bash infra/deploy-web.sh   # build the PWA and publish it to Amplify Hosting
    ```
