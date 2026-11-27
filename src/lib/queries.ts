@@ -1,0 +1,47 @@
+import { useQuery } from '@tanstack/react-query'
+import type { Occasion, OccasionType } from '../shared/contracts'
+import { api } from './api'
+import { daysBetween, nextOccurrence } from './dates'
+
+// React Query hooks for screen data. Keys match the route so invalidation stays obvious.
+export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api('GET /me') })
+export const useRecipients = () => useQuery({ queryKey: ['recipients'], queryFn: () => api('GET /recipients') })
+export const useRecipient = (id: string) =>
+  useQuery({ queryKey: ['recipients', id], queryFn: () => api('GET /recipients/:id', { params: { id } }) })
+export const useOccasions = () => useQuery({ queryKey: ['occasions'], queryFn: () => api('GET /occasions') })
+
+export const occasionIcon: Record<OccasionType, string> = {
+  birthday: '🎂',
+  anniversary: '💞',
+  women_day: '💐',
+  teacher_day: '🎓',
+  tet: '🧧',
+  wedding: '💍',
+  farewell: '👋',
+  thank_you: '🙏',
+  other: '🎁',
+}
+
+export interface UpcomingOccasion extends Occasion {
+  nextDate: string
+  daysLeft: number
+}
+
+// Occasions with their next date on or after `today`, soonest first.
+export function upcoming(occasions: Occasion[], today: string): UpcomingOccasion[] {
+  return occasions
+    .map((o) => {
+      const nextDate = nextOccurrence(o.date, today, o.recurring)
+      return { ...o, nextDate, daysLeft: daysBetween(today, nextDate) }
+    })
+    .filter((o) => o.daysLeft >= 0)
+    .sort((a, b) => a.daysLeft - b.daysLeft)
+}
+
+// Deep link that opens the Agent with this person (and occasion) attached as context (DESIGN.md §3).
+export function planGiftLink(recipient: { id: string; name: string }, occasion?: { id: string; title: string }, message?: string) {
+  const p = new URLSearchParams({ recipientId: recipient.id, label: recipient.name })
+  if (occasion) p.set('occasionId', occasion.id)
+  if (message) p.set('q', message)
+  return `/agent?${p}`
+}

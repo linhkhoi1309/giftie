@@ -22,6 +22,16 @@ export async function api<R extends ApiRoute>(
   route: R,
   opts: { params?: Record<string, string>; query?: Record<string, string>; body?: ApiRequest<R> } = {},
 ): Promise<ApiResponse<R>> {
+  // Until the backend routes exist, VITE_MOCK_API=true answers everything except /health from local mocks.
+  if (import.meta.env.VITE_MOCK_API === 'true' && route !== 'GET /health') {
+    try {
+      return await (await import('../mocks/apiMock')).mockApi(route, opts.params)
+    } catch (err) {
+      const status = (err as { status?: number }).status ?? 500
+      throw new ApiFailure(status, { error: (err as Error).message, message: (err as Error).message })
+    }
+  }
+
   const [method, template] = route.split(' ') as [string, string]
   const path = template.replace(/:(\w+)/g, (_, key: string) => encodeURIComponent(opts.params?.[key] ?? ''))
   const query = opts.query ? `?${new URLSearchParams(opts.query)}` : ''

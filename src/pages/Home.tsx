@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { SparklesIcon } from '../components/shell/icons'
 import { API_URL, getHealth } from '../lib/api'
+import { useMe } from '../lib/queries'
 
 function BackendStatus() {
   const { t } = useTranslation()
@@ -20,15 +21,25 @@ function BackendStatus() {
 // Home (DESIGN.md §4.2). Upcoming strip, budget widget, quick actions and recent orders arrive in K4.3.
 export default function Home() {
   const { t } = useTranslation()
+  const me = useMe()
   return (
     <div className="flex flex-col gap-4 p-4">
-      <h1 className="text-2xl font-bold">{t('home.greeting', { name: 'Khôi' })}</h1>
+      <h1 className="text-2xl font-bold">{t('home.greeting', { name: me.data?.name ?? '' })}</h1>
       <Link
         to="/agent"
         className="flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3.5 text-muted shadow-card"
       >
         <SparklesIcon size={20} className="text-brand" />
         {t('home.ask')}
+      </Link>
+      <Link
+        to="/people"
+        className="flex items-center justify-between rounded-[var(--radius-card)] bg-surface px-4 py-3.5 font-medium shadow-card"
+      >
+        <span>👥 {t('home.people')}</span>
+        <span className="text-muted" aria-hidden>
+          ›
+        </span>
       </Link>
       <BackendStatus />
     </div>

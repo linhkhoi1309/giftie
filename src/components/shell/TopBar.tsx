@@ -46,7 +46,7 @@ export function PageHeader({ title, action }: { title: string; action?: ReactNod
   const { t } = useTranslation()
   const navigate = useNavigate()
   return (
-    <header className="flex h-topbar items-center gap-1 bg-surface px-2">
+    <header className="sticky top-0 z-10 flex h-topbar shrink-0 items-center gap-1 bg-surface px-2">
       <button
         type="button"
         onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}

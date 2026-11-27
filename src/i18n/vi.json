@@ -23,7 +23,8 @@
   },
   "home": {
     "greeting": "Chào {{name}} 👋",
-    "ask": "Hỏi Giftie…"
+    "ask": "Hỏi Giftie…",
+    "people": "Người thân của bạn"
   },
   "settings": {
     "language": "Ngôn ngữ",
@@ -65,5 +66,60 @@
     "starter1": "Sinh nhật mẹ thứ 6 này, tầm 500k, mẹ thích trà",
     "starter2": "Team muốn góp quà sinh nhật sếp",
     "starter3": "Viết thơ lục bát tặng mẹ"
+  },
+  "people": {
+    "title": "Người thân",
+    "empty": "Chưa có ai",
+    "notFound": "Không tìm thấy người này.",
+    "today": "Hôm nay",
+    "tomorrow": "Ngày mai",
+    "inDays": "còn {{count}} ngày",
+    "callThem": "gọi là \"{{term}}\"",
+    "planGift": "Lên kế hoạch quà",
+    "plan": "Lên kế hoạch",
+    "planMessage": "Giúp mình lên kế hoạch quà cho {{name}}",
+    "planMessageOccasion": "Giúp mình lên kế hoạch quà {{occasion}}",
+    "profile": "Hồ sơ",
+    "birthday": "Sinh nhật",
+    "address": "Địa chỉ",
+    "memories": "Giftie nhớ gì",
+    "noMemories": "Chưa có gì. Hãy kể cho Giftie trong lúc trò chuyện.",
+    "learnedFromChat": "học từ trò chuyện",
+    "addedByYou": "Bạn ghi lại",
+    "occasions": "Các dịp",
+    "noOccasions": "Chưa có dịp nào",
+    "history": "Quà đã tặng",
+    "noHistory": "Chưa tặng quà nào",
+    "rel": {
+      "mother": "Mẹ",
+      "father": "Ba",
+      "partner": "Người yêu",
+      "friend": "Bạn bè",
+      "mentor": "Người hướng dẫn",
+      "boss": "Sếp",
+      "colleague": "Đồng nghiệp",
+      "wife": "Vợ",
+      "husband": "Chồng",
+      "son": "Con trai",
+      "daughter": "Con gái",
+      "niece": "Cháu",
+      "teacher": "Thầy cô",
+      "client": "Khách hàng",
+      "mother-in-law": "Mẹ vợ"
+    }
+  },
+  "states": {
+    "errorTitle": "Không tải được",
+    "errorBody": "Kiểm tra kết nối rồi thử lại nhé."
+  },
+  "orders": {
+    "status": {
+      "pending_approval": "Chờ duyệt",
+      "paid": "Đã thanh toán",
+      "scheduled": "Đã hẹn giao",
+      "out_for_delivery": "Đang giao",
+      "delivered": "Đã giao",
+      "cancelled": "Đã huỷ"
+    }
   }
 }

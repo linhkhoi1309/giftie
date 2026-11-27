@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router-dom'
+import { useMe } from '../../lib/queries'
 import { BottomTabs } from './BottomTabs'
 import { DemoBanner, OfflineBanner } from './Banners'
 import { TopBar } from './TopBar'
@@ -7,9 +8,9 @@ import { TopBar } from './TopBar'
 //   tabs   → banners + TopBar + scrolling content + BottomTabs
 //   pushed → banners + the page's own PageHeader + content (no tabs), e.g. Agent, Inbox, Settings
 export function AppShell({ variant }: { variant: 'tabs' | 'pushed' }) {
-  // TODO(K1.3): name + unread count come from GET /me and GET /notifications once login exists.
-  const userName = 'Khôi'
-  const unread = 0
+  const me = useMe()
+  const userName = me.data?.name
+  const unread = 0 // TODO(K4.2): count from GET /notifications
   return (
     <div className="mx-auto flex h-full max-w-[430px] flex-col bg-surface shadow-card">
       <div className="pt-safe">

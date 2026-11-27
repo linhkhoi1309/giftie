@@ -1,0 +1,143 @@
+import { addDays, toIsoDate } from '../lib/dates'
+import type { ApiResponse, ApiRoute, Occasion, Order, Recipient, UserProfile } from '../shared/contracts'
+
+// Answers REST routes with Khôi's persona (seed/personas.md) while the backend routes don't exist yet.
+// Enabled with VITE_MOCK_API=true (see .env.example). Dates are relative to today, like the real seed.
+// Routes without a mock reject, so missing pieces show up as visible errors rather than fake data.
+
+const T = toIsoDate(new Date())
+const at = (days: number) => `${addDays(T, days)}T09:00:00.000+07:00`
+// A birthday whose next occurrence is `days` from today, with a fixed birth year
+const birthday = (year: number, days: number) => `${year}${addDays(T, days).slice(4)}`
+
+const me: UserProfile = {
+  id: 'u-khoi',
+  name: 'Khôi',
+  persona: 'solo',
+  language: 'vi',
+  walletBalance: 5_000_000,
+  txnCap: 2_000_000,
+  monthlyCap: 5_000_000,
+  monthSpent: 0,
+  monthlyGiftBudget: 1_500_000,
+  timeOffsetDays: 0,
+  today: T,
+  toneSamples: ['Chúc mẹ luôn khoẻ, cười nhiều hơn con nha.'],
+  onboarded: true,
+}
+
+const recipients: Recipient[] = [
+  {
+    id: 'r-me',
+    name: 'Mẹ',
+    relationship: 'mother',
+    kinshipTerm: 'mẹ',
+    birthday: birthday(1968, 3),
+    address: '12 Lê Văn Sỹ, Phú Nhuận, TP.HCM',
+    deliveryArea: 'HCM',
+    interests: ['trà sen', 'trồng lan', 'cải lương', 'nấu ăn'],
+    memories: [
+      { id: 'm1', text: 'Mẹ thích trà sen Tây Hồ, không thích đồ ngọt', source: 'user', createdAt: at(-200) },
+      { id: 'm2', text: 'Năm ngoái tặng mẹ khăn lụa, mẹ dùng suốt', source: 'agent', createdAt: at(-362) },
+      { id: 'm3', text: 'Mẹ hay đau lưng, đang tập dưỡng sinh', source: 'agent', createdAt: at(-90) },
+      { id: 'm4', text: 'Mẹ đang trồng 3 chậu lan hồ điệp ở ban công', source: 'user', createdAt: at(-60) },
+    ],
+  },
+  {
+    id: 'r-vy',
+    name: 'Vy',
+    relationship: 'partner',
+    kinshipTerm: 'em',
+    birthday: birthday(1999, 24),
+    address: '88 Nguyễn Trãi, Quận 1, TP.HCM',
+    deliveryArea: 'HCM',
+    interests: ['matcha', 'gấu bông', 'phim Hàn', 'chụp ảnh film'],
+    memories: [
+      { id: 'm5', text: 'Vy dị ứng phấn hoa, đừng tặng hoa tươi', source: 'user', createdAt: at(-150) },
+      { id: 'm6', text: 'Vy đang học chụp film, thích máy ảnh cũ', source: 'agent', createdAt: at(-30) },
+    ],
+  },
+  {
+    id: 'r-tung',
+    name: 'Tùng',
+    relationship: 'friend',
+    kinshipTerm: 'bạn',
+    birthday: birthday(1998, 12),
+    address: 'Hải Châu, Đà Nẵng',
+    deliveryArea: 'DN',
+    interests: ['board game', 'bia thủ công', 'cầu lông'],
+    memories: [{ id: 'm7', text: 'Tùng ở Đà Nẵng, giao hàng nhanh khó; nên chọn e-voucher', source: 'agent', createdAt: at(-100) }],
+  },
+  {
+    id: 'r-ha',
+    name: 'Chị Hà',
+    relationship: 'mentor',
+    kinshipTerm: 'chị',
+    birthday: birthday(1990, 45),
+    address: '25 Võ Văn Tần, Quận 3, TP.HCM',
+    deliveryArea: 'HCM',
+    interests: ['sách', 'yoga', 'cây cảnh nhỏ'],
+    memories: [{ id: 'm8', text: 'Chị Hà chuyển sang làm freelance, hay làm việc ở quán cà phê', source: 'agent', createdAt: at(-20) }],
+  },
+  {
+    id: 'r-ba',
+    name: 'Ba',
+    relationship: 'father',
+    kinshipTerm: 'ba',
+    birthday: birthday(1965, 71),
+    address: '12 Lê Văn Sỹ, Phú Nhuận, TP.HCM',
+    deliveryArea: 'HCM',
+    interests: ['cà phê phin', 'cờ tướng', 'bóng đá'],
+    memories: [{ id: 'm9', text: 'Ba bỏ thuốc được 1 năm rồi, đừng tặng gì liên quan rượu thuốc', source: 'user', createdAt: at(-120) }],
+  },
+]
+
+const occasions: Occasion[] = [
+  ...recipients.map((r): Occasion => ({
+    id: `o-bday-${r.id}`,
+    recipientId: r.id,
+    type: 'birthday',
+    title: `Sinh nhật ${r.name}`,
+    date: r.birthday!,
+    recurring: true,
+    reminderDaysBefore: r.id === 'r-tung' ? 3 : 7,
+  })),
+  { id: 'o-anniv-vy', recipientId: 'r-vy', type: 'anniversary', title: 'Kỷ niệm 2 năm với Vy', date: addDays(T, 40), recurring: false, reminderDaysBefore: 5 },
+]
+
+const order = (o: Omit<Order, 'voucherIds' | 'subtotal' | 'discount' | 'shipping' | 'statusHistory' | 'status'>, discount = 0): Order => ({
+  ...o,
+  voucherIds: [],
+  subtotal: o.total + discount,
+  discount,
+  shipping: 0,
+  status: 'delivered',
+  statusHistory: [{ status: 'delivered', at: o.createdAt }],
+})
+
+const orders: Order[] = [
+  order({ id: 'ord-1', type: 'gift', recipientId: 'r-me', items: [{ productId: 'p-scarf', name: 'Khăn lụa tơ tằm', price: 650_000, quantity: 1 }], total: 650_000, createdAt: at(-362) }),
+  order({ id: 'ord-2', type: 'gift', recipientId: 'r-vy', items: [{ productId: 'p-matcha', name: 'Set matcha Uji', price: 420_000, quantity: 1 }], total: 420_000, createdAt: at(-38) }, 20_000),
+  order({ id: 'ord-3', type: 'gift', recipientId: 'r-tung', items: [{ productId: 'p-boardgame', name: 'E-voucher board game café', price: 300_000, quantity: 1 }], total: 300_000, createdAt: at(-75) }),
+]
+
+type Handler = (params: Record<string, string>) => unknown
+
+const handlers: Partial<Record<ApiRoute, Handler>> = {
+  'GET /me': () => me,
+  'GET /recipients': () => recipients,
+  'GET /recipients/:id': ({ id }) => {
+    const r = recipients.find((x) => x.id === id)
+    if (!r) throw Object.assign(new Error('not_found'), { status: 404 })
+    return { ...r, occasions: occasions.filter((o) => o.recipientId === id), orders: orders.filter((o) => o.recipientId === id) }
+  },
+  'GET /occasions': () => occasions,
+  'GET /orders': () => orders,
+}
+
+export async function mockApi<R extends ApiRoute>(route: R, params: Record<string, string> = {}): Promise<ApiResponse<R>> {
+  await new Promise((r) => setTimeout(r, 250))
+  const handler = handlers[route]
+  if (!handler) throw Object.assign(new Error(`no mock for ${route}`), { status: 501 })
+  return structuredClone(handler(params)) as ApiResponse<R>
+}

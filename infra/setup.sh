@@ -100,6 +100,7 @@ VITE_USER_POOL_ID=$USER_POOL_ID
 VITE_USER_POOL_CLIENT_ID=$USER_POOL_CLIENT_ID
 VITE_API_URL=$API_URL
 VITE_AGENT_URL=
+VITE_MOCK_API=true
 EOF
 echo
 echo "Done. Values for .env.local (also written to .env.production.local for infra/deploy-web.sh):"

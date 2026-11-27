@@ -23,7 +23,8 @@
   },
   "home": {
     "greeting": "Hi {{name}} 👋",
-    "ask": "Ask Giftie…"
+    "ask": "Ask Giftie…",
+    "people": "Your people"
   },
   "settings": {
     "language": "Language",
@@ -65,5 +66,60 @@
     "starter1": "Mom's birthday is Friday, about 500k, she likes tea",
     "starter2": "The team wants to chip in for our boss",
     "starter3": "Write a lục bát poem for Mom"
+  },
+  "people": {
+    "title": "Your people",
+    "empty": "No people yet",
+    "notFound": "This person was not found.",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "inDays": "in {{count}} days",
+    "callThem": "you call them \"{{term}}\"",
+    "planGift": "Plan a gift",
+    "plan": "Plan",
+    "planMessage": "Help me plan a gift for {{name}}",
+    "planMessageOccasion": "Help me plan a gift: {{occasion}}",
+    "profile": "Profile",
+    "birthday": "Birthday",
+    "address": "Address",
+    "memories": "What Giftie remembers",
+    "noMemories": "Nothing yet. Tell Giftie about them in chat.",
+    "learnedFromChat": "learned from chat",
+    "addedByYou": "Added by you",
+    "occasions": "Occasions",
+    "noOccasions": "No occasions yet",
+    "history": "Gift history",
+    "noHistory": "No gifts yet",
+    "rel": {
+      "mother": "Mother",
+      "father": "Father",
+      "partner": "Partner",
+      "friend": "Friend",
+      "mentor": "Mentor",
+      "boss": "Boss",
+      "colleague": "Colleague",
+      "wife": "Wife",
+      "husband": "Husband",
+      "son": "Son",
+      "daughter": "Daughter",
+      "niece": "Niece",
+      "teacher": "Teacher",
+      "client": "Client",
+      "mother-in-law": "Mother-in-law"
+    }
+  },
+  "states": {
+    "errorTitle": "Could not load this",
+    "errorBody": "Check your connection and try again."
+  },
+  "orders": {
+    "status": {
+      "pending_approval": "Awaiting approval",
+      "paid": "Paid",
+      "scheduled": "Scheduled",
+      "out_for_delivery": "Out for delivery",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled"
+    }
   }
 }

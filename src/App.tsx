@@ -3,6 +3,8 @@ import { AppShell, BareShell } from './components/shell/AppShell'
 import { features } from './features'
 import AgentPage from './pages/Agent'
 import Home from './pages/Home'
+import PeoplePage from './pages/People'
+import PersonDetailPage from './pages/PersonDetail'
 import {
   CalendarPage,
   GroupContributePage,
@@ -30,6 +32,8 @@ export default function App() {
         <Route path="agent" element={<AgentPage />} />
         <Route path="inbox" element={<InboxPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="people" element={<PeoplePage />} />
+        <Route path="people/:id" element={<PersonDetailPage />} />
       </Route>
       <Route element={<BareShell />}>
         <Route path="login" element={<LoginPage />} />
