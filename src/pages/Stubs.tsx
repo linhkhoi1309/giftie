@@ -20,16 +20,6 @@ export function WalletPage() {
   return <Placeholder title={t('tabs.wallet')} task="K3.2" />
 }
 
-export function AgentPage() {
-  const { t } = useTranslation()
-  return (
-    <>
-      <PageHeader title={t('app.name')} />
-      <Placeholder title={t('tabs.agent')} task="K1.4" />
-    </>
-  )
-}
-
 export function InboxPage() {
   const { t } = useTranslation()
   return (

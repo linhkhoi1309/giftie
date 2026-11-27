@@ -41,5 +41,29 @@
     "backendChecking": "Backend: checking…",
     "backendOk": "Backend: connected ✓",
     "backendDown": "Backend: not reachable"
+  },
+  "agent": {
+    "placeholder": "Message Giftie…",
+    "send": "Send",
+    "thinking": "Thinking…",
+    "stepsLabel": "What Giftie did",
+    "why": "Why:",
+    "eGift": "E-gift",
+    "chooseShort": "Choose",
+    "moreLikeShort": "More like this",
+    "choose": "I choose {{name}}",
+    "moreLike": "Show me more like {{name}}",
+    "total": "Total",
+    "saved": "You save {{amount}}",
+    "removeContext": "Remove {{label}}",
+    "retry": "Retry",
+    "errorGeneric": "Something went wrong. Please try again.",
+    "errorBusy": "Giftie is busy right now. Try again in a few seconds.",
+    "blockSoon": "({{kind}}: coming soon)",
+    "emptyTitle": "What gift are we planning?",
+    "emptyBody": "Tell me who, when and roughly how much. I remember the people you care about.",
+    "starter1": "Mom's birthday is Friday, about 500k, she likes tea",
+    "starter2": "The team wants to chip in for our boss",
+    "starter3": "Write a lục bát poem for Mom"
   }
 }

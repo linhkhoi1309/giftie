@@ -41,5 +41,29 @@
     "backendChecking": "Backend: đang kiểm tra…",
     "backendOk": "Backend: đã kết nối ✓",
     "backendDown": "Backend: không kết nối được"
+  },
+  "agent": {
+    "placeholder": "Nhắn cho Giftie…",
+    "send": "Gửi",
+    "thinking": "Đang suy nghĩ…",
+    "stepsLabel": "Giftie đã làm gì",
+    "why": "Vì sao:",
+    "eGift": "Quà điện tử",
+    "chooseShort": "Chọn",
+    "moreLikeShort": "Tương tự",
+    "choose": "Mình chọn {{name}}",
+    "moreLike": "Cho mình xem thêm món giống {{name}}",
+    "total": "Tổng cộng",
+    "saved": "Bạn tiết kiệm {{amount}}",
+    "removeContext": "Bỏ {{label}}",
+    "retry": "Thử lại",
+    "errorGeneric": "Có lỗi xảy ra. Bạn thử lại nhé.",
+    "errorBusy": "Giftie đang bận. Bạn thử lại sau vài giây nhé.",
+    "blockSoon": "({{kind}}: sắp ra mắt)",
+    "emptyTitle": "Mình lên kế hoạch quà gì nhé?",
+    "emptyBody": "Cho mình biết tặng ai, khi nào và tầm bao nhiêu. Mình nhớ những người bạn thương.",
+    "starter1": "Sinh nhật mẹ thứ 6 này, tầm 500k, mẹ thích trà",
+    "starter2": "Team muốn góp quà sinh nhật sếp",
+    "starter3": "Viết thơ lục bát tặng mẹ"
   }
 }

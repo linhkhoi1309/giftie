@@ -1,9 +1,9 @@
 import { Route, Routes } from 'react-router-dom'
 import { AppShell, BareShell } from './components/shell/AppShell'
 import { features } from './features'
+import AgentPage from './pages/Agent'
 import Home from './pages/Home'
 import {
-  AgentPage,
   CalendarPage,
   GroupContributePage,
   GroupsPage,
