@@ -1,0 +1,37 @@
+import { Outlet } from 'react-router-dom'
+import { BottomTabs } from './BottomTabs'
+import { DemoBanner, OfflineBanner } from './Banners'
+import { TopBar } from './TopBar'
+
+// Phone-width column, centred on larger screens. Layout:
+//   tabs   → banners + TopBar + scrolling content + BottomTabs
+//   pushed → banners + the page's own PageHeader + content (no tabs), e.g. Agent, Inbox, Settings
+export function AppShell({ variant }: { variant: 'tabs' | 'pushed' }) {
+  // TODO(K1.3): name + unread count come from GET /me and GET /notifications once login exists.
+  const userName = 'Khôi'
+  const unread = 0
+  return (
+    <div className="mx-auto flex h-full max-w-[430px] flex-col bg-surface shadow-card">
+      <div className="pt-safe">
+        <DemoBanner />
+        <OfflineBanner />
+      </div>
+      {variant === 'tabs' && <TopBar userName={userName} unread={unread} />}
+      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-canvas">
+        <Outlet />
+      </main>
+      {variant === 'tabs' && <BottomTabs />}
+    </div>
+  )
+}
+
+// Pages outside the app (public card, contribute page, login): same column, no chrome.
+export function BareShell() {
+  return (
+    <div className="mx-auto flex h-full max-w-[430px] flex-col bg-surface shadow-card">
+      <main className="pt-safe pb-safe flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <Outlet />
+      </main>
+    </div>
+  )
+}

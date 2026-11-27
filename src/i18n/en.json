@@ -11,8 +11,32 @@
     "groups": "Groups",
     "wallet": "Wallet"
   },
+  "shell": {
+    "tabs": "Main navigation",
+    "inbox": "Inbox",
+    "inboxUnread": "Inbox, {{count}} unread",
+    "settings": "Settings",
+    "back": "Back",
+    "offline": "You're offline. The agent needs a connection.",
+    "comingSoon": "Coming soon (task {{task}})",
+    "notFound": "Page not found"
+  },
+  "home": {
+    "greeting": "Hi {{name}} 👋",
+    "ask": "Ask Giftie…"
+  },
+  "settings": {
+    "language": "Language",
+    "more": "Limits and demo tools"
+  },
+  "login": {
+    "title": "Log in"
+  },
+  "public": {
+    "card": "Your card",
+    "contribute": "Chip in for a group gift"
+  },
   "setup": {
-    "ready": "The environment is ready. Start with Day 1 in PLAN.md.",
     "backendMocks": "Backend: not configured (using mocks)",
     "backendChecking": "Backend: checking…",
     "backendOk": "Backend: connected ✓",

@@ -4,15 +4,27 @@
 /* Design tokens from DESIGN.md §7 */
 @theme {
   --color-brand: #a50064;
+  --color-brand-strong: #85004f;
   --color-brand-soft: #fbf0f6;
   --color-ink: #1f1f24;
   --color-muted: #6b6b76;
   --color-line: #ece4ea;
+  --color-surface: #ffffff;
+  --color-canvas: #f7f3f6; /* page background behind cards */
   --color-success: #15803d;
+  --color-success-soft: #ecfdf3;
   --color-warning: #b45309;
+  --color-warning-soft: #fff7ed;
   --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
   --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
   --radius-card: 16px;
+  --shadow-card: 0 1px 2px rgb(31 31 36 / 0.04), 0 4px 16px rgb(31 31 36 / 0.06);
+  --shadow-raised: 0 6px 20px rgb(165 0 100 / 0.35);
+
+  /* Shell sizes, shared by the top bar, tab bar and page padding */
+  --spacing-topbar: 56px;
+  --spacing-tabbar: 64px;
 }
 
 html,
@@ -23,10 +35,19 @@ body,
 
 body {
   margin: 0;
-  background: #fff;
+  background: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: 16px;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* iOS safe areas (viewport-fit=cover in index.html) */
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 @media (prefers-reduced-motion: reduce) {

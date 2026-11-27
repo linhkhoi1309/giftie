@@ -11,8 +11,32 @@
     "groups": "Nhóm",
     "wallet": "Ví"
   },
+  "shell": {
+    "tabs": "Điều hướng chính",
+    "inbox": "Hộp thư",
+    "inboxUnread": "Hộp thư, {{count}} chưa đọc",
+    "settings": "Cài đặt",
+    "back": "Quay lại",
+    "offline": "Bạn đang offline. Trợ lý cần kết nối mạng.",
+    "comingSoon": "Sắp ra mắt (task {{task}})",
+    "notFound": "Không tìm thấy trang"
+  },
+  "home": {
+    "greeting": "Chào {{name}} 👋",
+    "ask": "Hỏi Giftie…"
+  },
+  "settings": {
+    "language": "Ngôn ngữ",
+    "more": "Hạn mức và công cụ demo"
+  },
+  "login": {
+    "title": "Đăng nhập"
+  },
+  "public": {
+    "card": "Thiệp của bạn",
+    "contribute": "Góp quà cùng nhóm"
+  },
   "setup": {
-    "ready": "Môi trường đã sẵn sàng. Bắt đầu với Day 1 trong PLAN.md.",
     "backendMocks": "Backend: chưa cấu hình (đang dùng dữ liệu giả lập)",
     "backendChecking": "Backend: đang kiểm tra…",
     "backendOk": "Backend: đã kết nối ✓",
