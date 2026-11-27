@@ -21,7 +21,7 @@ The backend runs on the contest AWS account, which only allows AWS commands from
 
 - Frontend: Vite, React 19, TypeScript, Tailwind CSS 4, vite-plugin-pwa, React Router, TanStack Query, react-i18next, MSW (mocks), `aws-amplify` (Cognito auth only); hosted on Amplify Hosting
 - Backend: AWS Lambda (Node 22) behind Lambda Function URLs, DynamoDB (single table), Cognito user pool, EventBridge rule → job worker
-- AI: Amazon Bedrock — Amazon Nova Pro (agent, card writing), Nova Lite (fast sub-tasks), Nova Canvas (card backgrounds); see `backend/shared/models.ts`
+- AI: Amazon Bedrock — Amazon Nova 2 Lite (agent, card writing), Nova Micro (fast sub-tasks); see `backend/shared/models.ts`
 
 ## Project layout
 
