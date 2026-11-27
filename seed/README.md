@@ -1,1 +1,2 @@
 - seed data (PLAN.md §7) goes here: catalog.json, vouchers.json, personas/*.json, templates.json
+- `personas.md`: the three demo account stories (K0.3), the source for `personas/*.json`
