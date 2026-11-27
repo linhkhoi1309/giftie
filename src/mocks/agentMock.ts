@@ -1,10 +1,12 @@
 import type { AgentEvent, AgentRequest, UiBlock } from '../shared/contracts'
+import { composeCardMock } from './cardWriterMock'
 
 // Scripted agent used while VITE_AGENT_URL is unset (PLAN.md K1.4). It follows Khôi's persona (seed/personas.md)
 // and emits the same newline-delimited JSON as the real agent, in uneven chunks, so the parser and UI get
 // exercised exactly as in production. Keywords pick the script:
 //   "lỗi" / "error"     → a retryable error mid-stream
 //   "10 triệu" / "vượt" → a blocking warning (over the cap)
+//   "thiệp" / "lục bát" / "card" → card flow: compose_card → card preview with 3 lục bát options
 //   anything else       → the solo gift flow: steps → text → 3 gift options → price breakdown
 
 type Scripted = { delay: number; event: AgentEvent }
@@ -49,9 +51,39 @@ const priceBreakdown: UiBlock = {
   suggestions: ['Viết thiệp lục bát', 'Chọn giờ giao', 'Đổi món khác'],
 }
 
+function cardPreview(): UiBlock {
+  const mom = { name: 'Mẹ', kinshipTerm: 'mẹ', relationship: 'mother' } as const
+  const options = composeCardMock({ mode: 'ai', style: 'luc_bat', length: 'medium', language: 'vi' }, mom as never)
+  return {
+    blockId: `b-card-${Date.now()}`,
+    kind: 'card_preview',
+    cardId: `card-${Date.now()}`,
+    templateId: 'birthday-corners',
+    message: options[0].message,
+    style: 'luc_bat',
+    options,
+    recipientId: 'r-me',
+    occasionType: 'birthday',
+    title: 'Thiệp cho Mẹ · Sinh nhật',
+    suggestions: ['Chọn giờ giao', 'Viết kiểu hài hước'],
+  }
+}
+
 function script(req: AgentRequest): Scripted[] {
   const text = req.message.toLowerCase()
   const conversationId = req.conversationId ?? `mock-${Date.now()}`
+
+  if (text.includes('thiệp') || text.includes('card') || text.includes('lục bát')) {
+    return [
+      ...steps([
+        ['get_recipient', 'Nhớ lại hồ sơ của Mẹ', 400],
+        ['compose_card', 'Viết 3 bài lục bát và kiểm tra vần', 1200],
+      ]),
+      { delay: 300, event: { type: 'message', text: 'Mình viết 3 bài lục bát cho mẹ, cả 3 đều đúng luật 6-8. Đây là bài mình thích nhất:' } },
+      { delay: 200, event: { type: 'ui', block: cardPreview() } },
+      { delay: 100, event: { type: 'done', conversationId } },
+    ]
+  }
 
   if (text.includes('lỗi') || text.includes('error')) {
     return [

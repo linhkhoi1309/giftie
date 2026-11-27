@@ -71,7 +71,17 @@ interface BlockBase {
 export type UiBlock =
   | (BlockBase & { kind: 'gift_options'; options: GiftOption[] })
   | (BlockBase & { kind: 'price_breakdown'; lines: PriceLine[]; total: number; saved: number })
-  | (BlockBase & { kind: 'card_preview'; cardId: string; templateId: string; message: string; style: CardStyle; options?: CardOption[] })
+  | (BlockBase & {
+      kind: 'card_preview'
+      cardId: string
+      templateId: string
+      message: string
+      style: CardStyle
+      options?: CardOption[]
+      recipientId?: string // lets the Card studio load memories and the kinship term
+      occasionType?: OccasionType // picks the studio's background set
+      title?: string // studio header, e.g. "Thiệp cho Mẹ · Sinh nhật"
+    })
   | (BlockBase & { kind: 'slot_picker'; slots: DeliverySlot[] })
   | (BlockBase & { kind: 'approval'; orderId: string; summary: string; total: number; withinCap: boolean; capReason?: string })
   | (BlockBase & { kind: 'status'; orderId: string; status: OrderStatus; cardUrl?: string })
@@ -89,6 +99,21 @@ export type Persona = 'solo' | 'organizer' | 'budget'
 export type CardMode = 'own' | 'polish' | 'ai'
 export type CardStyle = 'wishes' | 'luc_bat' | 'verse_4' | 'verse_5' | 'cau_doi' | 'funny' | 'formal' | 'romantic'
 export type CardLanguage = 'vi' | 'en' | 'both'
+export type CardLength = 'short' | 'medium'
+export type CardRefine = 'shorter' | 'funnier' | 'add_name' | 'fix_spelling'
+
+// Card studio "Generate 3 options" / refine chips (DESIGN.md §4.4). Same writer as the agent's compose_card tool.
+export interface ComposeCardRequest {
+  recipientId?: string
+  occasionType?: OccasionType
+  mode: CardMode
+  style: CardStyle
+  length: CardLength
+  language: CardLanguage
+  draft?: string // polish: the user's draft; refine: the message to change
+  memories?: string[] // "Include a memory" chips (memory texts)
+  refine?: CardRefine
+}
 
 export type OccasionType = 'birthday' | 'anniversary' | 'women_day' | 'teacher_day' | 'tet' | 'wedding' | 'farewell' | 'thank_you' | 'other'
 
@@ -373,7 +398,8 @@ export interface ApiRoutes {
   'GET /orders/:id': { req: void; res: Order & { card?: Card } }
   'POST /orders/:id/approve': { req: { pin: string }; res: Order } // re-checks caps + balance server-side
   'POST /orders/:id/cancel': { req: void; res: Order }
-  'PATCH /cards/:id': { req: Partial<Pick<Card, 'message' | 'templateId' | 'style'>>; res: Card }
+  'PATCH /cards/:id': { req: Partial<Pick<Card, 'message' | 'templateId' | 'style' | 'mode' | 'language'>>; res: Card }
+  'POST /cards/compose': { req: ComposeCardRequest; res: { options: CardOption[] } } // 3 options (1 for fix_spelling)
 
   // --- group gifting (P1) ---
   'GET /funds': { req: void; res: GroupFund[] }

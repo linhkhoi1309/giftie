@@ -7,7 +7,11 @@ import { daysBetween, nextOccurrence } from './dates'
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api('GET /me') })
 export const useRecipients = () => useQuery({ queryKey: ['recipients'], queryFn: () => api('GET /recipients') })
 export const useRecipient = (id: string) =>
-  useQuery({ queryKey: ['recipients', id], queryFn: () => api('GET /recipients/:id', { params: { id } }) })
+  useQuery({
+    queryKey: ['recipients', id],
+    queryFn: () => api('GET /recipients/:id', { params: { id } }),
+    enabled: !!id,
+  })
 export const useOccasions = () => useQuery({ queryKey: ['occasions'], queryFn: () => api('GET /occasions') })
 
 export const occasionIcon: Record<OccasionType, string> = {

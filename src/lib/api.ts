@@ -25,7 +25,7 @@ export async function api<R extends ApiRoute>(
   // Until the backend routes exist, VITE_MOCK_API=true answers everything except /health from local mocks.
   if (import.meta.env.VITE_MOCK_API === 'true' && route !== 'GET /health') {
     try {
-      return await (await import('../mocks/apiMock')).mockApi(route, opts.params)
+      return await (await import('../mocks/apiMock')).mockApi(route, opts.params, opts.body)
     } catch (err) {
       const status = (err as { status?: number }).status ?? 500
       throw new ApiFailure(status, { error: (err as Error).message, message: (err as Error).message })

@@ -147,5 +147,61 @@
       "delivered": "Delivered",
       "cancelled": "Cancelled"
     }
+  },
+  "sheet": {
+    "close": "Close"
+  },
+  "card": {
+    "edit": "Edit card",
+    "another": "Another one",
+    "studioTitle": "Your card"
+  },
+  "cardStyle": {
+    "wishes": "Wishes",
+    "luc_bat": "Lục bát",
+    "verse_4": "4-word verse",
+    "verse_5": "5-word verse",
+    "cau_doi": "Câu đối",
+    "funny": "Funny",
+    "formal": "Formal",
+    "romantic": "Romantic"
+  },
+  "studio": {
+    "message": "Message",
+    "mode": {
+      "own": "✍ Write my own",
+      "polish": "✨ Polish",
+      "ai": "🤖 Write for me"
+    },
+    "ownPlaceholder": "Write your message…",
+    "polishPlaceholder": "Jot down a draft, Giftie will polish it…",
+    "previewPlaceholder": "Your message shows here",
+    "fixSpelling": "Fix spelling",
+    "fixing": "Fixing…",
+    "style": "Style",
+    "length": "Length",
+    "short": "Short",
+    "medium": "Medium",
+    "language": "Language",
+    "both": "Both",
+    "memory": "Include a memory",
+    "generate": "Generate 3 options",
+    "writing": "Writing…",
+    "options": "Pick one",
+    "verseChecked": "Verse checked",
+    "edit": "Edit",
+    "refine": "Refine",
+    "refineAction": {
+      "shorter": "Shorter",
+      "funnier": "Funnier",
+      "add_name": "Add {{name}}"
+    },
+    "background": "Background",
+    "moreBackgrounds": "More backgrounds",
+    "fewerBackgrounds": "Show fewer",
+    "use": "Use this card",
+    "saving": "Saving…",
+    "composeError": "Couldn't write options. Please try again.",
+    "saveError": "Couldn't save the card. Please try again."
   }
 }

@@ -1,5 +1,6 @@
 import { addDays, toIsoDate } from '../lib/dates'
-import type { ApiResponse, ApiRoute, Occasion, Order, Recipient, UserProfile } from '../shared/contracts'
+import type { ApiResponse, ApiRoute, Card, ComposeCardRequest, Occasion, Order, Recipient, UserProfile } from '../shared/contracts'
+import { composeCardMock } from './cardWriterMock'
 
 // Answers REST routes with Khôi's persona (seed/personas.md) while the backend routes don't exist yet.
 // Enabled with VITE_MOCK_API=true (see .env.example). Dates are relative to today, like the real seed.
@@ -121,7 +122,10 @@ const orders: Order[] = [
   order({ id: 'ord-3', type: 'gift', recipientId: 'r-tung', items: [{ productId: 'p-boardgame', name: 'E-voucher board game café', price: 300_000, quantity: 1 }], total: 300_000, createdAt: at(-75) }),
 ]
 
-type Handler = (params: Record<string, string>) => unknown
+// Cards created by the agent mock's card flow (the real ones come from request_approval, B2.4)
+const cards = new Map<string, Card>()
+
+type Handler = (params: Record<string, string>, body: unknown) => unknown
 
 const handlers: Partial<Record<ApiRoute, Handler>> = {
   'GET /me': () => me,
@@ -133,11 +137,38 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
   },
   'GET /occasions': () => occasions,
   'GET /orders': () => orders,
+  'POST /cards/compose': (_, body) => {
+    const req = body as ComposeCardRequest
+    return { options: composeCardMock(req, recipients.find((r) => r.id === req.recipientId)) }
+  },
+  'PATCH /cards/:id': ({ id }, body) => {
+    const card: Card = {
+      id,
+      templateId: 'birthday-corners',
+      message: '',
+      style: 'wishes',
+      mode: 'ai',
+      language: 'vi',
+      fromNames: [me.name],
+      publicSlug: id,
+      ...cards.get(id),
+      ...(body as Partial<Card>),
+    }
+    cards.set(id, card)
+    return card
+  },
 }
 
-export async function mockApi<R extends ApiRoute>(route: R, params: Record<string, string> = {}): Promise<ApiResponse<R>> {
-  await new Promise((r) => setTimeout(r, 250))
+// The writer takes a moment in real life too; keeps the studio's loading state visible
+const slow: Partial<Record<ApiRoute, number>> = { 'POST /cards/compose': 900 }
+
+export async function mockApi<R extends ApiRoute>(
+  route: R,
+  params: Record<string, string> = {},
+  body?: unknown,
+): Promise<ApiResponse<R>> {
+  await new Promise((r) => setTimeout(r, slow[route] ?? 250))
   const handler = handlers[route]
   if (!handler) throw Object.assign(new Error(`no mock for ${route}`), { status: 501 })
-  return structuredClone(handler(params)) as ApiResponse<R>
+  return structuredClone(handler(params, body)) as ApiResponse<R>
 }

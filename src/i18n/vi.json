@@ -147,5 +147,61 @@
       "delivered": "Đã giao",
       "cancelled": "Đã huỷ"
     }
+  },
+  "sheet": {
+    "close": "Đóng"
+  },
+  "card": {
+    "edit": "Sửa thiệp",
+    "another": "Lời khác",
+    "studioTitle": "Thiệp của bạn"
+  },
+  "cardStyle": {
+    "wishes": "Lời chúc",
+    "luc_bat": "Lục bát",
+    "verse_4": "Thơ 4 chữ",
+    "verse_5": "Thơ 5 chữ",
+    "cau_doi": "Câu đối",
+    "funny": "Hài hước",
+    "formal": "Trang trọng",
+    "romantic": "Lãng mạn"
+  },
+  "studio": {
+    "message": "Lời nhắn",
+    "mode": {
+      "own": "✍ Tự viết",
+      "polish": "✨ Trau chuốt",
+      "ai": "🤖 Viết giúp"
+    },
+    "ownPlaceholder": "Viết lời nhắn của bạn…",
+    "polishPlaceholder": "Viết nháp vài ý, Giftie sẽ trau chuốt lại…",
+    "previewPlaceholder": "Lời nhắn sẽ hiện ở đây",
+    "fixSpelling": "Sửa chính tả",
+    "fixing": "Đang sửa…",
+    "style": "Phong cách",
+    "length": "Độ dài",
+    "short": "Ngắn",
+    "medium": "Vừa",
+    "language": "Ngôn ngữ",
+    "both": "Cả hai",
+    "memory": "Nhắc một kỷ niệm",
+    "generate": "Tạo 3 lời chúc",
+    "writing": "Đang viết…",
+    "options": "Chọn một lời chúc",
+    "verseChecked": "Đã kiểm tra luật thơ",
+    "edit": "Chỉnh sửa",
+    "refine": "Tinh chỉnh",
+    "refineAction": {
+      "shorter": "Ngắn hơn",
+      "funnier": "Vui hơn",
+      "add_name": "Thêm tên {{name}}"
+    },
+    "background": "Hình nền",
+    "moreBackgrounds": "Xem thêm mẫu",
+    "fewerBackgrounds": "Thu gọn",
+    "use": "Dùng thiệp này",
+    "saving": "Đang lưu…",
+    "composeError": "Chưa viết được lời chúc. Thử lại nhé.",
+    "saveError": "Chưa lưu được thiệp. Thử lại nhé."
   }
 }

@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import type { UiBlock } from '../../shared/contracts'
+import { CardPreview } from './CardPreview'
 import { GiftOptions } from './GiftOptionCard'
 import { PriceBreakdown } from './PriceBreakdown'
 import { WarningCard } from './WarningCard'
 
-// Renders one agent `ui` block. Blocks built in later tasks (card preview, slots, approval, status, group fund,
+// Renders one agent `ui` block. Blocks built in later tasks (slots, approval, status, group fund,
 // link verdict) fall through to a neutral placeholder so a newer backend never breaks the chat.
 export function BlockView({ block, disabled, onSend }: { block: UiBlock; disabled?: boolean; onSend: (text: string) => void }) {
   const { t } = useTranslation()
@@ -13,6 +14,8 @@ export function BlockView({ block, disabled, onSend }: { block: UiBlock; disable
       return <GiftOptions options={block.options} disabled={disabled} onSend={onSend} />
     case 'price_breakdown':
       return <PriceBreakdown lines={block.lines} total={block.total} saved={block.saved} />
+    case 'card_preview':
+      return <CardPreview block={block} />
     case 'warning':
       return <WarningCard level={block.level} title={block.title} detail={block.detail} />
     default:
