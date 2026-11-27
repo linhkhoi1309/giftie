@@ -18,6 +18,7 @@ import PersonDetailPage from './pages/PersonDetail'
 import PublicCardPage from './pages/PublicCard'
 import SettingsPage from './pages/Settings'
 import WalletPage from './pages/Wallet'
+import WelcomePage from './pages/Welcome'
 import NotFoundPage from './pages/NotFound'
 
 const DevCardsPage = import.meta.env.DEV ? lazy(() => import('./pages/DevCards')) : null
@@ -27,6 +28,11 @@ export default function App() {
   return (
     <Routes>
       <Route element={<RequireAuth />}>
+        {features.onboarding && (
+          <Route element={<BareShell />}>
+            <Route path="welcome" element={<WelcomePage />} />
+          </Route>
+        )}
         <Route element={<AppShell variant="tabs" />}>
           <Route index element={<Home />} />
           {features.calendar && <Route path="calendar" element={<CalendarPage />} />}

@@ -80,7 +80,8 @@
     "resetHelp": "Puts this account back to its starting state: orders, wallet, group funds and the demo date.",
     "resetConfirm": "Reset now",
     "resetting": "Resetting…",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "replayIntro": "Replay the intro"
   },
   "login": {
     "title": "Log in",
@@ -536,5 +537,22 @@
       "dangerous": "Don't open it, and never enter an OTP, password or card number. Warn the sender if you know them."
     },
     "tip": "Real Giftie gifts only open on a Giftie card page and never ask for an OTP or password."
+  },
+  "welcome": {
+    "skip": "Skip",
+    "next": "Next",
+    "start": "Get started",
+    "steps": "Intro steps",
+    "s1Title": "Giftie handles gifting end to end",
+    "s1Body": "Just say who, when and roughly how much. Giftie remembers your people, picks gifts, applies vouchers, writes the card and books delivery.",
+    "s1User": "Mom's birthday is Friday, about 500k",
+    "s1Agent": "3 ideas she’ll love · vouchers save you 83,000₫ · a lục bát card is ready",
+    "s2Title": "You always approve",
+    "s2Body": "Giftie never pays on its own. Every payment needs your PIN and stays within the limits you set.",
+    "s3Title": "This is a demo",
+    "s3Body": "The wallet, partners and deliveries are simulated, so try anything.",
+    "s3Time": "Time machine in Settings: jump to just before an occasion",
+    "s3Reset": "Reset the demo data any time",
+    "s3Pin": "Demo PIN: {{pin}}"
   }
 }

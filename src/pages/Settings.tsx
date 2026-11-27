@@ -230,6 +230,15 @@ export default function SettingsPage() {
           </Section>
         )}
 
+        {features.onboarding && (
+          <button
+            type="button"
+            onClick={() => navigate('/welcome?next=/settings')}
+            className="self-center text-sm font-semibold text-brand"
+          >
+            {t('settings.replayIntro')}
+          </button>
+        )}
         <BackendStatus />
       </div>
       <LimitSheet field={limit} onClose={() => setLimit(null)} me={m} />

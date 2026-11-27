@@ -30,6 +30,8 @@ const at = (days: number) => `${addDays(T, days)}T09:00:00.000+07:00`
 // A birthday whose next occurrence is `days` from today, with a fixed birth year
 const birthday = (year: number, days: number) => `${year}${addDays(T, days).slice(4)}`
 
+const ONBOARDED_KEY = 'giftie-mock-onboarded'
+
 const me: UserProfile = {
   id: 'u-khoi',
   name: 'Khôi',
@@ -43,7 +45,13 @@ const me: UserProfile = {
   timeOffsetDays: 0,
   today: T,
   toneSamples: ['Chúc mẹ luôn khoẻ, cười nhiều hơn con nha.'],
-  onboarded: true,
+  onboarded: (() => {
+    try {
+      return localStorage.getItem(ONBOARDED_KEY) === '1'
+    } catch {
+      return true // no storage: don't show the intro on every reload
+    }
+  })(),
 }
 
 const recipients: Recipient[] = [
@@ -294,6 +302,12 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
       (changes.monthlyCap !== undefined && changes.monthlyCap > me.monthlyCap)
     if (raising && pin !== demo.pin) throw fail(403, 'wrong_pin')
     Object.assign(me, changes)
+    if (changes.onboarded !== undefined)
+      try {
+        localStorage.setItem(ONBOARDED_KEY, changes.onboarded ? '1' : '0')
+      } catch {
+        // fine: shown again next reload
+      }
     return me
   },
   // Time machine (PLAN.md §4.4): shifts the user's "today"; jumping fires the reminder that would be due
@@ -330,6 +344,7 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
     funds.resetFundsMock()
     try {
       localStorage.removeItem('giftie-mock-cards')
+      localStorage.removeItem(ONBOARDED_KEY)
     } catch {
       // nothing stored
     }

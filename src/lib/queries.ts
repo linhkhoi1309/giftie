@@ -4,7 +4,7 @@ import { api } from './api'
 import { daysBetween, nextOccurrence } from './dates'
 
 // React Query hooks for screen data. Keys match the route so invalidation stays obvious.
-export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api('GET /me') })
+export const useMe = (enabled = true) => useQuery({ queryKey: ['me'], queryFn: () => api('GET /me'), enabled })
 export const useRecipients = () => useQuery({ queryKey: ['recipients'], queryFn: () => api('GET /recipients') })
 export const useRecipient = (id: string) =>
   useQuery({

@@ -80,7 +80,8 @@
     "resetHelp": "Đưa tài khoản này về trạng thái ban đầu: đơn hàng, ví, quỹ nhóm và ngày demo.",
     "resetConfirm": "Đặt lại ngay",
     "resetting": "Đang đặt lại…",
-    "cancel": "Huỷ"
+    "cancel": "Huỷ",
+    "replayIntro": "Xem lại giới thiệu"
   },
   "login": {
     "title": "Đăng nhập",
@@ -536,5 +537,22 @@
       "dangerous": "Đừng mở link và tuyệt đối không nhập OTP, mật khẩu hay số thẻ. Hãy báo cho người gửi nếu bạn quen họ."
     },
     "tip": "Quà thật từ Giftie chỉ mở tại trang thiệp của Giftie và không bao giờ hỏi OTP hay mật khẩu."
+  },
+  "welcome": {
+    "skip": "Bỏ qua",
+    "next": "Tiếp",
+    "start": "Bắt đầu",
+    "steps": "Các bước giới thiệu",
+    "s1Title": "Giftie lo trọn việc tặng quà",
+    "s1Body": "Bạn chỉ cần nói tặng ai, khi nào, tầm bao nhiêu. Giftie nhớ người thân, chọn quà, áp voucher, viết thiệp và hẹn giao.",
+    "s1User": "Sinh nhật mẹ thứ 6 này, tầm 500k",
+    "s1Agent": "3 gợi ý hợp ý mẹ · voucher giúp bạn tiết kiệm 83.000₫ · thiệp lục bát đã sẵn sàng",
+    "s2Title": "Bạn luôn là người duyệt",
+    "s2Body": "Giftie không bao giờ tự trả tiền. Mọi khoản chi đều cần PIN của bạn và luôn nằm trong hạn mức bạn đặt.",
+    "s3Title": "Đây là bản demo",
+    "s3Body": "Ví, đối tác và giao hàng đều là dữ liệu mô phỏng, nên bạn cứ thử thoải mái.",
+    "s3Time": "Cỗ máy thời gian trong Cài đặt: nhảy tới ngày sắp có dịp",
+    "s3Reset": "Đặt lại dữ liệu demo bất cứ lúc nào",
+    "s3Pin": "PIN demo: {{pin}}"
   }
 }
