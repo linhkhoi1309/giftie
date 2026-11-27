@@ -8,13 +8,13 @@ import Home from './pages/Home'
 import LoginPage from './pages/Login'
 import PeoplePage from './pages/People'
 import PersonDetailPage from './pages/PersonDetail'
+import PublicCardPage from './pages/PublicCard'
 import {
   CalendarPage,
   GroupContributePage,
   GroupsPage,
   InboxPage,
   NotFoundPage,
-  PublicCardPage,
   SettingsPage,
   WalletPage,
 } from './pages/Stubs'

@@ -61,7 +61,19 @@
   },
   "public": {
     "card": "Thiệp của bạn",
-    "contribute": "Góp quà cùng nhóm"
+    "contribute": "Góp quà cùng nhóm",
+    "fromLine": "{{name}} gửi bạn một tấm thiệp",
+    "forName": "Gửi {{name}}",
+    "tapToOpen": "Chạm để mở thiệp",
+    "transfer": "Kèm theo {{amount}} từ {{name}}",
+    "save": "Lưu ảnh thiệp",
+    "saving": "Đang tạo ảnh…",
+    "saveError": "Chưa lưu được ảnh. Thử lại nhé.",
+    "replay": "Mở lại",
+    "notFound": "Không tìm thấy thiệp",
+    "notFoundBody": "Link có thể đã sai hoặc thiệp đã bị xoá.",
+    "madeWith": "Tạo thiệp như thế này với Giftie",
+    "title": "{{name}} gửi bạn một tấm thiệp 💌"
   },
   "setup": {
     "backendMocks": "Backend: chưa cấu hình (đang dùng dữ liệu giả lập)",

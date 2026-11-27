@@ -61,7 +61,19 @@
   },
   "public": {
     "card": "Your card",
-    "contribute": "Chip in for a group gift"
+    "contribute": "Chip in for a group gift",
+    "fromLine": "{{name}} sent you a card",
+    "forName": "For {{name}}",
+    "tapToOpen": "Tap to open",
+    "transfer": "{{amount}} from {{name}} is included",
+    "save": "Save image",
+    "saving": "Making the image…",
+    "saveError": "Couldn't save the image. Please try again.",
+    "replay": "Open again",
+    "notFound": "Card not found",
+    "notFoundBody": "The link may be wrong, or the card was removed.",
+    "madeWith": "Make a card like this with Giftie",
+    "title": "{{name}} sent you a card 💌"
   },
   "setup": {
     "backendMocks": "Backend: not configured (using mocks)",

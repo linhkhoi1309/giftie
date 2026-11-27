@@ -94,10 +94,6 @@ export function NotFoundPage() {
   return <Placeholder title={t('shell.notFound')} task="—" />
 }
 
-export function PublicCardPage() {
-  const { t } = useTranslation()
-  return <Placeholder title={t('public.card')} task="K2.5" />
-}
 
 export function GroupContributePage() {
   const { t } = useTranslation()

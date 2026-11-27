@@ -134,13 +134,45 @@ const orders: Order[] = [
   order({ id: 'ord-3', type: 'gift', recipientId: 'r-tung', items: [{ productId: 'p-boardgame', name: 'E-voucher board game café', price: 300_000, quantity: 1 }], total: 300_000, createdAt: at(-75) }),
 ]
 
-// Cards created by the agent mock's card flow (the real ones come from request_approval, B2.4)
-const cards = new Map<string, Card>()
+// Cards created by the agent mock's card flow (the real ones come from request_approval, B2.4). Kept in
+// localStorage so a card link copied from the chat also opens in a new tab (/c/:slug) of the same browser.
+const CARDS_KEY = 'giftie-mock-cards'
+const cards = new Map<string, Card>(loadCards())
 let lastCardId: string | undefined
+
+function loadCards(): [string, Card][] {
+  try {
+    return JSON.parse(localStorage.getItem(CARDS_KEY) ?? '[]')
+  } catch {
+    return []
+  }
+}
+
+function saveCards() {
+  try {
+    localStorage.setItem(CARDS_KEY, JSON.stringify([...cards].slice(-20)))
+  } catch {
+    // private mode or storage full: links just won't survive a reload
+  }
+}
 
 export function rememberCardMock(card: Card) {
   cards.set(card.id, card)
   lastCardId = card.id
+  saveCards()
+}
+
+// /c/demo always works, for the user guide and the video
+const demoCard: Card = {
+  id: 'card-demo',
+  templateId: 'birthday-corners',
+  message:
+    'Hôm nay tuổi mới sang trang\nGửi mẹ lời chúc rộn ràng yêu thương\nMong mẹ vui khoẻ an khương\nNgày ngày hạnh phúc, con đường thênh thang',
+  style: 'luc_bat',
+  mode: 'ai',
+  language: 'vi',
+  fromNames: ['Khôi'],
+  publicSlug: 'demo',
 }
 
 // What the agent mock's request_approval step creates: a pending order with the chosen slot and the latest card
@@ -222,7 +254,13 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
       ...(body as Partial<Card>),
     }
     cards.set(id, card)
+    saveCards()
     return card
+  },
+  'GET /public/cards/:slug': ({ slug }) => {
+    const card = slug === 'demo' ? demoCard : [...cards.values()].find((c) => c.publicSlug === slug)
+    if (!card) throw fail(404, 'not_found')
+    return { card, fromName: card.fromNames.join(', '), recipientName: 'Mẹ', occasionType: 'birthday' }
   },
 }
 

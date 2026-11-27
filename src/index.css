@@ -70,3 +70,10 @@ body {
     opacity: 0;
   }
 }
+/* Public card (pages/PublicCard.tsx): the full card after the envelope opens */
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+}
