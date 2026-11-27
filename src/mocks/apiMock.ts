@@ -1,4 +1,4 @@
-import { addDays, toIsoDate } from '../lib/dates'
+import { addDays, daysBetween, nextOccurrence, toIsoDate } from '../lib/dates'
 import demo from '../shared/demo-accounts.json'
 import type {
   ApiResponse,
@@ -292,6 +292,28 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
     return { ...r, occasions: occasions.filter((o) => o.recipientId === id), orders: orders.filter((o) => o.recipientId === id) }
   },
   'GET /occasions': () => occasions,
+  // Typical spend per relationship (the real tool learns it from past orders)
+  'GET /insights/budget': () => {
+    const typical: Record<string, number> = { mother: 500_000, father: 500_000, partner: 600_000, mentor: 400_000, friend: 300_000 }
+    const upcomingOccasions = occasions
+      .map((o) => ({ o, date: nextOccurrence(o.date, T, o.recurring) }))
+      .filter(({ date }) => daysBetween(T, date) >= 0 && daysBetween(T, date) <= 30)
+      .map(({ o, date }) => ({
+        occasionId: o.id,
+        title: o.title,
+        date,
+        estimate: typical[recipients.find((r) => r.id === o.recipientId)?.relationship ?? ''] ?? 400_000,
+      }))
+    const heaviest = [...upcomingOccasions].sort((a, b) => b.estimate - a.estimate)[0]
+    return {
+      windowDays: 30,
+      budget: me.monthlyGiftBudget,
+      spent: me.monthSpent,
+      projected: upcomingOccasions.reduce((sum, o) => sum + o.estimate, 0),
+      occasions: upcomingOccasions,
+      heaviest,
+    }
+  },
   'POST /occasions': (_, body) => {
     const o = { ...(body as Omit<Occasion, 'id'>), id: `o-${Date.now()}` }
     occasions.push(o)

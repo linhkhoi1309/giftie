@@ -26,7 +26,22 @@
     "greeting": "Chào {{name}} 👋",
     "ask": "Hỏi Giftie…",
     "people": "Người thân của bạn",
-    "you": "bạn"
+    "you": "bạn",
+    "seeAll": "Xem tất cả",
+    "upcoming": "Sắp tới",
+    "noUpcoming": "Chưa có dịp nào trong 2 tháng tới. Thêm dịp ở Lịch nhé.",
+    "budgetTitle": "Quà tặng 30 ngày tới",
+    "budgetSplit": "đã chi {{spent}} · dự kiến {{projected}}",
+    "budgetOccasions": "{{count}} dịp sắp tới",
+    "budgetHeaviest": "nhiều nhất: {{title}} (~{{amount}})",
+    "budgetOver": "Dự kiến vượt ngân sách quà tháng {{amount}}",
+    "budgetOk": "Vẫn trong ngân sách, còn dư khoảng {{amount}}",
+    "budgetPlan": "Lên kế hoạch trong ngân sách",
+    "budgetPrompt": "Giúp mình lên kế hoạch quà cho các dịp 30 ngày tới mà không vượt ngân sách",
+    "quickActions": "Thao tác nhanh",
+    "actionPlan": "Lên kế hoạch quà",
+    "actionGroup": "Góp quà nhóm",
+    "recent": "Gần đây"
   },
   "settings": {
     "language": "Ngôn ngữ",

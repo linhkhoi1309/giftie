@@ -1,4 +1,5 @@
 import type { OccasionType } from '../shared/contracts'
+import { daysBetween, nextOccurrence } from './dates'
 
 // Gifting days everyone in Vietnam shares, shown on the Calendar next to personal occasions.
 // Fixed-date days repeat yearly; Tết follows the lunar calendar, so its dates are listed per year.
@@ -22,3 +23,14 @@ export const holidays: Holiday[] = [
   { id: 'h-tet-2027', date: '2027-02-06', recurring: false, type: 'tet', titleKey: 'tet' },
   { id: 'h-tet-2028', date: '2028-01-26', recurring: false, type: 'tet', titleKey: 'tet' },
 ]
+
+// Shared gifting days from `today` to `days` ahead, soonest first
+export function upcomingHolidays(today: string, days: number): (Holiday & { date: string; daysLeft: number })[] {
+  return holidays
+    .map((h) => {
+      const date = nextOccurrence(h.date, today, h.recurring)
+      return { ...h, date, daysLeft: daysBetween(today, date) }
+    })
+    .filter((h) => h.daysLeft >= 0 && h.daysLeft <= days)
+    .sort((a, b) => a.daysLeft - b.daysLeft)
+}

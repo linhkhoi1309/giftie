@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { Placeholder } from '../components/shell/Placeholder'
+import { BackendStatus } from '../components/shell/BackendStatus'
 import { EmptyState } from '../components/shell/States'
 import { PageHeader } from '../components/shell/TopBar'
 import { setLanguage } from '../i18n'
@@ -64,6 +65,7 @@ export function SettingsPage() {
             )}
           </div>
         )}
+        <BackendStatus />
       </div>
     </>
   )

@@ -380,6 +380,17 @@ export interface FundDetail {
   feed: GroupFeedItem[]
 }
 
+// Home budget widget (K4.3) and the agent's get_budget_insight tool (B4.4) share this: occasions in the next
+// 30 days × typical spend for that relationship, against monthlyGiftBudget.
+export interface BudgetInsight {
+  windowDays: number
+  budget: number // monthlyGiftBudget
+  spent: number // gift spend this (shifted) month so far
+  projected: number // sum of estimates for the upcoming occasions
+  occasions: { occasionId?: string; title: string; date: string; estimate: number }[]
+  heaviest?: { title: string; date: string; estimate: number }
+}
+
 export interface ApiRoutes {
   // --- public (no token) ---
   'GET /health': { req: void; res: { ok: boolean; table?: string; time: string } }
@@ -402,6 +413,7 @@ export interface ApiRoutes {
   'PATCH /recipients/:id': { req: Partial<Omit<Recipient, 'id' | 'memories'>>; res: Recipient }
   'DELETE /recipients/:id/memories/:memoryId': { req: void; res: Recipient } // P2 privacy screen
   'GET /occasions': { req: void; res: Occasion[] } // ?from=&to= (shifted dates)
+  'GET /insights/budget': { req: void; res: BudgetInsight }
   'POST /occasions': { req: Omit<Occasion, 'id'>; res: Occasion }
   'DELETE /occasions/:id': { req: void; res: void }
 

@@ -31,6 +31,7 @@ export const useFund = (id: string) =>
 // Polled so the bell badge picks up reminders and delivery updates without a reload
 export const useNotifications = () =>
   useQuery({ queryKey: ['notifications'], queryFn: () => api('GET /notifications'), refetchInterval: 30_000 })
+export const useBudgetInsight = () => useQuery({ queryKey: ['insights', 'budget'], queryFn: () => api('GET /insights/budget') })
 export const useOccasions = () => useQuery({ queryKey: ['occasions'], queryFn: () => api('GET /occasions') })
 
 export const occasionIcon: Record<OccasionType, string> = {

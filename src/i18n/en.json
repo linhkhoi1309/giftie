@@ -26,7 +26,22 @@
     "greeting": "Hi {{name}} 👋",
     "ask": "Ask Giftie…",
     "people": "Your people",
-    "you": "there"
+    "you": "there",
+    "seeAll": "See all",
+    "upcoming": "Coming up",
+    "noUpcoming": "Nothing in the next 2 months. Add occasions in the Calendar.",
+    "budgetTitle": "Gifts in the next 30 days",
+    "budgetSplit": "{{spent}} spent · {{projected}} expected",
+    "budgetOccasions": "{{count}} upcoming occasions",
+    "budgetHeaviest": "biggest: {{title}} (~{{amount}})",
+    "budgetOver": "Expected to go {{amount}} over your monthly gift budget",
+    "budgetOk": "Within budget, about {{amount}} to spare",
+    "budgetPlan": "Plan within budget",
+    "budgetPrompt": "Help me plan gifts for the next 30 days without going over my budget",
+    "quickActions": "Quick actions",
+    "actionPlan": "Plan a gift",
+    "actionGroup": "Group gift",
+    "recent": "Recent"
   },
   "settings": {
     "language": "Language",
