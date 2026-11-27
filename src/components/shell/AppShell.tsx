@@ -1,5 +1,5 @@
 import { Outlet } from 'react-router-dom'
-import { useMe } from '../../lib/queries'
+import { useMe, useNotifications } from '../../lib/queries'
 import { BottomTabs } from './BottomTabs'
 import { DemoBanner, OfflineBanner } from './Banners'
 import { TopBar } from './TopBar'
@@ -10,7 +10,8 @@ import { TopBar } from './TopBar'
 export function AppShell({ variant }: { variant: 'tabs' | 'pushed' }) {
   const me = useMe()
   const userName = me.data?.name
-  const unread = 0 // TODO(K4.2): count from GET /notifications
+  const notifications = useNotifications()
+  const unread = notifications.data?.filter((n) => !n.read).length ?? 0
   return (
     <div className="mx-auto flex h-full max-w-[430px] flex-col bg-surface shadow-card">
       <div className="pt-safe">

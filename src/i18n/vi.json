@@ -458,5 +458,15 @@
     "teachers": "Nhà giáo Việt Nam 20/11",
     "christmas": "Giáng sinh",
     "tet": "Tết Nguyên đán"
+  },
+  "inbox": {
+    "markAllRead": "Đọc hết",
+    "empty": "Chưa có thông báo nào",
+    "emptyBody": "Giftie sẽ nhắc bạn trước mỗi dịp, và báo khi quà được giao hoặc quỹ nhóm có tin mới.",
+    "today": "Hôm nay",
+    "yesterday": "Hôm qua",
+    "earlier": "Trước đó",
+    "planGift": "Lên kế hoạch quà",
+    "unread": "Chưa đọc"
   }
 }

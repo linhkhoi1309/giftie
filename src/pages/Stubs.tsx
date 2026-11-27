@@ -12,15 +12,6 @@ import { authEnabled, signOutUser, useAuth } from '../lib/auth'
 
 
 
-export function InboxPage() {
-  const { t } = useTranslation()
-  return (
-    <>
-      <PageHeader title={t('shell.inbox')} />
-      <Placeholder title={t('shell.inbox')} task="K4.2" />
-    </>
-  )
-}
 
 export function SettingsPage() {
   const { t, i18n } = useTranslation()

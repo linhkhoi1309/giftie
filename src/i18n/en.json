@@ -458,5 +458,15 @@
     "teachers": "Vietnamese Teachers' Day 20/11",
     "christmas": "Christmas",
     "tet": "Lunar New Year (Tết)"
+  },
+  "inbox": {
+    "markAllRead": "Mark all read",
+    "empty": "No notifications yet",
+    "emptyBody": "Giftie reminds you before each occasion and tells you when gifts are delivered or a group fund has news.",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "earlier": "Earlier",
+    "planGift": "Plan a gift",
+    "unread": "Unread"
   }
 }

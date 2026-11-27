@@ -28,6 +28,9 @@ export const useFund = (id: string) =>
     enabled: !!id,
     refetchInterval: (q) => (q.state.data && LIVE.includes(q.state.data.fund.status) ? 1500 : false),
   })
+// Polled so the bell badge picks up reminders and delivery updates without a reload
+export const useNotifications = () =>
+  useQuery({ queryKey: ['notifications'], queryFn: () => api('GET /notifications'), refetchInterval: 30_000 })
 export const useOccasions = () => useQuery({ queryKey: ['occasions'], queryFn: () => api('GET /occasions') })
 
 export const occasionIcon: Record<OccasionType, string> = {

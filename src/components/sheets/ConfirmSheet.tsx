@@ -41,6 +41,7 @@ function Confirm({ onClose, orderId, onPaid }: ConfirmSheetProps) {
       queryClient.setQueryData(['orders', orderId], paid)
       void queryClient.invalidateQueries({ queryKey: ['me'] })
       void queryClient.invalidateQueries({ queryKey: ['ledger'] })
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] })
       void queryClient.invalidateQueries({ queryKey: ['orders'], exact: true })
       onPaid?.(paid)
       onClose()

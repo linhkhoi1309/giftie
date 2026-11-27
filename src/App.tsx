@@ -9,6 +9,7 @@ import GroupContributePage from './pages/GroupContribute'
 import GroupFundDetailPage from './pages/GroupFundDetail'
 import GroupsPage from './pages/Groups'
 import Home from './pages/Home'
+import InboxPage from './pages/Inbox'
 import LoginPage from './pages/Login'
 import PeoplePage from './pages/People'
 import OrderDetailPage from './pages/OrderDetail'
@@ -16,7 +17,6 @@ import PersonDetailPage from './pages/PersonDetail'
 import PublicCardPage from './pages/PublicCard'
 import WalletPage from './pages/Wallet'
 import {
-  InboxPage,
   NotFoundPage,
   SettingsPage,
 } from './pages/Stubs'

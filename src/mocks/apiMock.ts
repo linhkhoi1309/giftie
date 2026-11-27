@@ -8,6 +8,7 @@ import type {
   DeadlineAction,
   DeliverySlot,
   LedgerEntry,
+  Notification,
   Occasion,
   Order,
   OrderItem,
@@ -171,6 +172,47 @@ const vouchers: Voucher[] = [
   { id: 'v-cake10', code: 'CAKE10', title: 'Giảm 10% bánh kem', type: 'percent', value: 10, minSpend: 0, scope: { category: 'cakes' }, stackable: true, expiresAt: at(2) },
 ]
 
+// Khôi's inbox (seed/personas.md: the 7-days-before reminder for Mẹ already fired and is unread)
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
+const notifications: Notification[] = [
+  {
+    id: 'n-mom',
+    type: 'reminder',
+    title: 'Sinh nhật Mẹ còn 3 ngày 🎂',
+    body: 'Mẹ thích trà sen, không ăn đồ ngọt. Giftie lên kế hoạch quà giúp bạn nhé?',
+    link: `/agent?${new URLSearchParams({ recipientId: 'r-me', label: 'Mẹ', occasionId: 'o-bday-r-me', q: 'Giúp mình lên kế hoạch quà sinh nhật Mẹ, tầm 500k' })}`,
+    read: false,
+    createdAt: hoursAgo(3),
+  },
+  {
+    id: 'n-fund',
+    type: 'group',
+    title: 'Quỹ "Sinh nhật anh Minh" đã góp 60%',
+    body: '6/10 người đã góp. Còn 4 người, hạn chót chiều mai.',
+    link: '/groups/fund-minh',
+    read: true,
+    createdAt: hoursAgo(20),
+  },
+  {
+    id: 'n-matcha',
+    type: 'delivery',
+    title: 'Đã giao quà cho Vy',
+    body: 'Set matcha Uji đã đến tay Vy lúc 10:25.',
+    link: '/orders/ord-2',
+    read: true,
+    createdAt: atTime(-37, '10:25'),
+  },
+  {
+    id: 'n-welcome',
+    type: 'system',
+    title: 'Chào mừng bạn đến với Giftie 🎁',
+    body: 'Giftie nhớ giúp bạn mọi dịp, lên kế hoạch quà và chỉ hỏi bạn một lần trước khi trả tiền.',
+    link: '/people',
+    read: true,
+    createdAt: at(-400),
+  },
+]
+
 // Cards created by the agent mock's card flow (the real ones come from request_approval, B2.4). Kept in
 // localStorage so a card link copied from the chat also opens in a new tab (/c/:slug) of the same browser.
 const CARDS_KEY = 'giftie-mock-cards'
@@ -257,6 +299,12 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
   },
   'GET /orders': () => orders,
   'GET /ledger': () => ledger,
+  'GET /notifications': () => [...notifications].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  'POST /notifications/:id/read': ({ id }) => {
+    const n = notifications.find((x) => x.id === id)
+    if (n) n.read = true
+    return undefined
+  },
   'GET /funds': () => funds.listFunds(),
   'GET /funds/:id': ({ id }) => funds.getFund(id),
   'POST /funds/:id/remind': ({ id }) => funds.remindUnpaid(id),
@@ -306,6 +354,16 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
     o.status = o.deliverySlot ? 'scheduled' : 'paid'
     o.statusHistory.push({ status: 'paid', at: now })
     if (o.deliverySlot) o.statusHistory.push({ status: 'scheduled', at: now })
+    if (o.deliverySlot)
+      notifications.push({
+        id: `n-${o.id}`,
+        type: 'delivery',
+        title: `Đã hẹn giao quà${who ? ` cho ${who}` : ''}`,
+        body: `${o.items.map((i) => i.name).join(', ')} · ${o.deliverySlot.date.slice(8)}/${o.deliverySlot.date.slice(5, 7)}, ${o.deliverySlot.from}–${o.deliverySlot.to}`,
+        link: `/orders/${o.id}`,
+        read: false,
+        createdAt: now,
+      })
     return withCard(o)
   },
   'POST /cards/compose': (_, body) => {
