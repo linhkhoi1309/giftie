@@ -1,0 +1,16 @@
+// Self-hosted fonts (latin + vietnamese subsets only): they work offline and html-to-image can embed them in card PNGs.
+import '@fontsource/be-vietnam-pro/latin-400.css'
+import '@fontsource/be-vietnam-pro/vietnamese-400.css'
+import '@fontsource/be-vietnam-pro/latin-500.css'
+import '@fontsource/be-vietnam-pro/vietnamese-500.css'
+import '@fontsource/be-vietnam-pro/latin-600.css'
+import '@fontsource/be-vietnam-pro/vietnamese-600.css'
+import '@fontsource/be-vietnam-pro/latin-700.css'
+import '@fontsource/be-vietnam-pro/vietnamese-700.css'
+// Card serif: poems (italic) and formal messages
+import '@fontsource/playfair-display/latin-400.css'
+import '@fontsource/playfair-display/vietnamese-400.css'
+import '@fontsource/playfair-display/latin-400-italic.css'
+import '@fontsource/playfair-display/vietnamese-400-italic.css'
+import '@fontsource/playfair-display/latin-600-italic.css'
+import '@fontsource/playfair-display/vietnamese-600-italic.css'

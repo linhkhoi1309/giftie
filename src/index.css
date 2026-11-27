@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
 
 /* Design tokens from DESIGN.md §7 */
@@ -18,6 +17,7 @@
   --color-danger: #b91c1c;
   --color-danger-soft: #fef2f2;
   --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
+  --font-serif: 'Playfair Display', Georgia, serif;
   --radius-card: 16px;
   --shadow-card: 0 1px 2px rgb(31 31 36 / 0.04), 0 4px 16px rgb(31 31 36 / 0.06);
   --shadow-raised: 0 6px 20px rgb(165 0 100 / 0.35);

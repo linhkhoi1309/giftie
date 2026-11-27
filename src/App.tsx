@@ -1,3 +1,4 @@
+import { lazy } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AppShell, BareShell } from './components/shell/AppShell'
 import { RequireAuth } from './components/shell/RequireAuth'
@@ -17,6 +18,8 @@ import {
   SettingsPage,
   WalletPage,
 } from './pages/Stubs'
+
+const DevCardsPage = import.meta.env.DEV ? lazy(() => import('./pages/DevCards')) : null
 
 // Route map (DESIGN.md §2). Tab screens share the TopBar + BottomTabs; pushed pages bring their own header.
 export default function App() {
@@ -40,6 +43,7 @@ export default function App() {
       </Route>
       <Route element={<BareShell />}>
         <Route path="login" element={<LoginPage />} />
+        {DevCardsPage && <Route path="dev/cards" element={<DevCardsPage />} />}
         <Route path="c/:slug" element={<PublicCardPage />} />
         {features.groupGifting && <Route path="g/:slug" element={<GroupContributePage />} />}
       </Route>

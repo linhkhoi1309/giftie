@@ -27,6 +27,8 @@ export default defineConfig({
       workbox: {
         // Public card and group pages are served by the app shell too
         navigateFallback: '/index.html',
+        // Fonts and card templates too, so the app and its cards render offline
+        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
       },
     }),
   ],
