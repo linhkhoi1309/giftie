@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom'
 import { AppShell, BareShell } from './components/shell/AppShell'
 import { RequireAuth } from './components/shell/RequireAuth'
 import CalendarPage from './pages/Calendar'
+import CheckLinkPage from './pages/CheckLink'
 import { features } from './features'
 import AgentPage from './pages/Agent'
 import GroupContributePage from './pages/GroupContribute'
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="people" element={<PeoplePage />} />
           <Route path="people/:id" element={<PersonDetailPage />} />
           <Route path="orders/:id" element={<OrderDetailPage />} />
+          {features.linkChecker && <Route path="check-link" element={<CheckLinkPage />} />}
           {features.groupGifting && <Route path="groups/:id" element={<GroupFundDetailPage />} />}
         </Route>
       </Route>

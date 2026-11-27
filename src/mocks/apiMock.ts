@@ -18,6 +18,7 @@ import type {
 } from '../shared/contracts'
 import { planGiftLink } from '../lib/links'
 import { composeCardMock } from './cardWriterMock'
+import { checkLinkMock } from './linkCheckMock'
 import * as funds from './fundsMock'
 
 // Answers REST routes with Khôi's persona (seed/personas.md) while the backend routes don't exist yet.
@@ -370,6 +371,10 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
   },
   'GET /orders': () => orders,
   'GET /ledger': () => ledger,
+  'POST /link-check': (_, body) => {
+    const b = body as { url: string; text?: string }
+    return checkLinkMock(b.url, b.text)
+  },
   'GET /notifications': () => [...notifications].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   'POST /notifications/:id/read': ({ id }) => {
     const n = notifications.find((x) => x.id === id)
@@ -468,6 +473,7 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
 // The writer takes a moment in real life too; keeps the studio's loading state visible
 const slow: Partial<Record<ApiRoute, number>> = {
   'POST /cards/compose': 900,
+  'POST /link-check': 600,
   'POST /orders/:id/approve': 700,
   'POST /public/funds/:slug/contribute': 700,
   'POST /funds/:id/approve': 700,

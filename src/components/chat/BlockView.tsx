@@ -4,13 +4,14 @@ import { ApprovalCard } from './ApprovalCard'
 import { GroupFundCard } from '../groups/GroupFundCard'
 import { CardPreview } from './CardPreview'
 import { GiftOptions } from './GiftOptionCard'
+import { LinkVerdictCard } from './LinkVerdictCard'
 import { PriceBreakdown } from './PriceBreakdown'
 import { SlotPicker } from './SlotPicker'
 import { StatusCard } from './StatusCard'
 import { WarningCard } from './WarningCard'
 
-// Renders one agent `ui` block. Blocks built in later tasks (
-// link verdict) fall through to a neutral placeholder so a newer backend never breaks the chat.
+// Renders one agent `ui` block. Every kind in the contract has a component; an unknown kind (a newer backend)
+// falls through to a neutral placeholder so it never breaks the chat.
 export function BlockView({ block, disabled, onSend }: { block: UiBlock; disabled?: boolean; onSend: (text: string) => void }) {
   const { t } = useTranslation()
   switch (block.kind) {
@@ -26,6 +27,8 @@ export function BlockView({ block, disabled, onSend }: { block: UiBlock; disable
       return <ApprovalCard block={block} />
     case 'status':
       return <StatusCard orderId={block.orderId} status={block.status} cardUrl={block.cardUrl} />
+    case 'link_verdict':
+      return <LinkVerdictCard url={block.url} verdict={block.verdict} reasons={block.reasons} />
     case 'group_fund':
       return <GroupFundCard block={block} />
     case 'warning':
@@ -33,7 +36,7 @@ export function BlockView({ block, disabled, onSend }: { block: UiBlock; disable
     default:
       return (
         <div className="rounded-[var(--radius-card)] border border-dashed border-line bg-surface px-4 py-3 text-sm text-muted">
-          {t('agent.blockSoon', { kind: block.kind })}
+          {t('agent.blockSoon', { kind: (block as { kind: string }).kind })}
         </div>
       )
   }

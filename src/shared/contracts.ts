@@ -451,7 +451,8 @@ export interface ApiRoutes {
   'POST /demo/reset': { req: void; res: UserProfile }
 
   // --- P2 ---
-  'POST /link-check': { req: { url: string }; res: Extract<UiBlock, { kind: 'link_verdict' }> }
+  // `text`: the whole pasted message, so urgency / OTP requests around the link count too
+  'POST /link-check': { req: { url: string; text?: string }; res: Extract<UiBlock, { kind: 'link_verdict' }> }
   'GET /team/employees': { req: void; res: Employee[] }
 }
 

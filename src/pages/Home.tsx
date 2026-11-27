@@ -210,11 +210,12 @@ function QuickActions() {
       ? [{ to: askLink(t('groups.newPrompt')), icon: '👥', label: t('home.actionGroup') }]
       : []),
     { to: '/people', icon: '💞', label: t('people.title') },
+    ...(features.linkChecker ? [{ to: '/check-link', icon: '🔗', label: t('home.actionLink') }] : []),
   ]
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle>{t('home.quickActions')}</SectionTitle>
-      <div className="grid grid-cols-3 gap-2">
+      <div className={`grid gap-2 ${actions.length > 3 ? 'grid-cols-4' : 'grid-cols-3'}`}>
         {actions.map((a) => (
           <Link
             key={a.label}
