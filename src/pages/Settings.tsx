@@ -148,6 +148,24 @@ export default function SettingsPage() {
           <p className="py-2.5 text-xs text-muted">🔐 {t('settings.limitsNote')}</p>
         </Section>
 
+        {features.privacyScreen && (
+          <Section title={t('privacy.title')}>
+            <button
+              type="button"
+              onClick={() => navigate('/settings/privacy')}
+              className="flex items-center justify-between gap-3 py-3 text-left"
+            >
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">🔒 {t('privacy.settingsRow')}</span>
+                <span className="block text-xs text-muted">{t('privacy.settingsRowHelp')}</span>
+              </span>
+              <span className="text-muted" aria-hidden>
+                ›
+              </span>
+            </button>
+          </Section>
+        )}
+
         <Section title={t('settings.language')}>
           <div className="flex items-center justify-between py-3">
             <span className="text-sm">{t('settings.languageHelp')}</span>

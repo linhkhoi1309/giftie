@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
+import { MemoryItem } from '../components/people/MemoryItem'
 import { Avatar, ErrorState, SkeletonList } from '../components/shell/States'
 import { PageHeader } from '../components/shell/TopBar'
 import { ApiFailure } from '../lib/api'
@@ -113,16 +114,7 @@ export default function PersonDetailPage() {
           ) : (
             <ul className="flex flex-col gap-3">
               {r.memories.map((m) => (
-                <li key={m.id} className="text-sm">
-                  <p>{m.text}</p>
-                  <p className="mt-0.5 text-xs text-muted">
-                    {m.source === 'agent' ? (
-                      <span className="font-medium text-brand">✨ {t('people.learnedFromChat')}</span>
-                    ) : (
-                      t('people.addedByYou')
-                    )}
-                  </p>
-                </li>
+                <MemoryItem key={m.id} memory={m} recipientId={r.id} />
               ))}
             </ul>
           )}

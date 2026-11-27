@@ -15,6 +15,7 @@ import LoginPage from './pages/Login'
 import PeoplePage from './pages/People'
 import OrderDetailPage from './pages/OrderDetail'
 import PersonDetailPage from './pages/PersonDetail'
+import PrivacyPage from './pages/Privacy'
 import PublicCardPage from './pages/PublicCard'
 import SettingsPage from './pages/Settings'
 import WalletPage from './pages/Wallet'
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="agent" element={<AgentPage />} />
           <Route path="inbox" element={<InboxPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          {features.privacyScreen && <Route path="settings/privacy" element={<PrivacyPage />} />}
           <Route path="people" element={<PeoplePage />} />
           <Route path="people/:id" element={<PersonDetailPage />} />
           <Route path="orders/:id" element={<OrderDetailPage />} />

@@ -554,5 +554,23 @@
     "s3Time": "Cỗ máy thời gian trong Cài đặt: nhảy tới ngày sắp có dịp",
     "s3Reset": "Đặt lại dữ liệu demo bất cứ lúc nào",
     "s3Pin": "PIN demo: {{pin}}"
+  },
+  "privacy": {
+    "title": "Quyền riêng tư",
+    "settingsRow": "Những gì Giftie ghi nhớ",
+    "settingsRowHelp": "Xem và xoá thông tin về người thân",
+    "introTitle": "Dữ liệu của bạn, bạn quyết định",
+    "intro": "Giftie chỉ ghi nhớ để chọn quà hợp ý hơn. Bạn xem được mọi điều Giftie nhớ, biết điều nào do Giftie tự học từ trò chuyện, và xoá bất cứ lúc nào (theo Nghị định 13/2023 về bảo vệ dữ liệu cá nhân).",
+    "counts": "{{total}} điều đã ghi nhớ về {{people}} người · {{learned}} điều Giftie tự học",
+    "filter": {
+      "all": "Tất cả",
+      "agent": "✨ Giftie tự học"
+    },
+    "empty": "Không có gì ở đây.",
+    "delete": "Xoá",
+    "deleting": "Đang xoá…",
+    "deleteMemory": "Xoá: {{text}}",
+    "forgetLearned": "Xoá mọi điều Giftie tự học",
+    "confirmAll": "Xoá {{count}} điều Giftie đã tự học? Không thể hoàn tác."
   }
 }

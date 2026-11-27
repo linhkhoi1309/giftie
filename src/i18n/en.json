@@ -554,5 +554,23 @@
     "s3Time": "Time machine in Settings: jump to just before an occasion",
     "s3Reset": "Reset the demo data any time",
     "s3Pin": "Demo PIN: {{pin}}"
+  },
+  "privacy": {
+    "title": "Privacy",
+    "settingsRow": "What Giftie remembers",
+    "settingsRowHelp": "See and delete what it knows about your people",
+    "introTitle": "Your data, your call",
+    "intro": "Giftie only remembers things to pick better gifts. You can see everything it remembers, which facts it learned from chat, and delete any of them at any time (per Vietnam's Decree 13/2023 on personal data).",
+    "counts": "{{total}} facts about {{people}} people · {{learned}} learned by Giftie",
+    "filter": {
+      "all": "All",
+      "agent": "✨ Learned by Giftie"
+    },
+    "empty": "Nothing here.",
+    "delete": "Delete",
+    "deleting": "Deleting…",
+    "deleteMemory": "Delete: {{text}}",
+    "forgetLearned": "Delete everything Giftie learned",
+    "confirmAll": "Delete the {{count}} facts Giftie learned? This can't be undone."
   }
 }

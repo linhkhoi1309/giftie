@@ -356,6 +356,12 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
     if (!r) throw Object.assign(new Error('not_found'), { status: 404 })
     return { ...r, occasions: occasions.filter((o) => o.recipientId === id), orders: orders.filter((o) => o.recipientId === id) }
   },
+  'DELETE /recipients/:id/memories/:memoryId': ({ id, memoryId }) => {
+    const r = recipients.find((x) => x.id === id)
+    if (!r) throw fail(404, 'not_found')
+    r.memories = r.memories.filter((m) => m.id !== memoryId)
+    return r
+  },
   'GET /occasions': () => occasions,
   // Typical spend per relationship (the real tool learns it from past orders)
   'GET /insights/budget': () => {
