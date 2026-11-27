@@ -1,6 +1,21 @@
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Route, Routes } from 'react-router-dom'
 import { setLanguage } from './i18n'
+import { API_URL, getHealth } from './lib/api'
+
+function BackendStatus() {
+  const { t } = useTranslation()
+  const health = useQuery({ queryKey: ['health'], queryFn: getHealth, enabled: !!API_URL, retry: 1 })
+  const label = !API_URL
+    ? t('setup.backendMocks')
+    : health.isPending
+      ? t('setup.backendChecking')
+      : health.data?.ok
+        ? t('setup.backendOk')
+        : t('setup.backendDown')
+  return <p className="text-xs text-muted">{label}</p>
+}
 
 // Placeholder: the real app shell (TopBar, BottomTabs, pages) is task K1.1 in PLAN.md.
 function SetupCheck() {
@@ -12,6 +27,7 @@ function SetupCheck() {
         <p className="mt-1 text-muted">{t('app.tagline')}</p>
         <p className="mt-4 text-sm">{t('setup.ready')}</p>
       </div>
+      <BackendStatus />
       <button
         className="rounded-full border border-line px-4 py-2 text-sm"
         onClick={() => setLanguage(i18n.language === 'vi' ? 'en' : 'vi')}

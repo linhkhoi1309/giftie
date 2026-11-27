@@ -12,6 +12,10 @@
     "wallet": "Ví"
   },
   "setup": {
-    "ready": "Môi trường đã sẵn sàng. Bắt đầu với Day 1 trong PLAN.md."
+    "ready": "Môi trường đã sẵn sàng. Bắt đầu với Day 1 trong PLAN.md.",
+    "backendMocks": "Backend: chưa cấu hình (đang dùng dữ liệu giả lập)",
+    "backendChecking": "Backend: đang kiểm tra…",
+    "backendOk": "Backend: đã kết nối ✓",
+    "backendDown": "Backend: không kết nối được"
   }
 }

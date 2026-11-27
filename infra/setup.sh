@@ -1,0 +1,110 @@
+#!/bin/bash
+# Creates the Giftie infrastructure on the contest account. Idempotent: safe to re-run; existing resources are kept.
+# Run from the repo root in CloudShell:  source infra/node22.sh && bash infra/setup.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source infra/config.sh
+check_account
+
+say() { echo "▸ $*"; }
+
+# ---------- DynamoDB: single table + GSI1 (PLAN.md §5) ----------
+if aws dynamodb describe-table --table-name "$TABLE_NAME" >/dev/null 2>&1; then
+  say "table $TABLE_NAME exists"
+else
+  say "creating table $TABLE_NAME"
+  aws dynamodb create-table --table-name "$TABLE_NAME" --billing-mode PAY_PER_REQUEST \
+    --attribute-definitions AttributeName=pk,AttributeType=S AttributeName=sk,AttributeType=S \
+      AttributeName=gsi1pk,AttributeType=S AttributeName=gsi1sk,AttributeType=S \
+    --key-schema AttributeName=pk,KeyType=HASH AttributeName=sk,KeyType=RANGE \
+    --global-secondary-indexes 'IndexName=GSI1,KeySchema=[{AttributeName=gsi1pk,KeyType=HASH},{AttributeName=gsi1sk,KeyType=RANGE}],Projection={ProjectionType=ALL}' \
+    >/dev/null
+  aws dynamodb wait table-exists --table-name "$TABLE_NAME"
+fi
+
+# ---------- Cognito user pool + web client (no identity pool: it needs IAM roles) ----------
+USER_POOL_ID=$(aws cognito-idp list-user-pools --max-results 60 --query "UserPools[?Name=='$USER_POOL_NAME'].Id | [0]" --output text)
+if [ "$USER_POOL_ID" = "None" ]; then
+  say "creating user pool $USER_POOL_NAME"
+  USER_POOL_ID=$(aws cognito-idp create-user-pool --pool-name "$USER_POOL_NAME" \
+    --policies 'PasswordPolicy={MinimumLength=8,RequireUppercase=false,RequireLowercase=false,RequireNumbers=false,RequireSymbols=false}' \
+    --admin-create-user-config AllowAdminCreateUserOnly=true \
+    --query UserPool.Id --output text)
+else
+  say "user pool $USER_POOL_NAME exists ($USER_POOL_ID)"
+fi
+USER_POOL_CLIENT_ID=$(aws cognito-idp list-user-pool-clients --user-pool-id "$USER_POOL_ID" --max-results 60 \
+  --query "UserPoolClients[?ClientName=='$USER_POOL_CLIENT_NAME'].ClientId | [0]" --output text)
+if [ "$USER_POOL_CLIENT_ID" = "None" ]; then
+  say "creating user pool client $USER_POOL_CLIENT_NAME"
+  USER_POOL_CLIENT_ID=$(aws cognito-idp create-user-pool-client --user-pool-id "$USER_POOL_ID" --client-name "$USER_POOL_CLIENT_NAME" \
+    --no-generate-secret --explicit-auth-flows ALLOW_USER_SRP_AUTH ALLOW_USER_PASSWORD_AUTH ALLOW_REFRESH_TOKEN_AUTH \
+    --prevent-user-existence-errors ENABLED --query UserPoolClient.ClientId --output text)
+fi
+
+# ---------- Lambdas + public Function URLs ----------
+(cd backend && npm install --no-audit --no-fund --silent && node build.mjs)
+ENV_VARS="Variables={TABLE_NAME=$TABLE_NAME,USER_POOL_ID=$USER_POOL_ID,USER_POOL_CLIENT_ID=$USER_POOL_CLIENT_ID}"
+
+ensure_function() { # name in build.mjs, invoke mode
+  local name=$1 mode=$2 fn
+  fn=$(fn_name "$name")
+  if aws lambda get-function --function-name "$fn" >/dev/null 2>&1; then
+    say "function $fn exists (code updates go through infra/deploy.sh)"
+    aws lambda update-function-configuration --function-name "$fn" --environment "$ENV_VARS" >/dev/null
+  else
+    say "creating function $fn"
+    aws lambda create-function --function-name "$fn" --runtime nodejs22.x --architectures arm64 \
+      --handler index.handler --role "$LAMBDA_ROLE_ARN" --zip-file "fileb://backend/dist/$name.zip" \
+      --timeout 30 --memory-size 512 --environment "$ENV_VARS" >/dev/null
+  fi
+  aws lambda wait function-active-v2 --function-name "$fn"
+  aws lambda wait function-updated-v2 --function-name "$fn"
+
+  if ! aws lambda get-function-url-config --function-name "$fn" >/dev/null 2>&1; then
+    say "creating Function URL for $fn ($mode)"
+    aws lambda create-function-url-config --function-name "$fn" --auth-type NONE --invoke-mode "$mode" \
+      --cors '{"AllowOrigins":["*"],"AllowMethods":["*"],"AllowHeaders":["authorization","content-type"],"MaxAge":3600}' >/dev/null
+    # Public URL needs both permissions. Requests are authenticated in code with the Cognito JWT.
+    aws lambda add-permission --function-name "$fn" --statement-id public-url --action lambda:InvokeFunctionUrl \
+      --principal '*' --function-url-auth-type NONE >/dev/null
+    aws lambda add-permission --function-name "$fn" --statement-id public-invoke --action lambda:InvokeFunction \
+      --principal '*' >/dev/null
+  fi
+}
+ensure_function api BUFFERED
+API_URL=$(aws lambda get-function-url-config --function-name "$(fn_name api)" --query FunctionUrl --output text)
+API_URL=${API_URL%/}
+
+# ---------- Amplify Hosting app (frontend only, manual deploys via infra/deploy-web.sh) ----------
+AMPLIFY_APP_ID=$(aws amplify list-apps --query "apps[?name=='$AMPLIFY_APP_NAME'].appId | [0]" --output text)
+# SPA routing: every path without a file extension serves index.html
+SPA_RULES='[{"source":"</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|png|txt|svg|woff|woff2|ttf|map|json|webmanifest|webp)$)([^.]+$)/>","target":"/index.html","status":"200"}]'
+if [ "$AMPLIFY_APP_ID" = "None" ]; then
+  say "creating Amplify Hosting app $AMPLIFY_APP_NAME"
+  AMPLIFY_APP_ID=$(aws amplify create-app --name "$AMPLIFY_APP_NAME" --platform WEB \
+    --custom-rules "$SPA_RULES" --query app.appId --output text)
+else
+  say "Amplify app $AMPLIFY_APP_NAME exists ($AMPLIFY_APP_ID)"
+  aws amplify update-app --app-id "$AMPLIFY_APP_ID" --custom-rules "$SPA_RULES" >/dev/null
+fi
+if ! aws amplify get-branch --app-id "$AMPLIFY_APP_ID" --branch-name "$AMPLIFY_BRANCH" >/dev/null 2>&1; then
+  say "creating branch $AMPLIFY_BRANCH"
+  aws amplify create-branch --app-id "$AMPLIFY_APP_ID" --branch-name "$AMPLIFY_BRANCH" --stage PRODUCTION >/dev/null
+fi
+WEB_URL="https://$AMPLIFY_BRANCH.$AMPLIFY_APP_ID.amplifyapp.com"
+
+# ---------- Output ----------
+cat > .env.production.local <<EOF
+VITE_USER_POOL_ID=$USER_POOL_ID
+VITE_USER_POOL_CLIENT_ID=$USER_POOL_CLIENT_ID
+VITE_API_URL=$API_URL
+VITE_AGENT_URL=
+EOF
+echo
+echo "Done. Values for .env.local (also written to .env.production.local for infra/deploy-web.sh):"
+cat .env.production.local
+echo
+echo "Health check: $API_URL/health"
+curl -s "$API_URL/health"; echo
+echo "Web app:      $WEB_URL   (deploy it with: bash infra/deploy-web.sh)"

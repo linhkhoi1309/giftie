@@ -12,6 +12,10 @@
     "wallet": "Wallet"
   },
   "setup": {
-    "ready": "The environment is ready. Start with Day 1 in PLAN.md."
+    "ready": "The environment is ready. Start with Day 1 in PLAN.md.",
+    "backendMocks": "Backend: not configured (using mocks)",
+    "backendChecking": "Backend: checking…",
+    "backendOk": "Backend: connected ✓",
+    "backendDown": "Backend: not reachable"
   }
 }

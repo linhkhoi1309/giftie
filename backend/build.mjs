@@ -1,0 +1,28 @@
+// Bundles each Lambda into dist/<name>/index.mjs (+ a zip when `zip` is available, i.e. in CloudShell).
+// The AWS SDK v3 ships with the Node 22 Lambda runtime, so it stays external.
+import { build } from 'esbuild'
+import { execSync } from 'node:child_process'
+import { existsSync, rmSync } from 'node:fs'
+
+export const functions = ['api']
+
+const only = process.argv[2]
+for (const name of functions.filter((f) => !only || f === only)) {
+  const outdir = `dist/${name}`
+  rmSync(outdir, { recursive: true, force: true })
+  await build({
+    entryPoints: [`${name}/handler.ts`],
+    outfile: `${outdir}/index.mjs`,
+    bundle: true,
+    platform: 'node',
+    target: 'node22',
+    format: 'esm',
+    external: ['@aws-sdk/*'],
+    // Some bundled CommonJS deps call require(); give ESM output a require().
+    banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+    minify: true,
+    sourcemap: false,
+  })
+  if (existsSync('/usr/bin/zip')) execSync(`cd ${outdir} && zip -q -r ../${name}.zip .`)
+  console.log(`built ${name}`)
+}
