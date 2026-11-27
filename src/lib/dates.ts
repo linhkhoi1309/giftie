@@ -44,3 +44,28 @@ export function formatShortDate(iso: string, lang: string, withWeekday = false):
   const weekday = d.toLocaleDateString(lang === 'en' ? 'en-GB' : 'vi-VN', { weekday: 'short' })
   return `${weekday}, ${dm}`
 }
+
+// The date a yearly occasion falls on in `year` (29/2 → 28/2 in non-leap years)
+export function occurrenceInYear(iso: string, year: number): string {
+  const src = parseDate(iso)
+  const lastDay = new Date(year, src.getMonth() + 1, 0).getDate()
+  return toIsoDate(new Date(year, src.getMonth(), Math.min(src.getDate(), lastDay)))
+}
+
+// Where a dated item lands in a given month (month is 0-based), or undefined if it doesn't.
+// Recurring items repeat yearly; one-off items only match their own month.
+export function dateInMonth(iso: string, recurring: boolean, year: number, month: number): string | undefined {
+  const d = recurring ? occurrenceInYear(iso, year) : iso.slice(0, 10)
+  const p = parseDate(d)
+  return p.getFullYear() === year && p.getMonth() === month ? d : undefined
+}
+
+// The 6×7 (or 5×7) grid of ISO dates for a month view, weeks starting on Monday (Vietnamese calendars).
+export function monthGrid(year: number, month: number): string[] {
+  const first = new Date(year, month, 1)
+  const offset = (first.getDay() + 6) % 7 // Mon = 0
+  const start = toIsoDate(new Date(year, month, 1 - offset))
+  const days = new Date(year, month + 1, 0).getDate()
+  const cells = Math.ceil((offset + days) / 7) * 7
+  return Array.from({ length: cells }, (_, i) => addDays(start, i))
+}

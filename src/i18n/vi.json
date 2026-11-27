@@ -412,5 +412,51 @@
       "not_collecting": "Quỹ không còn nhận góp.",
       "unknown": "Chưa góp được. Thử lại nhé."
     }
+  },
+  "calendar": {
+    "weekdays": "T2,T3,T4,T5,T6,T7,CN",
+    "prev": "Tháng trước",
+    "next": "Tháng sau",
+    "legendPersonal": "Dịp của bạn",
+    "legendHoliday": "Ngày lễ tặng quà",
+    "thisMonth": "Tháng này · {{count}} dịp",
+    "showMonth": "Cả tháng",
+    "nothingThatDay": "Ngày này không có dịp nào.",
+    "nothingThisMonth": "Tháng này chưa có dịp nào. Thêm một dịp nhé!",
+    "holiday": "Ngày lễ",
+    "suggest": "Gợi ý quà",
+    "holidayPrompt": "Gợi ý quà {{title}} cho người thân của mình",
+    "add": "Thêm dịp",
+    "addTitle": "Thêm dịp tặng quà",
+    "person": "Tặng ai",
+    "noPerson": "Không gắn với ai",
+    "type": "Loại dịp",
+    "name": "Tên dịp",
+    "date": "Ngày",
+    "yearly": "Lặp lại hằng năm",
+    "remind": "Nhắc trước",
+    "daysBefore": "{{count}} ngày",
+    "save": "Lưu dịp",
+    "saveError": "Chưa lưu được. Thử lại nhé."
+  },
+  "occasionType": {
+    "birthday": "Sinh nhật",
+    "anniversary": "Kỷ niệm",
+    "wedding": "Đám cưới",
+    "women_day": "Ngày Phụ nữ",
+    "teacher_day": "Ngày Nhà giáo",
+    "tet": "Tết",
+    "farewell": "Chia tay",
+    "thank_you": "Cảm ơn",
+    "other": "Khác"
+  },
+  "holidays": {
+    "valentine": "Lễ Tình nhân",
+    "womenIntl": "Quốc tế Phụ nữ 8/3",
+    "children": "Quốc tế Thiếu nhi 1/6",
+    "womenVn": "Phụ nữ Việt Nam 20/10",
+    "teachers": "Nhà giáo Việt Nam 20/11",
+    "christmas": "Giáng sinh",
+    "tet": "Tết Nguyên đán"
   }
 }

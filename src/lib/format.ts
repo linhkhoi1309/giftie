@@ -28,3 +28,6 @@ export function formatRelative(iso: string, lang: string, nowMs = Date.now()): s
   if (abs < 86_400_000) return rtf.format(Math.round(diff / 3_600_000), 'hour')
   return rtf.format(Math.round(diff / 86_400_000), 'day')
 }
+
+// "Sinh nhật Mẹ" → "sinh nhật Mẹ", so a title reads naturally inside a sentence
+export const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)

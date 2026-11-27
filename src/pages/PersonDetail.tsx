@@ -5,7 +5,7 @@ import { Avatar, ErrorState, SkeletonList } from '../components/shell/States'
 import { PageHeader } from '../components/shell/TopBar'
 import { ApiFailure } from '../lib/api'
 import { formatShortDate, parseDate } from '../lib/dates'
-import { formatVnd } from '../lib/format'
+import { formatVnd, lowerFirst } from '../lib/format'
 import { occasionIcon, planGiftLink, upcoming, useMe, useRecipient } from '../lib/queries'
 import { useDaysLeftLabel } from '../lib/useDaysLeftLabel'
 
@@ -17,9 +17,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     </section>
   )
 }
-
-// "Sinh nhật Mẹ" → "sinh nhật Mẹ", so it reads naturally inside a sentence
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 
 // Person detail (DESIGN.md §4.7): profile, what Giftie remembers, occasions, gift history, Plan gift.
 export default function PersonDetailPage() {

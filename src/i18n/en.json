@@ -412,5 +412,51 @@
       "not_collecting": "This fund is no longer collecting.",
       "unknown": "Couldn't chip in. Please try again."
     }
+  },
+  "calendar": {
+    "weekdays": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
+    "prev": "Previous month",
+    "next": "Next month",
+    "legendPersonal": "Your occasions",
+    "legendHoliday": "Gifting holidays",
+    "thisMonth": "This month · {{count}} occasions",
+    "showMonth": "Whole month",
+    "nothingThatDay": "Nothing on this day.",
+    "nothingThisMonth": "No occasions this month yet. Add one!",
+    "holiday": "Holiday",
+    "suggest": "Gift ideas",
+    "holidayPrompt": "Suggest {{title}} gifts for my people",
+    "add": "Add occasion",
+    "addTitle": "Add a gifting occasion",
+    "person": "For whom",
+    "noPerson": "Not for a specific person",
+    "type": "Occasion",
+    "name": "Name",
+    "date": "Date",
+    "yearly": "Repeats every year",
+    "remind": "Remind me",
+    "daysBefore": "{{count}} days",
+    "save": "Save occasion",
+    "saveError": "Couldn't save. Please try again."
+  },
+  "occasionType": {
+    "birthday": "Birthday",
+    "anniversary": "Anniversary",
+    "wedding": "Wedding",
+    "women_day": "Women's Day",
+    "teacher_day": "Teachers' Day",
+    "tet": "Tết",
+    "farewell": "Farewell",
+    "thank_you": "Thank you",
+    "other": "Other"
+  },
+  "holidays": {
+    "valentine": "Valentine's Day",
+    "womenIntl": "International Women's Day 8/3",
+    "children": "Children's Day 1/6",
+    "womenVn": "Vietnamese Women's Day 20/10",
+    "teachers": "Vietnamese Teachers' Day 20/11",
+    "christmas": "Christmas",
+    "tet": "Lunar New Year (Tết)"
   }
 }

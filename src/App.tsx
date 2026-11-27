@@ -2,6 +2,7 @@ import { lazy } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AppShell, BareShell } from './components/shell/AppShell'
 import { RequireAuth } from './components/shell/RequireAuth'
+import CalendarPage from './pages/Calendar'
 import { features } from './features'
 import AgentPage from './pages/Agent'
 import GroupContributePage from './pages/GroupContribute'
@@ -15,7 +16,6 @@ import PersonDetailPage from './pages/PersonDetail'
 import PublicCardPage from './pages/PublicCard'
 import WalletPage from './pages/Wallet'
 import {
-  CalendarPage,
   InboxPage,
   NotFoundPage,
   SettingsPage,

@@ -9,10 +9,6 @@ import { authEnabled, signOutUser, useAuth } from '../lib/auth'
 
 // Routes whose real screens come in later tasks. Each one is replaced in place by its task.
 
-export function CalendarPage() {
-  const { t } = useTranslation()
-  return <Placeholder title={t('tabs.calendar')} task="K4.1" />
-}
 
 
 

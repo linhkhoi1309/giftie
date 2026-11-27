@@ -250,6 +250,11 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
     return { ...r, occasions: occasions.filter((o) => o.recipientId === id), orders: orders.filter((o) => o.recipientId === id) }
   },
   'GET /occasions': () => occasions,
+  'POST /occasions': (_, body) => {
+    const o = { ...(body as Omit<Occasion, 'id'>), id: `o-${Date.now()}` }
+    occasions.push(o)
+    return o
+  },
   'GET /orders': () => orders,
   'GET /ledger': () => ledger,
   'GET /funds': () => funds.listFunds(),
