@@ -1,8 +1,10 @@
 import { Route, Routes } from 'react-router-dom'
 import { AppShell, BareShell } from './components/shell/AppShell'
+import { RequireAuth } from './components/shell/RequireAuth'
 import { features } from './features'
 import AgentPage from './pages/Agent'
 import Home from './pages/Home'
+import LoginPage from './pages/Login'
 import PeoplePage from './pages/People'
 import PersonDetailPage from './pages/PersonDetail'
 import {
@@ -10,7 +12,6 @@ import {
   GroupContributePage,
   GroupsPage,
   InboxPage,
-  LoginPage,
   NotFoundPage,
   PublicCardPage,
   SettingsPage,
@@ -21,19 +22,21 @@ import {
 export default function App() {
   return (
     <Routes>
-      <Route element={<AppShell variant="tabs" />}>
-        <Route index element={<Home />} />
-        {features.calendar && <Route path="calendar" element={<CalendarPage />} />}
-        {features.groupGifting && <Route path="groups" element={<GroupsPage />} />}
-        <Route path="wallet" element={<WalletPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-      <Route element={<AppShell variant="pushed" />}>
-        <Route path="agent" element={<AgentPage />} />
-        <Route path="inbox" element={<InboxPage />} />
-        <Route path="settings" element={<SettingsPage />} />
-        <Route path="people" element={<PeoplePage />} />
-        <Route path="people/:id" element={<PersonDetailPage />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<AppShell variant="tabs" />}>
+          <Route index element={<Home />} />
+          {features.calendar && <Route path="calendar" element={<CalendarPage />} />}
+          {features.groupGifting && <Route path="groups" element={<GroupsPage />} />}
+          <Route path="wallet" element={<WalletPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+        <Route element={<AppShell variant="pushed" />}>
+          <Route path="agent" element={<AgentPage />} />
+          <Route path="inbox" element={<InboxPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="people" element={<PeoplePage />} />
+          <Route path="people/:id" element={<PersonDetailPage />} />
+        </Route>
       </Route>
       <Route element={<BareShell />}>
         <Route path="login" element={<LoginPage />} />

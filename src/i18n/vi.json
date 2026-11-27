@@ -28,10 +28,36 @@
   },
   "settings": {
     "language": "Ngôn ngữ",
-    "more": "Hạn mức và công cụ demo"
+    "more": "Hạn mức và công cụ demo",
+    "signedInAs": "Đang đăng nhập: {{name}} ({{username}})",
+    "signOut": "Đăng xuất"
   },
   "login": {
-    "title": "Đăng nhập"
+    "title": "Đăng nhập",
+    "tryDemo": "Dùng thử tài khoản demo",
+    "manual": "Đăng nhập bằng tên và mật khẩu",
+    "username": "Tên đăng nhập",
+    "password": "Mật khẩu",
+    "signingIn": "Đang đăng nhập…",
+    "persona": {
+      "solo": {
+        "title": "{{name}}: người con chu đáo",
+        "body": "Quà sinh nhật mẹ, thiệp lục bát, tối ưu voucher"
+      },
+      "organizer": {
+        "title": "{{name}}: người gom quỹ văn phòng",
+        "body": "Góp quà nhóm, link + QR, nhắc người chưa góp"
+      },
+      "budget": {
+        "title": "{{name}}: tặng nhiều, cần giữ ngân sách",
+        "body": "Cảnh báo vượt hạn mức, nhắc lịch, cỗ máy thời gian"
+      }
+    },
+    "error": {
+      "wrong_credentials": "Sai tên đăng nhập hoặc mật khẩu.",
+      "network": "Không có kết nối mạng. Thử lại sau nhé.",
+      "unknown": "Không đăng nhập được. Thử lại sau nhé."
+    }
   },
   "public": {
     "card": "Thiệp của bạn",

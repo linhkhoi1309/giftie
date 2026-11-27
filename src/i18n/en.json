@@ -28,10 +28,36 @@
   },
   "settings": {
     "language": "Language",
-    "more": "Limits and demo tools"
+    "more": "Limits and demo tools",
+    "signedInAs": "Signed in as {{name}} ({{username}})",
+    "signOut": "Sign out"
   },
   "login": {
-    "title": "Log in"
+    "title": "Log in",
+    "tryDemo": "Try a demo account",
+    "manual": "Log in with username and password",
+    "username": "Username",
+    "password": "Password",
+    "signingIn": "Logging in…",
+    "persona": {
+      "solo": {
+        "title": "{{name}}: the thoughtful son",
+        "body": "Mom's birthday gift, lục bát card, voucher optimizer"
+      },
+      "organizer": {
+        "title": "{{name}}: the office organizer",
+        "body": "Group gift fund, link + QR, remind unpaid"
+      },
+      "budget": {
+        "title": "{{name}}: the over-committed giver",
+        "body": "Over-cap warnings, reminders, time machine"
+      }
+    },
+    "error": {
+      "wrong_credentials": "Wrong username or password.",
+      "network": "You're offline. Try again when connected.",
+      "unknown": "Couldn't log in. Please try again."
+    }
   },
   "public": {
     "card": "Your card",

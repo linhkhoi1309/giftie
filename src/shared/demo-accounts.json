@@ -1,0 +1,9 @@
+{
+  "_comment": "Demo logins (PLAN.md B1.1). Public on purpose: the login page signs judges in with one tap. infra/demo-users.sh creates them in Cognito; the username is the userId in DynamoDB (PLAN.md §5).",
+  "password": "Giftie-WGjMW9G36u",
+  "accounts": [
+    { "username": "khoi", "name": "Khôi", "persona": "solo", "emoji": "🎂" },
+    { "username": "lan", "name": "Lan", "persona": "organizer", "emoji": "👥" },
+    { "username": "hung", "name": "Hùng", "persona": "budget", "emoji": "📊" }
+  ]
+}

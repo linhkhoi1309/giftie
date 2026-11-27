@@ -1,7 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { Placeholder } from '../components/shell/Placeholder'
 import { PageHeader } from '../components/shell/TopBar'
 import { setLanguage } from '../i18n'
+import { authEnabled, signOutUser, useAuth } from '../lib/auth'
 
 // Routes whose real screens come in later tasks. Each one is replaced in place by its task.
 
@@ -32,6 +35,16 @@ export function InboxPage() {
 
 export function SettingsPage() {
   const { t, i18n } = useTranslation()
+  const auth = useAuth()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  async function logOut() {
+    await signOutUser()
+    queryClient.clear()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <>
       <PageHeader title={t('shell.settings')} />
@@ -52,6 +65,25 @@ export function SettingsPage() {
           </div>
         </div>
         <Placeholder title={t('settings.more')} task="K4.5" />
+        {auth.status === 'signedIn' && (
+          <div className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] bg-surface px-4 py-3 shadow-card">
+            <span className="min-w-0 truncate text-sm">
+              {t('settings.signedInAs', {
+                name: auth.name,
+                username: auth.username,
+              })}
+            </span>
+            {authEnabled && (
+              <button
+                type="button"
+                onClick={() => void logOut()}
+                className="shrink-0 text-sm font-semibold text-danger"
+              >
+                {t('settings.signOut')}
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </>
   )
@@ -60,11 +92,6 @@ export function SettingsPage() {
 export function NotFoundPage() {
   const { t } = useTranslation()
   return <Placeholder title={t('shell.notFound')} task="—" />
-}
-
-export function LoginPage() {
-  const { t } = useTranslation()
-  return <Placeholder title={t('login.title')} task="K1.3" />
 }
 
 export function PublicCardPage() {

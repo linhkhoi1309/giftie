@@ -1,6 +1,7 @@
 import type { LambdaFunctionURLEvent, LambdaFunctionURLResult } from 'aws-lambda'
 import { DescribeTableCommand, DynamoDBClient } from '@aws-sdk/client-dynamodb'
 import type { ApiResponse } from '../../src/shared/contracts'
+import { Unauthorized, requireUser } from '../shared/auth'
 import { json } from '../shared/http'
 
 const db = new DynamoDBClient({})
@@ -16,5 +17,14 @@ export async function handler(event: LambdaFunctionURLEvent): Promise<LambdaFunc
     return json(200, body)
   }
 
-  return json(404, { error: 'not_found', method, path })
+  // Everything below needs a signed-in user (public card / contribute routes go above this line).
+  let user
+  try {
+    user = await requireUser(event)
+  } catch (err) {
+    if (err instanceof Unauthorized) return json(401, { error: 'unauthorized', message: err.message })
+    throw err
+  }
+
+  return json(404, { error: 'not_found', method, path, userId: user.userId })
 }
