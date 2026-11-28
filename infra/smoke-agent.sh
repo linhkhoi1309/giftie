@@ -8,7 +8,7 @@ source infra/config.sh
 check_account
 
 USERNAME=${1:-khoi}
-MESSAGE=${2:-Sinh nhật mẹ sắp tới, mẹ thích gì nhỉ?}
+MESSAGE=${2:-Sinh nhật mẹ sắp tới, tặng gì tầm 500k nhỉ?}
 POOL_ID=$(aws cognito-idp list-user-pools --max-results 60 --query "UserPools[?Name=='$USER_POOL_NAME'].Id | [0]" --output text)
 CLIENT_ID=$(aws cognito-idp list-user-pool-clients --user-pool-id "$POOL_ID" --max-results 60 \
   --query "UserPoolClients[?ClientName=='$USER_POOL_CLIENT_NAME'].ClientId | [0]" --output text)
@@ -42,7 +42,7 @@ rm -f /tmp/agent.conv
 echo "1) $MESSAGE"
 say "$(node -e 'console.log(JSON.stringify({ message: process.argv[1] }))' "$MESSAGE")"
 echo "2) follow-up in the same conversation ($CONV)"
-say "$(node -e 'console.log(JSON.stringify({ conversationId: process.argv[1], message: "Ngân sách tầm 500k thì nên tặng gì?" }))' "$CONV")"
+say "$(node -e 'console.log(JSON.stringify({ conversationId: process.argv[1], message: "Có món nào rẻ hơn không?" }))' "$CONV")"
 if [ "$USERNAME" = khoi ]; then
   echo "3) new chat opened from the birthday reminder (context)"
   say '{"message":"Giúp mình lên kế hoạch quà nhé","context":{"recipientId":"r-me","occasionId":"o-bday-r-me"}}'

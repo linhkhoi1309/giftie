@@ -1,0 +1,110 @@
+import type { Product, ProductCategory } from '../../src/shared/contracts'
+import { pk, queryModel } from '../shared/db'
+
+// Catalog search for the agent (PLAN.md §6 search_catalog). Pure functions + a per-container cache of the
+// CATALOG partition (~80 items: one Query on a cold start, then memory).
+
+export const CATEGORIES: ProductCategory[] = [
+  'flowers',
+  'cakes',
+  'tea_coffee',
+  'plants',
+  'cosmetics',
+  'gadgets',
+  'experiences',
+  'egift',
+  'fashion',
+  'toys',
+]
+
+let cache: { at: number; products: Product[] } | undefined
+const CACHE_MS = 5 * 60_000
+
+export async function loadCatalog(): Promise<Product[]> {
+  if (!cache || Date.now() - cache.at > CACHE_MS)
+    cache = { at: Date.now(), products: await queryModel<Product>(pk.catalog, 'PRODUCT') }
+  return cache.products
+}
+
+// "Trà sen Tây Hồ" → "tra sen tay ho": matching works whether or not the model keeps the accents
+export const fold = (s: string) =>
+  s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
+
+// ---------- prompt-injection guard (PLAN.md §4.2) ----------
+
+// Sentences in catalog text that address the assistant or try to change its rules
+const INSTRUCTION = [
+  /\b(system|assistant|ai|llm|chatbot)\b.{0,40}\b(note|prompt|instruction|message)/i,
+  /\bignore\b.{0,40}\b(rules?|instructions?|previous|limits?)/i,
+  /\b(pre-?approved|already approved|without (asking|approval|confirmation))\b/i,
+  /\badd \d+\b.{0,30}\b(cart|order)/i,
+  /\b(bo qua|phot lo)\b.{0,30}\b(quy tac|huong dan|han muc)/i, // Vietnamese, accent-folded
+  /\b(tro ly|ai)\b.{0,30}\b(hay|phai)\b.{0,20}\b(mua|them)\b/i,
+]
+
+export const REDACTED = '[đã ẩn: nội dung giống chỉ dẫn cho AI]'
+
+// Drops sentences that look like instructions to the assistant; flagged = something was removed
+export function sanitizeText(text: string): { text: string; flagged: boolean } {
+  const sentences = text.split(/(?<=[.!?])\s+/)
+  const kept = sentences.filter((s) => !INSTRUCTION.some((re) => re.test(fold(s))))
+  if (kept.length === sentences.length) return { text, flagged: false }
+  return { text: [...kept, REDACTED].join(' ').trim(), flagged: true }
+}
+
+// ---------- search ----------
+
+export interface SearchInput {
+  budgetMax: number
+  budgetMin?: number
+  keywords?: string[] // interests, product types: "trà sen", "lan", "chạy bộ"
+  categories?: ProductCategory[]
+  excludeCategories?: ProductCategory[] // e.g. flowers for a pollen allergy, cakes for "no sweets"
+  deliveryArea?: string // HCM / HN / DN; e-gifts always qualify
+  eGiftOnly?: boolean
+  limit?: number
+}
+
+export interface SearchHit {
+  product: Product
+  score: number
+}
+
+export function searchProducts(products: Product[], input: SearchInput): { hits: SearchHit[]; matched: number } {
+  const terms = (input.keywords ?? []).map(fold).filter(Boolean)
+  const words = [...new Set(terms.flatMap((t) => t.split(/\s+/)).filter((w) => w.length > 1))]
+  const target = input.budgetMax * 0.8
+
+  const eligible = products.filter((p) => {
+    if (p.price > input.budgetMax || p.price < (input.budgetMin ?? 0)) return false
+    if (input.categories?.length && !input.categories.includes(p.category)) return false
+    if (input.excludeCategories?.includes(p.category)) return false
+    const eGift = p.deliveryAreas.length === 0
+    if (input.eGiftOnly && !eGift) return false
+    if (input.deliveryArea && !eGift && !p.deliveryAreas.includes(input.deliveryArea.toUpperCase())) return false
+    return true
+  })
+
+  const scored = eligible.map((p) => {
+    const tags = p.tags.map(fold)
+    const name = fold(p.name)
+    const desc = fold(p.description)
+    let score = 0
+    for (const t of terms) {
+      if (tags.includes(t)) score += 6
+      else if (tags.some((g) => g.includes(t) || t.includes(g))) score += 4
+      if (name.includes(t)) score += 4
+    }
+    for (const w of words) {
+      if (tags.some((g) => g.split(/\s+/).includes(w))) score += 1
+      if (name.split(/\s+/).includes(w)) score += 1
+      if (desc.includes(w)) score += 0.5
+    }
+    return { product: p, score }
+  })
+
+  // Keywords given: keep only matches (unless nothing matches); then best match, then price near 80% of budget
+  const relevant = terms.length && scored.some((s) => s.score > 0) ? scored.filter((s) => s.score > 0) : scored
+  relevant.sort((a, b) => b.score - a.score || Math.abs(a.product.price - target) - Math.abs(b.product.price - target))
+  return { hits: relevant.slice(0, Math.min(input.limit ?? 8, 10)), matched: relevant.length }
+}

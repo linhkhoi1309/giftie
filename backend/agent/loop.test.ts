@@ -1,7 +1,7 @@
 import type { Message } from '@aws-sdk/client-bedrock-runtime'
 import { describe, expect, it } from 'vitest'
 import type { AgentEvent, UserProfile } from '../../src/shared/contracts'
-import { MAX_MODEL_CALLS, appendUserText, runTurn, stripThinking, trimHistory, type Converse } from './loop'
+import { MAX_MODEL_CALLS, appendUserText, plainText, runTurn, stripThinking, trimHistory, type Converse } from './loop'
 import type { AnyTool, ToolCtx } from './tools'
 
 const ctx: ToolCtx = { userId: 'khoi', profile: {} as UserProfile, lang: 'vi', conversationId: 'c1' }
@@ -85,6 +85,23 @@ describe('runTurn', () => {
     expect(r.traces.map((t) => t.outputSummary)).toEqual(['unknown tool', 'stopped'])
   })
 
+  it('emits a tool’s safety checks as their own guardrail steps', async () => {
+    const guarded: AnyTool = {
+      ...echo,
+      name: 'guarded',
+      run: async () => ({ result: {}, summary: 'ok', guardrails: [{ label: 'Mô tả là dữ liệu', output: 'Ẩn 1' }] }),
+    }
+    const model = scripted([toolCall('guarded', { n: 1 }), { role: 'assistant', content: [{ text: 'ok' }] }])
+    const { r, events } = await run(model, [guarded])
+    expect(events.filter((e) => e.type === 'step' && e.guardrail)).toEqual([
+      expect.objectContaining({ tool: 'guardrail', label: 'Mô tả là dữ liệu', output: 'Ẩn 1', status: 'done' }),
+    ])
+    expect(r.traces.map((x) => [x.step, x.tool, !!x.guardrail])).toEqual([
+      [1, 'guarded', false],
+      [2, 'guardrail', true],
+    ])
+  })
+
   it('gives up politely after the step cap', async () => {
     const model = scripted(Array.from({ length: 20 }, (_, i) => toolCall('echo', { n: i }, `t${i}`)))
     const { r } = await run(model)
@@ -97,6 +114,12 @@ describe('helpers', () => {
   it('strips Nova thinking tags', () => {
     expect(stripThinking('<thinking>plan</thinking>Chào bạn!')).toBe('Chào bạn!')
     expect(stripThinking('<thinking>cut off')).toBe('')
+  })
+
+  it('turns markdown into plain chat text', () => {
+    expect(plainText('**Trà sen**: mẹ thích\n\n\n- Một\n* Hai\n## Tiêu đề')).toBe(
+      'Trà sen: mẹ thích\n\n• Một\n• Hai\nTiêu đề',
+    )
   })
 
   it('merges a new message into trailing tool results', () => {

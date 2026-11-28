@@ -31,6 +31,18 @@ export function stripThinking(text: string): string {
     .trim()
 }
 
+// The chat bubble shows plain text (whitespace kept), and Nova writes markdown despite the prompt:
+// drop bold/italic markers and headings, turn list markers into "•"
+export function plainText(text: string): string {
+  return stripThinking(text)
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^[ \t]*[-*][ \t]+/gm, '• ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
 export function toolConfig(tools: AnyTool[]): ToolConfiguration {
   return {
     tools: tools.map((t) => ({
@@ -68,7 +80,7 @@ export async function runTurn(opts: {
     messages.push(message)
 
     for (const block of message.content ?? []) {
-      const text = block.text ? stripThinking(block.text) : ''
+      const text = block.text ? plainText(block.text) : ''
       if (text) {
         said.push(text)
         emit({ type: 'message', text })
@@ -91,6 +103,7 @@ export async function runTurn(opts: {
       let result: unknown
       let output: string
       let inputSummary = brief(use.input ?? {})
+      let checks: { label: string; output: string }[] = []
       if (!tool) {
         status = 'error'
         result = { error: `Unknown tool ${use.name}. Available: ${tools.map((t) => t.name).join(', ')}` }
@@ -113,6 +126,7 @@ export async function runTurn(opts: {
               emit({ type: 'ui', block: b })
             }
             endTurn ||= !!outcome.endTurn
+            checks = outcome.guardrails ?? []
           } catch (err) {
             console.error(JSON.stringify({ msg: 'tool failed', tool: use.name, error: (err as Error).stack }))
             status = 'error'
@@ -142,6 +156,30 @@ export async function runTurn(opts: {
         ms,
         guardrail: tool?.guardrail || undefined,
       })
+      // Safety checks the tool made show as their own steps (trace panel "Safety checks")
+      for (const check of checks) {
+        const id = `s${++stepNo}`
+        const out = brief(check.output)
+        emit({
+          type: 'step',
+          stepId: id,
+          tool: 'guardrail',
+          label: check.label,
+          status: 'done',
+          ms: 0,
+          input: use.name,
+          output: out,
+          guardrail: true,
+        })
+        traces.push({
+          step: stepNo,
+          tool: 'guardrail',
+          inputSummary: use.name ?? '',
+          outputSummary: out,
+          ms: 0,
+          guardrail: true,
+        })
+      }
       results.push({ toolResult: { toolUseId: use.toolUseId, status, content: [{ json: asJson(result) as never }] } })
     }
     // Results always go into the history, so the conversation stays valid for the next turn
