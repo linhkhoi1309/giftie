@@ -1,6 +1,5 @@
 import type { CardOption, CardStyle, ComposeCardRequest, OccasionType, Recipient } from '../../src/shared/contracts'
 import type { Generate } from './bedrock'
-import { makeScaffold, parseScaffoldAnswer, scaffoldErrors, scaffoldPrompt, type Scaffold } from './lucBatScaffold'
 import { checkVerse, verseScore, type VerseCheck } from './poem'
 
 // The card writer (PLAN.md B2.2): POST /cards/compose (Card studio) and the agent's compose_card tool.
@@ -137,33 +136,17 @@ const versePart = (text: string, req: ComposeCardRequest) => (req.language === '
 interface Draft {
   text: string
   check: VerseCheck
-  scaffold?: Scaffold
 }
 
-async function writeVerse(
-  req: ComposeCardRequest,
-  system: string,
-  generate: Generate,
-  rng: () => number,
-): Promise<CardOption[]> {
+async function writeVerse(req: ComposeCardRequest, system: string, generate: Generate): Promise<CardOption[]> {
   const check = (text: string) => checkVerse(versePart(text, req), req.style)
-  // Fresh lục bát gets a rhyme scaffold per draft (lucBatScaffold.ts); polish / refine keep the user's words
-  const scaffolded = req.style === 'luc_bat' && !req.refine && req.mode !== 'polish'
-  const read = (raw: string, s?: Scaffold) => (s && parseScaffoldAnswer(raw)) || cleanCardText(raw)
-
-  const attempt = async (prompt: string, temperature: number, scaffold?: Scaffold): Promise<Draft | undefined> => {
-    const text = read(await generate({ system, prompt, temperature, maxTokens: scaffold ? 500 : 400 }), scaffold)
-    return text ? { text, check: check(text), scaffold } : undefined
-  }
-  const settle = async (tries: Promise<Draft | undefined>[]) =>
-    (await Promise.allSettled(tries)).flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []))
-
-  let drafts = await settle(
-    ANGLES.slice(0, CANDIDATES).map((angle) => {
-      const s = scaffolded ? makeScaffold(rng) : undefined
-      return s ? attempt(scaffoldPrompt(s, angle), 0.8, s) : attempt(taskPrompt(req, angle), 0.9)
-    }),
+  const first = await Promise.allSettled(
+    ANGLES.slice(0, CANDIDATES).map((a) => generate({ system, prompt: taskPrompt(req, a), temperature: 0.9 })),
   )
+  let drafts: Draft[] = first
+    .flatMap((r) => (r.status === 'fulfilled' ? [cleanCardText(r.value)] : []))
+    .filter(Boolean)
+    .map((text) => ({ text, check: check(text) }))
 
   for (let round = 0; round < RETRY_ROUNDS && drafts.filter((d) => d.check.ok).length < 3; round++) {
     const failing = drafts
@@ -171,21 +154,19 @@ async function writeVerse(
       .sort((a, b) => verseScore(a.check) - verseScore(b.check))
       .slice(0, 3)
     if (!failing.length) break
-    drafts = [
-      ...drafts,
-      ...(await settle(
-        failing.map((d) => {
-          const problems = [...d.check.errors, ...(d.scaffold ? scaffoldErrors(d.text, d.scaffold) : [])]
-          const fix = `This draft breaks the verse rules:\n${d.text}\n\nProblems:\n- ${problems.join('\n- ')}\n\n`
-          return d.scaffold
-            ? attempt(`${fix}${scaffoldPrompt(d.scaffold, 'Fix every problem.')}`, 0.6, d.scaffold)
-            : attempt(
-                `${fix}Write a corrected version that follows every rule. Count the syllables of each line before answering. Output only the poem.`,
-                0.7,
-              )
+    const fixed = await Promise.allSettled(
+      failing.map((d) =>
+        generate({
+          system,
+          prompt: `This draft breaks the verse rules:\n${d.text}\n\nProblems:\n- ${d.check.errors.join('\n- ')}\n\nWrite a corrected version that follows every rule. Count the syllables of each line before answering. Output only the poem.`,
+          temperature: 0.7,
         }),
-      )),
-    ]
+      ),
+    )
+    const replacements = fixed
+      .flatMap((r) => (r.status === 'fulfilled' ? [cleanCardText(r.value)] : []))
+      .filter(Boolean)
+    drafts = [...drafts, ...replacements.map((text) => ({ text, check: check(text) }))]
   }
 
   const seen = new Set<string>()
@@ -200,10 +181,9 @@ export async function composeCard(
   req: ComposeCardRequest,
   ctx: WriterContext,
   generate: Generate,
-  rng: () => number = Math.random,
 ): Promise<CardOption[]> {
   const system = systemPrompt(req, ctx)
-  if (VERSE_STYLES.includes(req.style) && req.refine !== 'fix_spelling') return writeVerse(req, system, generate, rng)
+  if (VERSE_STYLES.includes(req.style) && req.refine !== 'fix_spelling') return writeVerse(req, system, generate)
 
   const count = req.refine === 'fix_spelling' ? 1 : 3
   const results = await Promise.allSettled(
