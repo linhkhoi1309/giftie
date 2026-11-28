@@ -284,6 +284,7 @@ export interface Contribution {
   remindedAt?: string
   wish?: string // P2 combined group card
   paidAt?: string
+  refundedAmount?: number // what came back: their share of the surplus after auto-buy, or everything on a refund
 }
 
 export interface GroupFeedItem {

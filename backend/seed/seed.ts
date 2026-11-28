@@ -1,6 +1,11 @@
+import { addDays } from '../../src/lib/dates'
 import type { LedgerEntry } from '../../src/shared/contracts'
 import { userToday } from '../shared/clock'
 import { batchWrite, gsi, item, pk, queryModel, queryPartition, sk, type Keys } from '../shared/db'
+import { deadlineJob, isOpen } from '../shared/funds'
+import { jobPut, type Job } from '../shared/jobs'
+import { deliveryJob } from '../shared/orders'
+import { reminderJob } from '../shared/reminders'
 import { catalog } from './catalog'
 import { buildPersona, type Persona } from './personas'
 
@@ -44,10 +49,24 @@ export function personaItems(p: Persona): Item[] {
   ]
 }
 
+// The worker's Jobs for a fresh persona: occasion reminders from tomorrow on (today's story already has its inbox
+// items), deadlines of open pre-approved funds, and the courier steps of booked parcels
+export function personaJobs(p: Persona, today: string, at: string): Item[] {
+  const jobs: Job[] = [
+    ...p.occasions.map((o) => reminderJob(o, addDays(today, 1), at)),
+    ...p.funds.filter(({ fund }) => isOpen(fund) && fund.approvalAt).map(({ fund }) => deadlineJob(fund, at)),
+    ...p.orders
+      .filter((o) => o.status === 'scheduled' || o.status === 'out_for_delivery')
+      .map((o) => deliveryJob(o, at)),
+  ].filter((j): j is Job => !!j)
+  return jobs.map((j) => jobPut(p.profile.id, j).Put!.Item as Item)
+}
+
 // Restores one demo user to their seeded state, keeping only their time-machine offset at 0
 export async function resetUser(userId: string, now = new Date()): Promise<{ deleted: number; written: number }> {
-  const persona = buildPersona(userId, userToday(0, now), now)
-  const puts = personaItems(persona)
+  const today = userToday(0, now)
+  const persona = buildPersona(userId, today, now)
+  const puts = [...personaItems(persona), ...personaJobs(persona, today, now.toISOString())]
 
   const existing = await queryPartition(pk.user(userId))
   const fundIds = new Set([

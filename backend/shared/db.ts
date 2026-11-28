@@ -42,6 +42,9 @@ export type Model =
   | 'FEED'
   | 'PRODUCT'
   | 'PINGUARD' // wrong-PIN counter and lock (shared/pin.ts)
+  | 'MARKER' // once-a-day markers under pk SYSTEM (the nightly demo reset)
+  | 'RATE' // per-user agent turn counters (rate limit)
+  | 'LOCK' // one agent turn at a time per conversation
 
 export const pk = {
   user: (userId: string) => `USER#${userId}`,

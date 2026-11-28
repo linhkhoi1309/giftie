@@ -8,14 +8,17 @@ import { TABLE_NAME, gsi, item, pk, sk, type TransactItem } from './db'
 // differ per user, so the worker reads every pending job (a demo has a handful) and checks each against its owner's
 // offset; after a time-machine jump, one worker run for that user catches up.
 
-export type JobKind = 'delivery_step' // B4.1/B3.6/B4.3 add reminder, fund_deadline, nightly_reset
+// delivery_step: move a booked parcel along (B2.7). fund_deadline: a group fund's deadline passes (B3.6).
+// reminder: an occasion is N days away (B4.1/B4.2). The nightly demo reset isn't a Job: it runs on real time,
+// not a user's shifted clock (backend/worker/run.ts).
+export type JobKind = 'delivery_step' | 'fund_deadline' | 'reminder'
 export type JobStatus = 'pending' | 'done' | 'failed'
 
 export interface Job {
   id: string
   kind: JobKind
   runAt: string // ISO instant on the owner's shifted clock
-  payload: { orderId: string }
+  payload: { orderId?: string; fundId?: string; occasionId?: string }
   status: JobStatus
   attempts: number
   lastError?: string

@@ -170,6 +170,7 @@ export const listTraces = (userId: string, conversationId: string) =>
 
 export const listFunds = (userId: string) => queryModel<GroupFund>(pk.user(userId), 'FUND')
 export const getFund = (userId: string, id: string) => getItem<GroupFund>(userKey(userId, 'FUND', id))
+export const fundKey = (userId: string, id: string) => userKey(userId, 'FUND', id)
 export const listContributions = (fundId: string) => queryModel<Contribution>(pk.fund(fundId), 'CONTRIB')
 // FEED#<createdAt>#<seq>: sorted by the key, newest first
 export const listFeed = async (fundId: string) => (await queryModel<GroupFeedItem>(pk.fund(fundId), 'FEED')).reverse()

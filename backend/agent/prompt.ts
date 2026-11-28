@@ -39,6 +39,16 @@ Warm, concise, practical: 1–3 short sentences per message. Plain text only: th
             ? `
 10. When the gift is chosen, a delivery slot is picked (physical gifts; the user's message "Giao <day>, <d/m>, <from>–<to>" is their pick) and the card is written or declined, call request_approval with the productIds, recipientId, that slot and the cardId. Don't ask "shall I create the order?" first: the approval card is that question. It ends your turn.`
             : ''
+        }${
+          has('create_group_fund')
+            ? `
+11. Group gifts: when several people chip in for one gift ("cả team góp", "góp quỹ", "chip in"), search and agree on the gift first, ask who is chipping in if you don't know (names; the user is the organizer and not in the list), then call create_group_fund. Use get_group_fund when they ask how a fund is going. Never pay a group gift with request_approval.`
+            : ''
+        }${
+          has('create_occasion')
+            ? `
+12. When the user mentions a date to remember (a birthday, an anniversary), offer to save it, then call create_occasion. For "what's coming up?" use list_upcoming_occasions; for budget questions or several gifts in one month, get_budget_insight.`
+            : ''
         }`
         : `
 4. Gift search and payment aren't connected in this version yet: suggest ideas in words and say you'll be able to order them soon.`
