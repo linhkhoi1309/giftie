@@ -22,7 +22,7 @@ import { checkLinkSafety, extractUrl } from '../shared/linkSafety'
 import { createOccasion, nextReminder } from '../shared/reminders'
 import * as repo from '../shared/repo'
 import { COURIER_AREAS, findSlot, slotFromText, slotsFor } from '../shared/slots'
-import { buildPendingOrder, buildTransferOrder, capCheck, cartFromCatalog, quoteOrder, type StoredOrder } from '../shared/orders'
+import { buildPendingOrder, buildTransferOrder, capCheck, cartFromCatalog, orderFingerprint, quoteOrder, type StoredOrder } from '../shared/orders'
 import { optimizeVouchers, type Cart } from '../shared/vouchers'
 import { CATEGORIES, loadCatalog, sanitizeText, searchProducts } from './catalog'
 import type { ObjectSchema } from './schema'
@@ -754,21 +754,20 @@ const requestApproval: Tool<ApprovalArgs> = {
     const quote = quoteOrder(cart, vouchers, slot, new Date())
     const cap = capCheck(quote.total, profile)
     const at = new Date().toISOString()
-    const usableCard = card && (!card.orderId || orders.some((o) => o.id === card.orderId && o.status === 'cancelled'))
-    const draft = buildPendingOrder({
-      id: newId('ord'),
-      cart,
-      quote,
-      recipientId,
-      slot,
-      cardId: usableCard ? card.id : undefined,
-      at,
-    })
-
-    // Idempotency (B4.11c): the same cart for the same person, slot and card returns the pending order already made
+    // Idempotency (B4.11c): the same cart for the same person, slot and card returns the pending order already made.
+    // Matched on what was asked for, before the card is claimed: the first call links the card to its order, so
+    // "is the card free?" would otherwise differ on the repeat and make a second order without the card.
+    const asked = orderFingerprint({ items: cart.items, recipientId, slotId: slot?.slotId, cardId: card?.id })
     const same = (orders as StoredOrder[]).find(
-      (o) => o.status === 'pending_approval' && o.fingerprint === draft.fingerprint && o.total === draft.total,
+      (o) => o.status === 'pending_approval' && o.fingerprint === asked && o.total === quote.total,
     )
+    const usableCard =
+      card &&
+      (!card.orderId || card.orderId === same?.id || orders.some((o) => o.id === card.orderId && o.status === 'cancelled'))
+    const draft = {
+      ...buildPendingOrder({ id: newId('ord'), cart, quote, recipientId, slot, cardId: usableCard ? card.id : undefined, at }),
+      fingerprint: asked,
+    }
     const order = same ?? draft
     if (!same) {
       await repo.putOrder(userId, draft)
@@ -862,9 +861,14 @@ const requestTransferApproval: Tool<TransferArgs> = {
         guardrails: [{ label: 'Chỉ gửi cho người đã lưu', output: `Từ chối: ${recipientId} không có trong danh bạ` }],
       }
     const rounded = Math.round(amount / 1000) * 1000
-    const usableCard = card && !card.orderId ? card : undefined
-    const draft = buildTransferOrder({ id: newId('ord'), recipientId, amount: rounded, cardId: usableCard?.id, at: new Date().toISOString() })
-    const same = (orders as StoredOrder[]).find((o) => o.status === 'pending_approval' && o.fingerprint === draft.fingerprint)
+    // Same idempotency rule as request_approval: match what was asked for before deciding if the card is free
+    const asked = buildTransferOrder({ id: 'x', recipientId, amount: rounded, cardId: card?.id, at: '' }).fingerprint
+    const same = (orders as StoredOrder[]).find((o) => o.status === 'pending_approval' && o.fingerprint === asked)
+    const usableCard = card && (!card.orderId || card.orderId === same?.id) ? card : undefined
+    const draft = {
+      ...buildTransferOrder({ id: newId('ord'), recipientId, amount: rounded, cardId: usableCard?.id, at: new Date().toISOString() }),
+      fingerprint: asked,
+    }
     const order = same ?? draft
     if (!same) {
       await repo.putOrder(userId, draft)

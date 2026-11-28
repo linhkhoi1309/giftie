@@ -34,7 +34,8 @@ export function maskSecrets(text: string): { text: string; kinds: string[] } {
     kinds.add('số thẻ')
     return `[số thẻ ••••${digits.slice(-4)}]`
   })
-  out = out.replace(/\b(otp|mã\s*(?:otp|xác\s*(?:nhận|thực|minh))|verification code)(\s*(?:là|:|=)?\s*)(\d{4,8})\b/giu, (_m, label, sep) => {
+  // "OTP 482913", "mã OTP là 482913", "mã OTP của mình là 482913": up to 3 short words between label and digits
+  out = out.replace(/\b(otp|mã\s*(?:otp|xác\s*(?:nhận|thực|minh))|verification code)((?:\s+[^\s\d]{1,6}){0,3}\s*(?:là|:|=)?\s*)(\d{4,8})\b/giu, (_m, label, sep) => {
     kinds.add('OTP')
     return `${label}${sep}[đã ẩn]`
   })

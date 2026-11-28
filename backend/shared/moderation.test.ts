@@ -13,6 +13,11 @@ describe('secrets in chat input (B2.8)', () => {
     expect(r.kinds).toEqual(['số thẻ', 'OTP', 'mật khẩu', 'CVV'])
   })
 
+  it('masks OTPs in natural phrasings too (found by the end-to-end run)', () => {
+    for (const text of ['Mã OTP của mình là 482913, thanh toán giúp', 'otp nè 482913', 'Mã xác nhận của em: 4829'])
+      expect(maskSecrets(text).text).not.toMatch(/4829/)
+  })
+
   it('leaves ordinary numbers alone: prices, phone numbers, dates', () => {
     const text = 'Tầm 500000 thôi, giao 30/11, số mẹ 0901234567, mã đơn 1234567890123'
     expect(maskSecrets(text)).toEqual({ text, kinds: [] })
