@@ -9,10 +9,23 @@ import type { AnyTool, ToolCtx } from './tools'
 
 export const MAX_MODEL_CALLS = 8
 
-export type Converse = (req: { system: string; messages: Message[]; toolConfig: ToolConfiguration }) => Promise<{
+// system: one text, or [fixed, per-user] so the fixed part can be cached (agent/prompt.ts)
+export type Converse = (req: {
+  system: string | [string, string]
+  messages: Message[]
+  toolConfig: ToolConfiguration
+}) => Promise<{
   message: Message
   stopReason?: string
+  usage?: Usage
 }>
+
+export interface Usage {
+  inputTokens: number
+  outputTokens: number
+  cacheReadInputTokens?: number
+  cacheWriteInputTokens?: number
+}
 
 export type TraceRow = Omit<AgentTrace, 'id' | 'conversationId'>
 
@@ -20,6 +33,9 @@ export interface TurnResult {
   text: string // what the assistant said this turn, for the saved ChatMessage
   blocks: UiBlock[]
   traces: TraceRow[]
+  modelCalls?: number
+  usage?: Usage // summed over the turn's model calls (per-turn log, B4.11e)
+  outOfTime?: boolean
 }
 
 // Nova wraps its reasoning in <thinking>…</thinking>; the user only sees what's outside it
@@ -62,7 +78,7 @@ const asJson = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) 
 export async function runTurn(opts: {
   converse: Converse
   tools: AnyTool[]
-  system: string
+  system: string | [string, string]
   messages: Message[] // full history, ending with the new user message; extended in place
   ctx: ToolCtx
   emit: (e: AgentEvent) => void
@@ -72,8 +88,10 @@ export async function runTurn(opts: {
   nudge?: (turn: { toolsUsed: string[]; blocks: UiBlock[] }) => string | undefined
   // Last edit of each text before it's shown, given the UI blocks already shown this turn
   filterText?: (text: string, blocks: UiBlock[]) => string
+  // Epoch ms after which no new model call starts (B4.11e): the turn ends with a friendly message and is still saved
+  deadline?: number
 }): Promise<TurnResult> {
-  const { converse, tools, system, messages, ctx, emit, now = Date.now, nudge, filterText } = opts
+  const { converse, tools, system, messages, ctx, emit, now = Date.now, nudge, filterText, deadline } = opts
   const toolsUsed: string[] = []
   let nudged = false
   const config = toolConfig(tools)
@@ -81,9 +99,35 @@ export async function runTurn(opts: {
   const blocks: UiBlock[] = []
   const traces: TraceRow[] = []
   let stepNo = 0
+  const usage: Usage = { inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheWriteInputTokens: 0 }
+  let modelCalls = 0
+  const done = (extra: Partial<TurnResult> = {}): TurnResult => ({
+    text: said.join('\n\n'),
+    blocks,
+    traces,
+    modelCalls,
+    usage,
+    ...extra,
+  })
 
   for (let call = 0; call < MAX_MODEL_CALLS; call++) {
-    const { message, stopReason } = await converse({ system, messages, toolConfig: config })
+    if (call > 0 && deadline !== undefined && now() > deadline) {
+      const text =
+        ctx.lang === 'en'
+          ? "Sorry, this is taking longer than usual. What I've shown so far is saved; tell me what to do next."
+          : 'Xin lỗi, việc này đang lâu hơn bình thường. Những gì đã hiện vẫn được lưu, bạn nhắn tiếp giúp mình nhé.'
+      emit({ type: 'message', text })
+      said.push(text)
+      return done({ outOfTime: true })
+    }
+    const { message, stopReason, usage: u } = await converse({ system, messages, toolConfig: config })
+    modelCalls++
+    if (u) {
+      usage.inputTokens += u.inputTokens ?? 0
+      usage.outputTokens += u.outputTokens ?? 0
+      usage.cacheReadInputTokens = (usage.cacheReadInputTokens ?? 0) + (u.cacheReadInputTokens ?? 0)
+      usage.cacheWriteInputTokens = (usage.cacheWriteInputTokens ?? 0) + (u.cacheWriteInputTokens ?? 0)
+    }
     messages.push(message)
 
     const texts = (message.content ?? []).map((b) => (b.text ? plainText(b.text) : '')).filter(Boolean)
@@ -103,7 +147,7 @@ export async function runTurn(opts: {
       said.push(text)
       emit({ type: 'message', text })
     }
-    if (stopping) return { text: said.join('\n\n'), blocks, traces }
+    if (stopping) return done()
 
     const results: ContentBlock[] = []
     let endTurn = false
@@ -210,7 +254,7 @@ export async function runTurn(opts: {
         said.push(endSay)
         messages.push({ role: 'assistant', content: [{ text: endSay }] })
       }
-      return { text: said.join('\n\n'), blocks, traces }
+      return done()
     }
   }
 
@@ -220,7 +264,7 @@ export async function runTurn(opts: {
       : 'Mình cần thêm chút thông tin để làm tiếp. Bạn nói rõ hơn giúp mình nhé?'
   emit({ type: 'message', text: fallback })
   said.push(fallback)
-  return { text: said.join('\n\n'), blocks, traces }
+  return done()
 }
 
 // A new user message joins a trailing tool-result message (Bedrock requires user/assistant to alternate)

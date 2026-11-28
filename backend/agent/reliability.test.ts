@@ -1,0 +1,118 @@
+import type { Message } from '@aws-sdk/client-bedrock-runtime'
+import { describe, expect, it } from 'vitest'
+import type { AgentEvent, UiBlock, UserProfile } from '../../src/shared/contracts'
+import { backoffMs, systemBlocks } from './converse'
+import { rateBucket, retentionTtl } from './guards'
+import { runTurn, type Converse } from './loop'
+import { nudgesFor, showSearchedGifts } from './nudges'
+import { fixedPrompt, systemPrompt } from './prompt'
+import { tools, type AnyTool, type ToolCtx } from './tools'
+
+const profile = (over: Partial<UserProfile> = {}): UserProfile => ({
+  id: 'khoi',
+  name: 'Khôi',
+  persona: 'solo',
+  language: 'vi',
+  walletBalance: 5_000_000,
+  txnCap: 2_000_000,
+  monthlyCap: 5_000_000,
+  monthSpent: 0,
+  monthlyGiftBudget: 1_500_000,
+  timeOffsetDays: 0,
+  today: '2026-11-28',
+  toneSamples: [],
+  onboarded: true,
+  ...over,
+})
+
+describe('prompt caching (B4.11b)', () => {
+  const names = tools.map((t) => t.name)
+
+  it('keeps the fixed part identical for every user and day, so one cache serves everyone', () => {
+    const a = systemPrompt(profile(), {}, names)
+    const b = systemPrompt(profile({ id: 'lan', name: 'Lan', today: '2026-12-25', monthSpent: 900_000 }), {}, names)
+    expect(a[0]).toBe(b[0])
+    expect(a[0]).toBe(fixedPrompt(names))
+    expect(a[1]).not.toBe(b[1])
+    expect(a[0]).not.toMatch(/Khôi|2026-11-28|2\.000\.000/)
+    expect(a[1]).toMatch(/Khôi.*2026-11-28/s)
+  })
+
+  it('numbers the workflow steps in order and mentions every money tool', () => {
+    const steps = [...fixedPrompt(names).matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1]))
+    expect(steps).toEqual(steps.map((_, i) => i + 1))
+    for (const t of ['request_approval', 'request_transfer_approval', 'create_group_fund', 'create_occasion'])
+      expect(fixedPrompt(names)).toContain(t)
+  })
+
+  it('puts the cache point between the fixed and the per-user text, only when caching is on', () => {
+    expect(systemBlocks(['F', 'U'], true)).toEqual([{ text: 'F' }, { cachePoint: { type: 'default' } }, { text: 'U' }])
+    expect(systemBlocks(['F', 'U'], false)).toEqual([{ text: 'F\n\nU' }])
+    expect(systemBlocks('S', true)).toEqual([{ text: 'S' }])
+  })
+})
+
+describe('time budget and retries (B4.11e)', () => {
+  const ctx: ToolCtx = { userId: 'khoi', profile: profile(), lang: 'vi', conversationId: 'c1', userMessage: 'hi' }
+  const slow: AnyTool = {
+    name: 'slow',
+    description: 'slow',
+    input: { type: 'object', properties: {} },
+    label: () => 'Chờ',
+    run: async () => ({ result: {}, summary: 'ok' }),
+  }
+
+  it('stops starting model calls after the deadline, says so and keeps what was shown', async () => {
+    let t = 0
+    const converse: Converse = async () => ({
+      message: { role: 'assistant', content: [{ toolUse: { toolUseId: `t${t}`, name: 'slow', input: {} } }] },
+      stopReason: 'tool_use',
+      usage: { inputTokens: 1000, outputTokens: 50, cacheReadInputTokens: 900 },
+    })
+    const events: AgentEvent[] = []
+    const messages: Message[] = [{ role: 'user', content: [{ text: 'hi' }] }]
+    const r = await runTurn({
+      converse,
+      tools: [slow],
+      system: ['F', 'U'],
+      messages,
+      ctx,
+      emit: (e) => events.push(e),
+      now: () => (t += 10_000),
+      deadline: 45_000, // each tool run reads the clock twice: model calls start at 0, 30 s, then 60 s is too late
+    })
+    expect(r.outOfTime).toBe(true)
+    expect(r.modelCalls).toBe(2)
+    expect(r.usage).toMatchObject({ inputTokens: 2000, outputTokens: 100, cacheReadInputTokens: 1800 })
+    expect(events.at(-1)).toMatchObject({ type: 'message', text: expect.stringContaining('lâu hơn bình thường') })
+  })
+
+  it('backs off with jitter: 400–800 ms, then 1.2–2 s', () => {
+    expect(backoffMs(0, () => 0)).toBe(400)
+    expect(backoffMs(0, () => 1)).toBe(800)
+    expect(backoffMs(1, () => 0)).toBe(1200)
+    expect(backoffMs(1, () => 1)).toBeCloseTo(2004)
+  })
+
+  it('counts turns per UTC hour and keeps chats for 30 days', () => {
+    expect(rateBucket(new Date('2026-11-28T03:59:59Z'))).toBe('2026-11-28T03')
+    const now = new Date('2026-11-28T00:00:00Z')
+    expect(retentionTtl(now) - now.getTime() / 1000).toBe(30 * 86_400)
+  })
+})
+
+describe('nudges', () => {
+  const price: UiBlock = { blockId: 'p', kind: 'price_breakdown', lines: [{ label: 'Phí giao hàng', amount: 20_000 }], total: 1, saved: 0 }
+
+  it('asks for gift cards after a search, the slot picker for a parcel, and the approval after a slot pick', () => {
+    expect(showSearchedGifts({ toolsUsed: ['search_catalog'], blocks: [] })).toMatch(/present_options/)
+    expect(showSearchedGifts({ toolsUsed: ['optimize_vouchers'], blocks: [price] })).toMatch(/get_delivery_slots/)
+    expect(nudgesFor('Giao T2, 30/11, 09:00–11:00')({ toolsUsed: [], blocks: [] })).toMatch(/request_approval/)
+    expect(nudgesFor('Giao T2, 30/11, 09:00–11:00')({ toolsUsed: ['request_approval'], blocks: [] })).toBeUndefined()
+  })
+
+  it('leaves a group fund alone: its card replaces the gift cards', () => {
+    const fund: UiBlock = { blockId: 'f', kind: 'group_fund', fundId: 'x', title: 't', collected: 0, target: 1, shareUrl: '/g/x', deadline: 'd' }
+    expect(showSearchedGifts({ toolsUsed: ['search_catalog', 'create_group_fund'], blocks: [fund] })).toBeUndefined()
+  })
+})
