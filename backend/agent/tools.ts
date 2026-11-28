@@ -2,6 +2,7 @@ import { daysBetween, nextOccurrence } from '../../src/lib/dates'
 import type { GiftOption, Language, ProductCategory, UiBlock, UserProfile } from '../../src/shared/contracts'
 import { newId } from '../shared/db'
 import * as repo from '../shared/repo'
+import { COURIER_AREAS, slotsFor } from '../shared/slots'
 import { BASE_SHIPPING, optimizeVouchers, type Cart } from '../shared/vouchers'
 import { CATEGORIES, loadCatalog, sanitizeText, searchProducts } from './catalog'
 import type { ObjectSchema } from './schema'
@@ -397,6 +398,57 @@ const optimizeVouchersTool: Tool<PriceArgs> = {
   },
 }
 
+// ---------- delivery ----------
+
+type SlotArgs = { recipientId: string; productIds: string[]; date?: string }
+
+const getDeliverySlots: Tool<SlotArgs> = {
+  name: 'get_delivery_slots',
+  description:
+    "Delivery slots for a physical gift: the day before and the day of the target date (the occasion), 3 time windows each, never same-day. The app shows a slot picker; when the user picks one, their next message says 'Giao <day>, <d/m>, <from>–<to>'. Not needed for e-gifts. If the person's area has no courier, it says so: offer e-gifts instead.",
+  input: {
+    type: 'object',
+    properties: {
+      recipientId: { type: 'string' },
+      productIds: { type: 'array', items: { type: 'string' }, maxItems: 5, description: 'the chosen gift(s)' },
+      date: { type: 'string', maxLength: 10, description: 'target date YYYY-MM-DD, e.g. the birthday' },
+    },
+    required: ['recipientId', 'productIds'],
+  },
+  label: (lang) => vi(lang, 'Xem giờ giao hàng', 'Checking delivery times'),
+  summarize: (i) => [i.recipientId, i.date].filter(Boolean).join(' · '),
+  run: async ({ recipientId, productIds, date }, { userId, profile }) => {
+    const [recipient, catalog] = await Promise.all([repo.getRecipient(userId, recipientId), loadCatalog()])
+    if (!recipient) return { result: { error: `No recipient ${recipientId}` }, summary: 'not found' }
+    const physical = catalog.filter((p) => productIds.includes(p.id) && p.deliveryAreas.length > 0)
+    if (!physical.length)
+      return {
+        result: { deliveryNeeded: false, note: 'E-gift: sent as a code right after payment.' },
+        summary: 'e-gift, không cần giao',
+      }
+    const area = recipient.deliveryArea ?? ''
+    if (!COURIER_AREAS.includes(area) || physical.some((p) => !p.deliveryAreas.includes(area)))
+      return {
+        result: {
+          deliveryAvailable: false,
+          area,
+          note: `No courier delivery to ${area || 'this address'} for these items: suggest e-gifts.`,
+        },
+        summary: `không giao tới ${area || '?'}`,
+      }
+    const target = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined
+    const slots = slotsFor(profile.today, target)
+    return {
+      result: {
+        address: recipient.address,
+        slots: slots.map(({ slotId, date: d, from, to, fee }) => ({ slotId, date: d, from, to, fee })),
+      },
+      summary: `${slots.length} khung giờ, ${slots[0].date.slice(8)}/${slots[0].date.slice(5, 7)}–${slots.at(-1)!.date.slice(8)}/${slots.at(-1)!.date.slice(5, 7)}`,
+      blocks: [{ blockId: newId('b'), kind: 'slot_picker', slots }],
+    }
+  },
+}
+
 export const tools: AnyTool[] = [
   getUserContext,
   listRecipients,
@@ -404,4 +456,5 @@ export const tools: AnyTool[] = [
   searchCatalog,
   presentOptions,
   optimizeVouchersTool,
+  getDeliverySlots,
 ]

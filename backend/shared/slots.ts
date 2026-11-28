@@ -1,0 +1,52 @@
+import { addDays, daysBetween } from '../../src/lib/dates'
+import type { DeliverySlot } from '../../src/shared/contracts'
+
+// Mock courier (PLAN.md §6 get_delivery_slots). Pure and deterministic: a slot id encodes its date and window,
+// so request_approval / payment can re-derive the fee server-side from the id alone (findSlot).
+
+// Windows the courier offers every day; the evening one costs extra
+export const WINDOWS: { from: string; to: string; fee: number }[] = [
+  { from: '09:00', to: '11:00', fee: 0 },
+  { from: '14:00', to: '16:00', fee: 0 },
+  { from: '18:00', to: '20:00', fee: 15_000 },
+]
+
+// Areas the courier serves; anywhere else gets e-gifts only (Tùng in Đà Nẵng)
+export const COURIER_AREAS = ['HCM', 'HN']
+
+export const slotId = (date: string, from: string) => `slot-${date}-${from.replace(':', '')}`
+
+// Days offered for a target date (e.g. the birthday): the day before and the day itself, never earlier than
+// tomorrow (no same-day delivery), at most 7 days out. Without a target: tomorrow and the day after.
+export function deliveryDays(today: string, target?: string): string[] {
+  const earliest = addDays(today, 1)
+  if (!target || target < earliest || daysBetween(today, target) > 30) return [earliest, addDays(earliest, 1)]
+  const days = [addDays(target, -1), target].filter((d) => d >= earliest)
+  return days.length === 2 ? days : [target, addDays(target, 1)]
+}
+
+export function slotsFor(today: string, target?: string): DeliverySlot[] {
+  return deliveryDays(today, target).flatMap((date) =>
+    WINDOWS.map((w) => ({ slotId: slotId(date, w.from), date, from: w.from, to: w.to, fee: w.fee })),
+  )
+}
+
+// The slot behind an id, if it's one we'd offer today (valid window, from tomorrow, within 30 days)
+export function findSlot(id: string, today: string): DeliverySlot | undefined {
+  const m = /^slot-(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})$/.exec(id)
+  if (!m) return undefined
+  const [, date, hh, mm] = m
+  const w = WINDOWS.find((x) => x.from === `${hh}:${mm}`)
+  if (!w || date <= today || daysBetween(today, date) > 31) return undefined
+  return { slotId: id, date, from: w.from, to: w.to, fee: w.fee }
+}
+
+// "Giao Thứ 2, 30/11, 09:00–11:00" (what the SlotPicker sends) → that slot's id
+export function slotFromText(text: string, today: string): DeliverySlot | undefined {
+  const m = /(\d{1,2})\/(\d{1,2}).*?(\d{1,2}):(\d{2})\s*[–-]/.exec(text)
+  if (!m) return undefined
+  const [, d, mo, hh, mm] = m
+  const year = Number(today.slice(0, 4)) + (Number(mo) < Number(today.slice(5, 7)) ? 1 : 0)
+  const date = `${year}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`
+  return findSlot(slotId(date, `${hh.padStart(2, '0')}:${mm}`), today)
+}
