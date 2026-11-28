@@ -35,6 +35,7 @@ The backend runs on the contest AWS account, which only allows AWS commands from
    bash infra/setup.sh        # create/update infra (idempotent); prints the VITE_* values
    bash infra/demo-users.sh   # create/reset the 3 demo logins (khoi, lan, hung) from src/shared/demo-accounts.json
    bash infra/deploy.sh [fn]  # bundle + upload Lambda code (all, or one, e.g. api)
+   bash infra/smoke-api.sh [user]  # call the live api as a demo user and check every route (cleans up after itself)
    bash infra/deploy-web.sh   # build the PWA and publish it to Amplify Hosting
    ```
 Only one person should deploy at a time. The scripts refuse to run against any account other than the contest one.

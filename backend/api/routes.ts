@@ -1,0 +1,273 @@
+import demo from '../../src/shared/demo-accounts.json'
+import type {
+  CardLanguage,
+  CardMode,
+  CardStyle,
+  Occasion,
+  OccasionType,
+  Order,
+  PublicCard,
+  Recipient,
+} from '../../src/shared/contracts'
+import { ConditionFailed, deleteItem, newId, updateItem } from '../shared/db'
+import { HttpError, notFound } from '../shared/http'
+import * as repo from '../shared/repo'
+import * as v from '../shared/validate'
+import type { Routes } from './router'
+
+// REST handlers for B1.2: profile, people, occasions, orders (read + cancel), cards, inbox, conversations, funds
+// (read). Payment (B2.5), fund actions (B3.x), demo tools (B4.3) and the rest add their routes here.
+
+const OCCASION_TYPES: OccasionType[] = [
+  'birthday',
+  'anniversary',
+  'women_day',
+  'teacher_day',
+  'tet',
+  'wedding',
+  'farewell',
+  'thank_you',
+  'other',
+]
+const CARD_STYLES: CardStyle[] = ['wishes', 'luc_bat', 'verse_4', 'verse_5', 'cau_doi', 'funny', 'formal', 'romantic']
+const CARD_MODES: CardMode[] = ['own', 'polish', 'ai']
+const CARD_LANGUAGES: CardLanguage[] = ['vi', 'en', 'both']
+
+const wrongPin = () => new HttpError(403, 'wrong_pin', 'Wrong PIN')
+
+// Fields a client may set on a recipient (memories have their own routes; id is server-owned)
+function recipientFields(b: Record<string, unknown>, partial: boolean): Partial<Recipient> {
+  const fields: Partial<Recipient> = {
+    name: partial ? v.optStr(b.name, 'name', 60) : v.str(b.name, 'name', 60),
+    relationship: partial ? v.optStr(b.relationship, 'relationship', 40) : v.str(b.relationship, 'relationship', 40),
+    kinshipTerm: partial ? v.optStr(b.kinshipTerm, 'kinshipTerm', 20) : v.str(b.kinshipTerm, 'kinshipTerm', 20),
+    birthday: v.optIsoDate(b.birthday, 'birthday'),
+    address: v.optStr(b.address, 'address', 200),
+    deliveryArea: v.optStr(b.deliveryArea, 'deliveryArea', 40),
+    interests: b.interests === undefined ? (partial ? undefined : []) : v.strArray(b.interests, 'interests', 20, 60),
+    notes: v.optStr(b.notes, 'notes', 500),
+  }
+  return fields
+}
+
+async function recipientOr404(userId: string, id: string) {
+  const r = await repo.getRecipient(userId, id)
+  if (!r) throw notFound()
+  return r
+}
+
+async function withCard(userId: string, order: Order) {
+  const card = order.cardId ? await repo.getCard(userId, order.cardId) : undefined
+  return { ...order, card: card && repo.toApiCard(card) }
+}
+
+export const routes: Routes = {
+  // ---------- profile, wallet ----------
+  'GET /me': ({ user }) => repo.getProfile(user.userId),
+
+  'PATCH /me': async ({ user, body }) => {
+    const b = v.obj(body)
+    const changes = {
+      language: v.optOneOf(b.language, 'language', ['vi', 'en'] as const),
+      txnCap: v.optInt(b.txnCap, 'txnCap', 0, 50_000_000),
+      monthlyCap: v.optInt(b.monthlyCap, 'monthlyCap', 0, 200_000_000),
+      monthlyGiftBudget: v.optInt(b.monthlyGiftBudget, 'monthlyGiftBudget', 0, 200_000_000),
+      onboarded: v.optBool(b.onboarded, 'onboarded'),
+    }
+    // Raising a spending limit needs the PIN; lowering one doesn't (PLAN.md §4.2)
+    const current = await repo.getStoredProfile(user.userId)
+    const raising =
+      (changes.txnCap !== undefined && changes.txnCap > current.txnCap) ||
+      (changes.monthlyCap !== undefined && changes.monthlyCap > current.monthlyCap)
+    if (raising && b.pin !== demo.pin) throw wrongPin()
+    return repo.updateProfile(user.userId, changes)
+  },
+
+  'GET /ledger': ({ user }) => repo.listLedger(user.userId),
+  'GET /vouchers': ({ user }) => repo.listVouchers(user.userId),
+
+  // ---------- people ----------
+  'GET /recipients': async ({ user }) =>
+    (await repo.listRecipients(user.userId)).sort((a, b) => a.name.localeCompare(b.name, 'vi')),
+
+  'POST /recipients': async ({ user, body }) => {
+    const b = v.obj(body)
+    const now = new Date().toISOString()
+    const recipient = {
+      ...(recipientFields(b, false) as Omit<Recipient, 'id' | 'memories'>),
+      id: newId('r'),
+      memories: v
+        .strArray(b.memories, 'memories', 20, 300)
+        .map((text) => ({ id: newId('m'), text, source: 'user' as const, createdAt: now })),
+    }
+    await repo.putRecipient(user.userId, recipient)
+    return recipient
+  },
+
+  'GET /recipients/:id': async ({ user, params }) => {
+    const [r, occasions, orders] = await Promise.all([
+      recipientOr404(user.userId, params.id),
+      repo.listOccasions(user.userId),
+      repo.listOrders(user.userId),
+    ])
+    return {
+      ...r,
+      occasions: occasions.filter((o) => o.recipientId === r.id),
+      orders: orders.filter((o) => o.recipientId === r.id),
+    }
+  },
+
+  'PATCH /recipients/:id': async ({ user, params, body }) => {
+    try {
+      return await repo.updateRecipient(user.userId, params.id, recipientFields(v.obj(body), true))
+    } catch (err) {
+      if (err instanceof ConditionFailed) throw notFound()
+      throw err
+    }
+  },
+
+  // Privacy screen (K4.9): forget one memory
+  'DELETE /recipients/:id/memories/:memoryId': async ({ user, params }) => {
+    const r = await recipientOr404(user.userId, params.id)
+    const memories = r.memories.filter((m) => m.id !== params.memoryId)
+    if (memories.length === r.memories.length) throw notFound()
+    return repo.updateRecipient(user.userId, r.id, { memories })
+  },
+
+  // ---------- occasions ----------
+  'GET /occasions': async ({ user, query }) => {
+    const all = await repo.listOccasions(user.userId)
+    // ?from=&to= filters one-off occasions by date; recurring ones always come back (the client projects them)
+    return all
+      .filter((o) => o.recurring || ((!query.from || o.date >= query.from) && (!query.to || o.date <= query.to)))
+      .sort((a, b) => a.date.slice(5).localeCompare(b.date.slice(5)))
+  },
+
+  'POST /occasions': async ({ user, body }) => {
+    const b = v.obj(body)
+    const recipientId = v.optStr(b.recipientId, 'recipientId', 40)
+    if (recipientId) await recipientOr404(user.userId, recipientId)
+    const occasion: Occasion = {
+      id: newId('o'),
+      recipientId,
+      type: v.oneOf(b.type, 'type', OCCASION_TYPES),
+      title: v.str(b.title, 'title', 80),
+      date: v.isoDate(b.date, 'date'),
+      recurring: v.optBool(b.recurring, 'recurring') ?? false,
+      reminderDaysBefore: v.optInt(b.reminderDaysBefore, 'reminderDaysBefore', 0, 60) ?? 7,
+    }
+    // The reminder Job is created by B4.1 (create_occasion); this route only stores the occasion for now
+    await repo.putOccasion(user.userId, occasion)
+    return occasion
+  },
+
+  'DELETE /occasions/:id': async ({ user, params }) => {
+    try {
+      await deleteItem(repo.occasionKey(user.userId, params.id), { mustExist: true })
+    } catch (err) {
+      if (err instanceof ConditionFailed) throw notFound()
+      throw err
+    }
+  },
+
+  // ---------- orders & cards ----------
+  'GET /orders': ({ user }) => repo.listOrders(user.userId),
+
+  'GET /orders/:id': async ({ user, params }) => {
+    const order = await repo.getOrder(user.userId, params.id)
+    if (!order) throw notFound()
+    return withCard(user.userId, order)
+  },
+
+  // Only a pending order can be cancelled; the condition makes a race with Approve impossible
+  'POST /orders/:id/cancel': async ({ user, params }) => {
+    const order = await repo.getOrder(user.userId, params.id)
+    if (!order) throw notFound()
+    try {
+      return await updateItem<Order>(
+        repo.orderKey(user.userId, order.id),
+        {
+          status: 'cancelled',
+          statusHistory: [...order.statusHistory, { status: 'cancelled', at: new Date().toISOString() }],
+        },
+        { condition: '#s = :pending', names: { '#s': 'status' }, values: { ':pending': 'pending_approval' } },
+      )
+    } catch (err) {
+      if (err instanceof ConditionFailed) throw new HttpError(409, 'not_pending', 'Order is no longer pending')
+      throw err
+    }
+  },
+
+  'PATCH /cards/:id': async ({ user, params, body }) => {
+    const b = v.obj(body)
+    try {
+      const card = await updateItem<repo.StoredCard>(repo.cardKey(user.userId, params.id), {
+        message: b.message === undefined ? undefined : v.str(b.message, 'message', 1000),
+        templateId: v.optStr(b.templateId, 'templateId', 60),
+        style: v.optOneOf(b.style, 'style', CARD_STYLES),
+        mode: v.optOneOf(b.mode, 'mode', CARD_MODES),
+        language: v.optOneOf(b.language, 'language', CARD_LANGUAGES),
+      })
+      return repo.toApiCard(card)
+    } catch (err) {
+      if (err instanceof ConditionFailed) throw notFound()
+      throw err
+    }
+  },
+
+  // Public card page /c/:slug (no login): only the card and display names, never the owner's other data
+  'GET /public/cards/:slug': async ({ params }) => {
+    const hit = await repo.findBySlug<repo.StoredCard>(params.slug, 'CARD')
+    if (!hit) throw notFound()
+    const card = hit.item
+    const [profile, order] = await Promise.all([
+      repo.getStoredProfile(hit.owner),
+      card.orderId ? repo.getOrder(hit.owner, card.orderId) : undefined,
+    ])
+    const recipientId = card.recipientId ?? order?.recipientId
+    const recipient = recipientId ? await repo.getRecipient(hit.owner, recipientId) : undefined
+    const res: PublicCard = {
+      card: repo.toApiCard(card),
+      fromName: card.fromNames.join(', ') || profile.name,
+      recipientName: recipient?.name ?? '',
+      transferAmount: order?.type === 'transfer' ? order.transferAmount : undefined,
+      occasionType: card.occasionType as OccasionType | undefined,
+    }
+    return res
+  },
+
+  // ---------- inbox, conversations ----------
+  'GET /notifications': ({ user }) => repo.listNotifications(user.userId),
+
+  'POST /notifications/:id/read': async ({ user, params }) => {
+    try {
+      await updateItem(repo.notificationKey(user.userId, params.id), { read: true })
+    } catch (err) {
+      if (err instanceof ConditionFailed) throw notFound()
+      throw err
+    }
+  },
+
+  'GET /conversations': async ({ user }) =>
+    (await repo.listConversations(user.userId)).map(({ id, title, updatedAt }) => ({ id, title, updatedAt })),
+
+  'GET /conversations/:id': async ({ user, params }) => {
+    const [conversation, traces] = await Promise.all([
+      repo.getConversation(user.userId, params.id),
+      repo.listTraces(user.userId, params.id),
+    ])
+    if (!conversation) throw notFound()
+    return { ...conversation, traces }
+  },
+
+  // ---------- group funds (read; actions come with B3.x) ----------
+  'GET /funds': async ({ user }) =>
+    (await repo.listFunds(user.userId)).sort((a, b) => a.deadline.localeCompare(b.deadline)),
+
+  'GET /funds/:id': async ({ user, params }) => {
+    const fund = await repo.getFund(user.userId, params.id) // organizer-only: the fund lives in their partition
+    if (!fund) throw notFound()
+    const [contributions, feed] = await Promise.all([repo.listContributions(fund.id), repo.listFeed(fund.id)])
+    return { fund, contributions, feed }
+  },
+}
