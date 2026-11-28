@@ -1,7 +1,6 @@
 import type { Message } from '@aws-sdk/client-bedrock-runtime'
 import type { LambdaFunctionURLEvent } from 'aws-lambda'
-import { daysBetween, nextOccurrence } from '../../src/lib/dates'
-import type { AgentEvent, ChatMessage, Conversation, Occasion, UiBlock } from '../../src/shared/contracts'
+import type { AgentEvent, ChatMessage, Conversation, UiBlock } from '../../src/shared/contracts'
 import { Unauthorized, requireUser } from '../shared/auth'
 import { batchWrite, getItem, item, newId, pk, putItem, sk } from '../shared/db'
 import { HttpError, parseBody } from '../shared/http'
@@ -12,7 +11,8 @@ import { countTurn, lockConversation, retentionTtl, unlockConversation } from '.
 import { appendUserText, runTurn, trimHistory } from './loop'
 import { nudgesFor } from './nudges'
 import { preflight } from './preflight'
-import { PROMPT_VERSION, systemPrompt, type ChatContext } from './prompt'
+import { loadContext } from './context'
+import { PROMPT_VERSION, systemPrompt } from './prompt'
 import { dropRepeatedOptions, tools } from './tools'
 
 // The agent Lambda (PLAN.md §4.1): a streaming Function URL that answers one chat turn as newline-delimited
@@ -35,29 +35,6 @@ function blockedTurn(text: string, history: Message[], emit: (e: AgentEvent) => 
 interface ConversationLog {
   messages: Message[] // Bedrock history (trimmed), kept apart from the UI messages
   traceCount: number
-}
-
-async function loadContext(
-  userId: string,
-  today: string,
-  c: Record<string, unknown> | undefined,
-): Promise<ChatContext> {
-  if (!c) return {}
-  const recipientId = v.optStr(c.recipientId, 'context.recipientId', 60)
-  const occasionId = v.optStr(c.occasionId, 'context.occasionId', 60)
-  const fundId = v.optStr(c.fundId, 'context.fundId', 60)
-  const [occasion, fund] = await Promise.all([
-    occasionId ? getItem<Occasion>(repo.occasionKey(userId, occasionId)) : undefined,
-    fundId ? repo.getFund(userId, fundId) : undefined,
-  ])
-  const rid = recipientId ?? occasion?.recipientId ?? fund?.recipientId
-  const recipient = rid ? await repo.getRecipient(userId, rid) : undefined
-  const nextDate = occasion && nextOccurrence(occasion.date, today, occasion.recurring)
-  return {
-    recipient,
-    occasion: occasion && { ...occasion, nextDate, daysLeft: daysBetween(today, nextDate!) },
-    fund,
-  }
 }
 
 export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionURLEvent, responseStream) => {

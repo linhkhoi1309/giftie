@@ -8,10 +8,11 @@ export const functions = ['api', 'agent', 'worker']
 
 const only = process.argv[2]
 
-// CLIs run with node in CloudShell, not deployed: node build.mjs seed (infra/seed.sh), lucbat (infra/try-lucbat.sh)
+// CLIs run with node in CloudShell, not deployed: node build.mjs seed (infra/seed.sh), lucbat (infra/try-lucbat.sh),
+// evals (infra/run-evals.sh), money (infra/check-money.sh)
 // Word-pair table read at runtime next to the bundle (shared/ngram.ts), so it isn't inlined into the JS
 const BIGRAMS = 'shared/bigrams.bin'
-const CLIS = { seed: 'seed/cli.ts', lucbat: 'scripts/lucBatCli.ts' }
+const CLIS = { seed: 'seed/cli.ts', lucbat: 'scripts/lucBatCli.ts', evals: 'scripts/evalCli.ts', money: 'scripts/moneyCheckCli.ts' }
 if (CLIS[only]) {
   await build({
     entryPoints: [CLIS[only]],
