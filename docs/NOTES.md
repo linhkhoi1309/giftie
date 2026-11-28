@@ -286,11 +286,18 @@ Tham khảo khi làm B2.4 và B2.7:
 - Hiện đơn được đẩy trạng thái khi đọc (`GET /orders…`). B2.7 chỉ cần gọi lại `advanceOrders` trong worker.
 - Kiểm tra live: `bash infra/smoke-pay.sh [khoi|hung]`.
 
+### ✅ B2.7 đã xong (Khôi, 28/11, `951f883`): Job + worker
+
+- Lambda `giftie-worker` (không có Function URL), EventBridge rule `giftie-worker-every-minute` gọi mỗi phút. `infra/setup.sh` tạo cả hai.
+- `Job` (`backend/shared/jobs.ts`): nằm trong partition của user; khi còn chờ thì nằm trong GSI1 `JOB#pending` (sort theo `runAt`). `runAt` theo **đồng hồ đã dịch** của user.
+- Thanh toán quà giao tận nơi sẽ tạo job `delivery_step` trong cùng transaction. Worker đẩy trạng thái đơn, hẹn lại lúc giao tới, rồi đánh dấu `done`.
+- Thêm loại job mới (nhắc dịp B4.1, hạn quỹ nhóm B3.6, reset đêm B4.3): thêm vào `JobKind` + một handler trong `backend/worker/run.ts`. Handler phải chạy lại được nhiều lần mà không gây trùng.
+- Sau khi nhảy time machine (B4.3): gọi worker với `{ "userId": "..." }` để chạy ngay các job đã tới hạn của user đó.
+
 ### Các task sau
 
 | Task | Việc | Ghi chú |
 |---|---|---|
-| B2.7 | Job + worker | EventBridge `rate(1 minute)` → Lambda `worker`, query GSI1 `JOB#pending`; chạy lại không gây trùng (idempotent); dùng đồng hồ đã dịch của user; đẩy trạng thái đơn bằng `advanceOrders` có sẵn |
 | B2.8 | Guardrail input + nội dung thiệp | `ApplyGuardrail` (account có quyền tạo guardrail), nếu không được thì denylist + Nova Micro; emit bước `guardrail` |
 | B1.8 | Trace guardrail cho hạn mức | Phần còn lại sau B2.4 |
 | B3.1 | Bộ eval 20+ prompt | Thư mục `evals/`, có case injection và vượt hạn mức |
