@@ -64,6 +64,11 @@ export function refundShares(paid: Pick<Contribution, 'id' | 'amount'>[], amount
 export const isOrganizerShare = (c: Contribution, fund: Pick<GroupFund, 'organizerName'>) =>
   !c.simulated && c.name === fund.organizerName
 
+// A new payment can't take the organizer's name: refunds to that name go to the organizer's wallet, so a stranger
+// on the public page typing it would turn their walletless chip-in into wallet money
+export const takesOrganizerName = (name: string, fund: Pick<GroupFund, 'organizerName'>) =>
+  name.trim().toLowerCase() === fund.organizerName.trim().toLowerCase()
+
 // A fund deadline: 17:00 Vietnam time on a date of the user's shifted clock (same convention as delivery jobs)
 export const deadlineAt = (date: string) => new Date(`${date}T17:00:00+07:00`).toISOString()
 
@@ -275,6 +280,8 @@ export async function payInto(
   if (!fund.approvalAt) throw notApproved()
   const at = stamp(now)
   const open = contributions.find((c) => c.status === 'unpaid' && c.name.toLowerCase() === name.toLowerCase())
+  if (!open && takesOrganizerName(name, fund))
+    throw new HttpError(409, 'name_taken', 'That is the organizer’s name, please use your own')
   const paid: Contribution = {
     ...(open ?? { id: newId('c'), fundId, name, simulated: !!opts.simulated }),
     amount,

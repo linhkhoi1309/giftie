@@ -4,7 +4,7 @@ import { catalog, voucherDefs } from '../seed/catalog'
 import { SEEDED_USERS, buildPersona } from '../seed/personas'
 import { personaJobs } from '../seed/seed'
 import { userToday } from './clock'
-import { deadlineAt, deadlineJob, downgradePick, refundShares } from './funds'
+import { deadlineAt, deadlineJob, downgradePick, refundShares, takesOrganizerName } from './funds'
 import { budgetInsight, estimateFor } from './insights'
 import { isDue } from './jobs'
 import { cartFromCatalog, quoteOrder } from './orders'
@@ -29,6 +29,13 @@ describe('group funds: refunds and downgrades (B3.5, B3.6)', () => {
     expect(shares.get('a')).toBe(26_000) // the rounding remainder goes to the first payer
     expect(refundShares(paid, 0).size).toBe(0)
     expect(refundShares([], 50_000).size).toBe(0)
+  })
+
+  it('stops a new payment from taking the organizer’s name, whose refunds go to their wallet', () => {
+    const fund = { organizerName: 'Lan' }
+    expect(takesOrganizerName('lan ', fund)).toBe(true)
+    expect(takesOrganizerName('LAN', fund)).toBe(true)
+    expect(takesOrganizerName('Lan Anh', fund)).toBe(false)
   })
 
   it('picks the cheapest plan item whose full price fits what was collected', () => {
