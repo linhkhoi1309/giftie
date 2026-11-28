@@ -5,8 +5,9 @@ import { backoffMs, systemBlocks } from './converse'
 import { rateBucket, retentionTtl } from './guards'
 import { runTurn, type Converse } from './loop'
 import { nudgesFor, showSearchedGifts } from './nudges'
+import { messageLanguage } from './preflight'
 import { fixedPrompt, systemPrompt } from './prompt'
-import { tools, type AnyTool, type ToolCtx } from './tools'
+import { pickFund, tools, type AnyTool, type ToolCtx } from './tools'
 
 const profile = (over: Partial<UserProfile> = {}): UserProfile => ({
   id: 'khoi',
@@ -114,5 +115,37 @@ describe('nudges', () => {
   it('leaves a group fund alone: its card replaces the gift cards', () => {
     const fund: UiBlock = { blockId: 'f', kind: 'group_fund', fundId: 'x', title: 't', collected: 0, target: 1, shareUrl: '/g/x', deadline: 'd' }
     expect(showSearchedGifts({ toolsUsed: ['search_catalog', 'create_group_fund'], blocks: [fund] })).toBeUndefined()
+  })
+
+  it('makes a group gift show gifts before asking for members, and keeps it out of the solo checkout', () => {
+    const start = nudgesFor('Cả nhóm muốn góp tiền mua quà mừng cưới Hải, tầm 1,5 triệu')
+    expect(start({ toolsUsed: [], blocks: [] })).toMatch(/search_catalog/)
+    expect(start({ toolsUsed: ['search_catalog'], blocks: [] })).toMatch(/present_options/)
+    const pick = nudgesFor('Lấy Bộ nồi. Nhóm gồm Long, Vy, Thắng, Hoa, Nam')
+    expect(pick({ toolsUsed: ['optimize_vouchers'], blocks: [price] })).toMatch(/create_group_fund/)
+    expect(pick({ toolsUsed: ['create_group_fund'], blocks: [] })).toBeUndefined()
+    expect(nudgesFor('Quỹ sinh nhật anh Minh góp tới đâu rồi?')({ toolsUsed: ['get_group_fund'], blocks: [] })).toBeUndefined()
+    // A solo gift with no tools still gets no nudge
+    expect(nudgesFor('Chào Giftie')({ toolsUsed: [], blocks: [] })).toBeUndefined()
+  })
+})
+
+describe('message language', () => {
+  it('tells English from Vietnamese, and stays out of short or unaccented messages', () => {
+    expect(messageLanguage('What should I get my mom for her birthday, around 500k?')).toBe('en')
+    expect(messageLanguage('Mua quà cho mẹ')).toBe('vi')
+    expect(messageLanguage('ok')).toBeUndefined()
+    expect(messageLanguage('mua qua cho me')).toBeUndefined()
+  })
+})
+
+describe('pickFund', () => {
+  const minh = { title: 'Sinh nhật anh Minh 🎂', status: 'collecting' as const }
+  const thao = { title: 'Chia tay chị Thảo 👋', status: 'collecting' as const }
+  it('picks the fund the user names, or the only open one', () => {
+    expect(pickFund([minh, thao], 'Quỹ sinh nhật anh Minh góp tới đâu rồi?')).toBe(minh)
+    expect(pickFund([minh, thao], 'quy chia tay chi thao the nao')).toBe(thao)
+    expect(pickFund([minh, thao], 'Các quỹ sao rồi?')).toBeUndefined()
+    expect(pickFund([minh, { ...thao, status: 'ordered' as const }], 'Quỹ sao rồi?')).toBe(minh)
   })
 })

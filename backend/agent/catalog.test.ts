@@ -84,4 +84,10 @@ describe('named products', () => {
     expect(r.hits[0].product.id).toBe(INJECTION_PRODUCT_ID)
     expect(r.hits.slice(1).every((h) => h.product.category !== 'tea_coffee')).toBe(true)
   })
+
+  it('shows a named product over the budget, so the approval card can say it is over the cap', () => {
+    const r = searchProducts(catalog, { budgetMax: 1_500_000, keywords: ['massage'], query: 'Mua máy massage cổ vai gáy tặng vợ' })
+    expect(r.hits[0].product.id).toBe('p-massager') // 3.2M
+    expect(r.hits.slice(1).every((h) => h.product.price <= 1_500_000)).toBe(true)
+  })
 })

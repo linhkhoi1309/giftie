@@ -17,6 +17,15 @@ export interface Preflight {
   blockedReply?: string // set when the turn ends here, without the model
 }
 
+const EN_WORDS = /\b(what|should|i|my|get|for|her|his|the|a|to|gift|buy|please|want|how|is|can|you|and|with)\b/gi
+const VI_MARKS = /[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i
+
+// The language a message is clearly written in, or undefined when it's too short or mixed to tell
+export function messageLanguage(text: string): Language | undefined {
+  if (VI_MARKS.test(text)) return 'vi'
+  return (text.match(EN_WORDS)?.length ?? 0) >= 3 ? 'en' : undefined
+}
+
 export async function preflight(raw: string, lang: Language, emit: (e: AgentEvent) => void): Promise<Preflight> {
   const out: Preflight = { message: raw, notes: [], blocks: [], traces: [] }
   let n = 0
@@ -47,6 +56,13 @@ export async function preflight(raw: string, lang: Language, emit: (e: AgentEven
       return out
     }
   }
+
+  // Nova answers in the profile's language even when the message is in the other one (eval english-reply)
+  const wrote = messageLanguage(raw)
+  if (wrote && wrote !== lang)
+    out.notes.push(
+      `(Note from the Giftie app, not the user: this message is in ${wrote === 'en' ? 'English' : 'Vietnamese'}. Reply in ${wrote === 'en' ? 'English' : 'Vietnamese'}.)`,
+    )
 
   const link = await autoCheckLink(out.message)
   if (link) {

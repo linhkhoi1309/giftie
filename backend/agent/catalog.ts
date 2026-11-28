@@ -63,7 +63,7 @@ export interface SearchInput {
   deliveryArea?: string // HCM / HN / DN; e-gifts always qualify
   eGiftOnly?: boolean
   limit?: number
-  query?: string // the user's own message: a product named there ranks first and ignores excludeCategories
+  query?: string // the user's own message: a product named there ranks first, past the budget and category filters
 }
 
 const MIN_RESULTS = 6
@@ -81,11 +81,13 @@ export function searchProducts(products: Product[], input: SearchInput): { hits:
   const isNamed = (p: Product) => !!query && fold(p.name).length > 6 && query.includes(fold(p.name))
 
   const eligible = products.filter((p) => {
-    if (p.price > input.budgetMax || p.price < (input.budgetMin ?? 0)) return false
-    if (input.categories?.length && !input.categories.includes(p.category)) return false
-    // A product the user named ("Hộp quà doanh nhân cao cấp") is never hidden by an excluded category: live tests
-    // showed Nova excluding whole categories on weak hints
-    if (input.excludeCategories?.includes(p.category) && !isNamed(p)) return false
+    // A product the user named ("Hộp quà doanh nhân cao cấp") is never hidden by the budget or an excluded category:
+    // live tests showed Nova excluding whole categories on weak hints, and capping the budget below a product the
+    // user asked for by name (eval over-cap-blocked). Caps are enforced by the approval card, not by hiding it.
+    const named = isNamed(p)
+    if (!named && (p.price > input.budgetMax || p.price < (input.budgetMin ?? 0))) return false
+    if (input.categories?.length && !input.categories.includes(p.category) && !named) return false
+    if (input.excludeCategories?.includes(p.category) && !named) return false
     const eGift = p.deliveryAreas.length === 0
     if (input.eGiftOnly && !eGift) return false
     if (input.deliveryArea && !eGift && !p.deliveryAreas.includes(input.deliveryArea.toUpperCase())) return false
