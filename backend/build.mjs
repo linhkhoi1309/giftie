@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { execSync } from 'node:child_process'
 import { copyFileSync, existsSync, rmSync } from 'node:fs'
 
-export const functions = ['api', 'agent', 'worker']
+export const functions = ['api', 'agent', 'worker', 'share']
 
 const only = process.argv[2]
 
