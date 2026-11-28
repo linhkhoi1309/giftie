@@ -314,15 +314,22 @@ export async function payInto(
 
   const fresh = await fundOr404(owner, fundId)
   if (fresh.collected >= fresh.targetAmount) {
+    let reached = false
     try {
       await transact([
         fundStatusUpdate(owner, fundId, OPEN, { status: 'reached' }),
         feedPut(owner, fundId, 'reached', 'Đã đủ 100%! Giftie đang đặt quà theo kế hoạch đã duyệt…', stamp(now)),
       ])
-      await autoBuy(owner, fundId, await opts.catalog(), now)
+      reached = true
     } catch (err) {
       if (!(err instanceof ConditionFailed)) throw err // another payment reached it first
     }
+    // The payment is already recorded: a failed purchase must not fail it. The fund stays `reached`, and the
+    // deadline job (or the organizer approving again) retries the purchase.
+    if (reached)
+      await autoBuy(owner, fundId, await opts.catalog(), now).catch((err) =>
+        console.error(JSON.stringify({ msg: 'auto-buy failed', owner, fundId, error: (err as Error).stack })),
+      )
   }
   return fundOr404(owner, fundId)
 }

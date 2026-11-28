@@ -1206,7 +1206,7 @@ const createGroupFund: Tool<FundArgs> = {
   summarize: (i) => `${i.title} · ${i.members.length} người · ${i.items.map((x) => x.productId).join(', ')}`,
   run: async (input, { userId, lang }) => {
     try {
-      const { fund, planTotal, recipient } = await funds.createFund(
+      const { fund, contributions, planTotal, recipient } = await funds.createFund(
         userId,
         {
           title: input.title,
@@ -1221,7 +1221,8 @@ const createGroupFund: Tool<FundArgs> = {
       return {
         result: {
           fundId: fund.id,
-          perPerson: fund.targetAmount / input.members.length,
+          members: contributions.map((c) => c.name),
+          perPerson: contributions[0]?.amount,
           target: fund.targetAmount,
           planPrice: planTotal,
           deadline: fund.deadline,

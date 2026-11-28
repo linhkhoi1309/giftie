@@ -4,7 +4,8 @@ import type { Occasion } from '../../src/shared/contracts'
 import { userToday } from '../shared/clock'
 import { TABLE_NAME, doc, getItem, gsi, queryGsi1, strip } from '../shared/db'
 import { MAX_ATTEMPTS, isDue, jobKey, type Job, type JobKind } from '../shared/jobs'
-import { expireFund, isOpen } from '../shared/funds'
+import { loadCatalog } from '../agent/catalog'
+import { autoBuy, expireFund, isOpen } from '../shared/funds'
 import { advanceOrders, nextDeliveryRun } from '../shared/orders'
 import { nextReminder, putReminder, reminderNotification } from '../shared/reminders'
 import * as repo from '../shared/repo'
@@ -26,6 +27,11 @@ const handlers: Record<JobKind, (userId: string, job: Job, offset: number, now: 
   // that was extended since this run was planned just moves the job.
   async fund_deadline(userId, job, _offset, now) {
     const fund = job.payload.fundId ? await repo.getFund(userId, job.payload.fundId) : undefined
+    // Reached 100% but the purchase failed when it happened: try it again now
+    if (fund?.status === 'reached') {
+      await autoBuy(userId, fund.id, await loadCatalog(), now)
+      return { done: true }
+    }
     if (!fund || !isOpen(fund)) return { done: true }
     if (fund.deadline > job.runAt) return { runAt: fund.deadline }
     await expireFund(userId, fund.id, now)

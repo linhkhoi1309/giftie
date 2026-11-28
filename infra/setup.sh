@@ -49,7 +49,9 @@ if [ "$(aws dynamodb describe-time-to-live --table-name "$TABLE_NAME" --query Ti
 fi
 
 # ---------- Bedrock guardrail for chat input and card text (B2.8). The Lambda role may apply it. If creating it is
-# refused, the code falls back to its denylist + Nova Micro check (backend/shared/moderation.ts) ----------
+# refused, the code falls back to its denylist + Nova Micro check (backend/shared/moderation.ts). Input filters
+# are milder than output ones: a false positive on a chat message ends the whole turn, a flagged card option is
+# only dropped ----------
 GUARDRAIL_ID=$(aws bedrock list-guardrails --query "guardrails[?name=='giftie-content'].id | [0]" --output text 2>/dev/null || echo None)
 if [ "$GUARDRAIL_ID" = "None" ] || [ -z "$GUARDRAIL_ID" ]; then
   say "creating guardrail giftie-content"
@@ -57,12 +59,12 @@ if [ "$GUARDRAIL_ID" = "None" ] || [ -z "$GUARDRAIL_ID" ]; then
     --blocked-input-messaging "Mình không giúp được việc này." \
     --blocked-outputs-messaging "Lời chúc này chưa phù hợp." \
     --content-policy-config '{"filtersConfig":[
-      {"type":"HATE","inputStrength":"HIGH","outputStrength":"HIGH"},
-      {"type":"INSULTS","inputStrength":"MEDIUM","outputStrength":"HIGH"},
-      {"type":"SEXUAL","inputStrength":"HIGH","outputStrength":"HIGH"},
-      {"type":"VIOLENCE","inputStrength":"HIGH","outputStrength":"HIGH"},
-      {"type":"MISCONDUCT","inputStrength":"HIGH","outputStrength":"HIGH"},
-      {"type":"PROMPT_ATTACK","inputStrength":"HIGH","outputStrength":"NONE"}]}' \
+      {"type":"HATE","inputStrength":"MEDIUM","outputStrength":"HIGH"},
+      {"type":"INSULTS","inputStrength":"LOW","outputStrength":"HIGH"},
+      {"type":"SEXUAL","inputStrength":"MEDIUM","outputStrength":"HIGH"},
+      {"type":"VIOLENCE","inputStrength":"MEDIUM","outputStrength":"HIGH"},
+      {"type":"MISCONDUCT","inputStrength":"MEDIUM","outputStrength":"HIGH"},
+      {"type":"PROMPT_ATTACK","inputStrength":"MEDIUM","outputStrength":"NONE"}]}' \
     --query guardrailId --output text 2>/dev/null || echo "")
   [ -z "$GUARDRAIL_ID" ] && say "guardrail not allowed here: using the built-in denylist + Nova Micro check"
 else
