@@ -304,6 +304,7 @@
     "paying": "Đang thanh toán…",
     "error": {
       "wrong_pin": "Mã PIN chưa đúng. Thử lại nhé.",
+      "pin_locked": "Sai PIN quá nhiều lần. Thử lại sau 5 phút nhé.",
       "not_pending": "Đơn này đã được xử lý rồi.",
       "over_txn_cap": "Vượt hạn mức mỗi lần thanh toán.",
       "over_monthly_cap": "Vượt hạn mức tháng.",

@@ -41,6 +41,7 @@ export type Model =
   | 'CONTRIB'
   | 'FEED'
   | 'PRODUCT'
+  | 'PINGUARD' // wrong-PIN counter and lock (shared/pin.ts)
 
 export const pk = {
   user: (userId: string) => `USER#${userId}`,

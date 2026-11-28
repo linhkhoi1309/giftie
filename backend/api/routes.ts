@@ -1,4 +1,3 @@
-import demo from '../../src/shared/demo-accounts.json'
 import type {
   CardLanguage,
   CardMode,
@@ -16,7 +15,8 @@ import { generateText } from '../shared/bedrock'
 import { composeCard } from '../shared/cardWriter'
 import { ConditionFailed, deleteItem, newId, updateItem } from '../shared/db'
 import { HttpError, notFound } from '../shared/http'
-import { advanceOrders, approveOrder, wrongPin } from '../shared/orders'
+import { advanceOrders, approveOrder } from '../shared/orders'
+import { checkPin } from '../shared/pin'
 import * as repo from '../shared/repo'
 import * as v from '../shared/validate'
 import type { Routes } from './router'
@@ -90,7 +90,7 @@ export const routes: Routes = {
     const raising =
       (changes.txnCap !== undefined && changes.txnCap > current.txnCap) ||
       (changes.monthlyCap !== undefined && changes.monthlyCap > current.monthlyCap)
-    if (raising && b.pin !== demo.pin) throw wrongPin()
+    if (raising) await checkPin(user.userId, b.pin)
     return repo.updateProfile(user.userId, changes)
   },
 

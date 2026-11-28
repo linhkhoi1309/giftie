@@ -101,7 +101,13 @@ expect "$(field ".statusHistory.map((h) => h.status).join(' → ')")" "pending_a
 check 200 POST /orders/ord-smoke-big/cancel
 check 409 POST /orders/ord-smoke-big/cancel
 
-echo "3) back to the demo state"
+echo "3) PIN attempt limit"
+for i in 1 2 3 4; do check 403 POST /orders/ord-smoke-today/approve '{"pin":"000000"}'; done
+check 429 POST /orders/ord-smoke-today/approve '{"pin":"000000"}'; expect "$(field .error)" pin_locked "fifth wrong PIN locks"
+check 429 POST /orders/ord-smoke-today/approve "{\"pin\":\"$PIN\"}"; expect "$(field .error)" pin_locked "right PIN while locked"
+check 429 PATCH /me '{"txnCap":9000000,"pin":"000000"}'
+
+echo "4) back to the demo state"
 bash infra/seed.sh "$USERNAME" >/dev/null && echo "  ✓ re-seeded $USERNAME"
 
 echo

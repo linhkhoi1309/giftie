@@ -304,6 +304,7 @@
     "paying": "Paying…",
     "error": {
       "wrong_pin": "That PIN isn't right. Try again.",
+      "pin_locked": "Too many wrong PINs. Try again in 5 minutes.",
       "not_pending": "This order was already handled.",
       "over_txn_cap": "Over your per-payment limit.",
       "over_monthly_cap": "Over your monthly limit.",

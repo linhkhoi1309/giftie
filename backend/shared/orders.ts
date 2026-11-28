@@ -1,4 +1,3 @@
-import demo from '../../src/shared/demo-accounts.json'
 import type {
   DeliverySlot,
   Notification,
@@ -13,6 +12,7 @@ import { addDays } from '../../src/lib/dates'
 import { ConditionFailed, TABLE_NAME, item, pk, sk, updateItem, type TransactItem } from './db'
 import { HttpError, notFound } from './http'
 import { payments } from './payment'
+import { checkPin } from './pin'
 import * as repo from './repo'
 import { findSlot } from './slots'
 import { BASE_SHIPPING, optimizeVouchers, type Cart } from './vouchers'
@@ -166,7 +166,6 @@ export async function advanceOrders(userId: string, orders: Order[], timeOffsetD
 
 // ---------- approval + payment ----------
 
-export const wrongPin = () => new HttpError(403, 'wrong_pin', 'Wrong PIN')
 const notPending = () => new HttpError(409, 'not_pending', 'Order is no longer pending')
 
 const ddmm = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`
@@ -218,7 +217,7 @@ export async function approveOrder(
   loadCatalog: () => Promise<Product[]>,
   now = new Date(),
 ): Promise<Order> {
-  if (pin !== demo.pin) throw wrongPin()
+  await checkPin(userId, pin, now)
   for (let attempt = 0; attempt < 3; attempt++) {
     const [order, profile, vouchers, catalog] = await Promise.all([
       repo.getOrder(userId, orderId),
