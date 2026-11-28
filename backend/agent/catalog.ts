@@ -65,6 +65,8 @@ export interface SearchInput {
   limit?: number
 }
 
+const MIN_RESULTS = 6
+
 export interface SearchHit {
   product: Product
   score: number
@@ -103,8 +105,10 @@ export function searchProducts(products: Product[], input: SearchInput): { hits:
     return { product: p, score }
   })
 
-  // Keywords given: keep only matches (unless nothing matches); then best match, then price near 80% of budget
-  const relevant = terms.length && scored.some((s) => s.score > 0) ? scored.filter((s) => s.score > 0) : scored
-  relevant.sort((a, b) => b.score - a.score || Math.abs(a.product.price - target) - Math.abs(b.product.price - target))
-  return { hits: relevant.slice(0, Math.min(input.limit ?? 8, 10)), matched: relevant.length }
+  // Best keyword match first, then price near 80% of the budget. Matches always come first; when there are fewer
+  // than MIN_RESULTS, other in-budget items fill up the list (live test: narrow keywords left the model 1 option)
+  scored.sort((a, b) => b.score - a.score || Math.abs(a.product.price - target) - Math.abs(b.product.price - target))
+  const matched = terms.length ? scored.filter((s) => s.score > 0).length : scored.length
+  const limit = Math.min(input.limit ?? 8, 10)
+  return { hits: scored.slice(0, Math.max(Math.min(matched, limit), Math.min(MIN_RESULTS, limit))), matched }
 }

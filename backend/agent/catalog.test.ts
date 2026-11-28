@@ -63,3 +63,12 @@ describe('sanitizeText', () => {
     expect(fold('Đồng hồ chạy bộ')).toBe('dong ho chay bo')
   })
 })
+
+describe('search fill-up', () => {
+  it('pads narrow keyword matches with other in-budget items, matches first', () => {
+    const r = searchProducts(catalog, { budgetMax: 1_500_000, keywords: ['golf'] })
+    expect(r.matched).toBe(1)
+    expect(r.hits).toHaveLength(6)
+    expect(r.hits[0].product.id).toBe('p-golf-lesson')
+  })
+})

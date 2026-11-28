@@ -67,8 +67,13 @@ export async function runTurn(opts: {
   ctx: ToolCtx
   emit: (e: AgentEvent) => void
   now?: () => number
+  // Checked when the model wants to stop; a returned reminder is sent back once (as a user note) and its reply
+  // replaces the held-back text. Used to make sure recommended products are shown as cards.
+  nudge?: (turn: { toolsUsed: string[]; blocks: UiBlock[] }) => string | undefined
 }): Promise<TurnResult> {
-  const { converse, tools, system, messages, ctx, emit, now = Date.now } = opts
+  const { converse, tools, system, messages, ctx, emit, now = Date.now, nudge } = opts
+  const toolsUsed: string[] = []
+  let nudged = false
   const config = toolConfig(tools)
   const said: string[] = []
   const blocks: UiBlock[] = []
@@ -79,22 +84,29 @@ export async function runTurn(opts: {
     const { message, stopReason } = await converse({ system, messages, toolConfig: config })
     messages.push(message)
 
-    for (const block of message.content ?? []) {
-      const text = block.text ? plainText(block.text) : ''
-      if (text) {
-        said.push(text)
-        emit({ type: 'message', text })
-      }
+    const texts = (message.content ?? []).map((b) => (b.text ? plainText(b.text) : '')).filter(Boolean)
+    const uses = (message.content ?? []).flatMap((b) => (b.toolUse ? [b.toolUse] : []))
+    const stopping = stopReason !== 'tool_use' || !uses.length
+
+    const reminder = stopping && !nudged && call < MAX_MODEL_CALLS - 1 ? nudge?.({ toolsUsed, blocks }) : undefined
+    if (reminder) {
+      nudged = true
+      messages.push({ role: 'user', content: [{ text: reminder }] })
+      continue // the held-back text is never shown; the corrected reply is
     }
 
-    const uses = (message.content ?? []).flatMap((b) => (b.toolUse ? [b.toolUse] : []))
-    if (stopReason !== 'tool_use' || !uses.length) return { text: said.join('\n\n'), blocks, traces }
+    for (const text of texts) {
+      said.push(text)
+      emit({ type: 'message', text })
+    }
+    if (stopping) return { text: said.join('\n\n'), blocks, traces }
 
     const results: ContentBlock[] = []
     let endTurn = false
     for (const use of uses) {
       const tool = tools.find((t) => t.name === use.name)
       const stepId = `s${++stepNo}`
+      toolsUsed.push(use.name ?? '')
       const label = tool ? tool.label(ctx.lang, use.input ?? {}) : (use.name ?? 'tool')
       emit({ type: 'step', stepId, tool: use.name ?? '', label, status: 'running' })
       const started = now()

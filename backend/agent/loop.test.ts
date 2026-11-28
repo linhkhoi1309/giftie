@@ -102,6 +102,28 @@ describe('runTurn', () => {
     ])
   })
 
+  it('holds back a reply the nudge rejects, reminds the model once, and shows the corrected reply', async () => {
+    const model = scripted([
+      toolCall('echo', { n: 1 }),
+      { role: 'assistant', content: [{ text: 'Bộ trà 420k nhé' }] }, // held back
+      { role: 'assistant', content: [{ text: 'Đây là 3 gợi ý' }] }, // stopping again: no second nudge
+    ])
+    const events: AgentEvent[] = []
+    const messages: Message[] = [{ role: 'user', content: [{ text: 'hi' }] }]
+    const r = await runTurn({
+      converse: model,
+      tools: [echo],
+      system: 's',
+      messages,
+      ctx,
+      emit: (e) => events.push(e),
+      nudge: ({ toolsUsed }) => (toolsUsed.includes('echo') ? 'show cards' : undefined),
+    })
+    expect(events.filter((e) => e.type === 'message')).toEqual([{ type: 'message', text: 'Đây là 3 gợi ý' }])
+    expect(r.text).toBe('Đây là 3 gợi ý')
+    expect(model.calls[2].at(-1)).toEqual({ role: 'user', content: [{ text: 'show cards' }] })
+  })
+
   it('gives up politely after the step cap', async () => {
     const model = scripted(Array.from({ length: 20 }, (_, i) => toolCall('echo', { n: i }, `t${i}`)))
     const { r } = await run(model)

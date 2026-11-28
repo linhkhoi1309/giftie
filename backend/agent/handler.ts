@@ -50,6 +50,13 @@ const converse: Converse = async ({ system, messages, toolConfig }) => {
 
 const MAX_CHAT_MESSAGES = 60
 
+// Live test (28/11): after search_catalog, Nova sometimes describes products and prices in text instead of
+// calling present_options. Its reply is held back and it gets one reminder.
+const showSearchedGifts = ({ toolsUsed, blocks }: { toolsUsed: string[]; blocks: { kind: string }[] }) =>
+  toolsUsed.includes('search_catalog') && !blocks.some((b) => b.kind === 'gift_options')
+    ? '(Note from the Giftie app, not the user: you searched the catalog but showed no gift cards. If you are recommending products, call present_options with them now and keep your text to one short sentence without prices. If nothing fits, say so in one sentence and ask one question.)'
+    : undefined
+
 interface ConversationLog {
   messages: Message[] // Bedrock history (trimmed), kept apart from the UI messages
   traceCount: number
@@ -141,6 +148,7 @@ export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionU
       messages: history,
       ctx: { userId, profile, lang: profile.language, conversationId: id },
       emit,
+      nudge: showSearchedGifts,
     })
 
     // Save the turn: UI messages, the model history, and one AgentTrace per tool step (B1.8)
