@@ -8,18 +8,19 @@ export const functions = ['api', 'agent']
 
 const only = process.argv[2]
 
-// node build.mjs seed: the seed CLI (infra/seed.sh), run with node in CloudShell, not deployed
-if (only === 'seed') {
+// CLIs run with node in CloudShell, not deployed: node build.mjs seed (infra/seed.sh), lucbat (infra/try-lucbat.sh)
+const CLIS = { seed: 'seed/cli.ts', lucbat: 'scripts/lucBatCli.ts' }
+if (CLIS[only]) {
   await build({
-    entryPoints: ['seed/cli.ts'],
-    outfile: 'dist/seed-cli.mjs',
+    entryPoints: [CLIS[only]],
+    outfile: `dist/${only}-cli.mjs`,
     bundle: true,
     platform: 'node',
     target: 'node22',
     format: 'esm',
     external: ['@aws-sdk/*'],
   })
-  console.log('built seed-cli')
+  console.log(`built ${only}-cli`)
   process.exit(0)
 }
 

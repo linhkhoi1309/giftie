@@ -1,8 +1,10 @@
 import type { CardOption, CardStyle, ComposeCardRequest, OccasionType, Recipient } from '../../src/shared/contracts'
 import type { Generate } from './bedrock'
+import { writeLucBat } from './lucBat'
 import { checkVerse, verseScore, type VerseCheck } from './poem'
 
 // The card writer (PLAN.md B2.2): POST /cards/compose (Card studio) and the agent's compose_card tool.
+// Vietnamese lục bát written from scratch goes through the couplet pipeline in lucBat.ts; the rest below.
 // Verse: no Nova model writes valid lục bát in one shot (B0.2), so it drafts CANDIDATES in parallel, checks each
 // with the verse checker (B2.1), sends the failures back with the checker's errors (up to RETRY_ROUNDS), and
 // returns the best 3. Only drafts that pass get verseChecked, which is what the "verse checked" badge shows.
@@ -63,7 +65,7 @@ const SELF: Record<string, string> = {
   colleague: 'em or mình',
 }
 
-function systemPrompt(req: ComposeCardRequest, ctx: WriterContext): string {
+function systemPrompt(req: ComposeCardRequest, ctx: WriterContext, styleLine = `Style: ${STYLE[req.style]}.`): string {
   const r = ctx.recipient
   const lang =
     req.language === 'en'
@@ -78,7 +80,7 @@ function systemPrompt(req: ComposeCardRequest, ctx: WriterContext): string {
       ? `Recipient: ${r.name}, the sender's ${r.relationship}. Address them as "${r.kinshipTerm}"${SELF[r.relationship] ? `; the sender calls themselves "${SELF[r.relationship]}"` : ''}.`
       : 'Recipient: unknown; address them as "bạn".',
     `Occasion: ${OCCASION[req.occasionType ?? ctx.occasionType ?? 'other']}.`,
-    `Style: ${STYLE[req.style]}.`,
+    styleLine,
     VERSE_STYLES.includes(req.style) || req.style === 'cau_doi'
       ? ''
       : req.length === 'short'
@@ -177,13 +179,52 @@ async function writeVerse(req: ComposeCardRequest, system: string, generate: Gen
     .map((d) => ({ message: d.text, style: req.style, verseChecked: d.check.ok || undefined }))
 }
 
+// Lục bát from the couplet pipeline: poems that pass the rules and read naturally get the badge; valid but
+// awkward ones (score 3) fill the list without it; nothing valid → undefined, and the free-form writer runs.
+async function lucBatOptions(
+  req: ComposeCardRequest,
+  ctx: WriterContext,
+  generate: Generate,
+  trace?: string[],
+): Promise<CardOption[] | undefined> {
+  const system = systemPrompt(
+    req,
+    ctx,
+    'Style: a lục bát poem (6/8 couplets). The task message says exactly which part to write and in what format.',
+  )
+  const { poems, steps } = await writeLucBat(system, generate)
+  trace?.push(...steps)
+  const ranked = poems.some((p) => p.score !== undefined)
+  const shown = [
+    ...poems.filter((p) => p.natural || !ranked),
+    ...poems.filter((p) => ranked && !p.natural && (p.score ?? 0) >= 3),
+  ].slice(0, 3)
+  if (!shown.length) return undefined
+  return shown.map((p) => ({
+    message: p.text,
+    style: 'luc_bat' as const,
+    verseChecked: p.natural || !ranked || undefined,
+  }))
+}
+
+// `trace` collects plain-words steps (lục bát pipeline) for the agent's trace panel
 export async function composeCard(
   req: ComposeCardRequest,
   ctx: WriterContext,
   generate: Generate,
+  trace?: string[],
 ): Promise<CardOption[]> {
+  if (req.style === 'luc_bat' && req.language === 'vi' && !req.refine && req.mode !== 'polish') {
+    const options = await lucBatOptions(req, ctx, generate, trace)
+    if (options) return options
+    trace?.push('Không có bài đạt luật, viết lại kiểu tự do')
+  }
   const system = systemPrompt(req, ctx)
-  if (VERSE_STYLES.includes(req.style) && req.refine !== 'fix_spelling') return writeVerse(req, system, generate)
+  if (VERSE_STYLES.includes(req.style) && req.refine !== 'fix_spelling') {
+    const options = await writeVerse(req, system, generate)
+    if (!options.length) throw new Error('card writer: every draft failed')
+    return options
+  }
 
   const count = req.refine === 'fix_spelling' ? 1 : 3
   const results = await Promise.allSettled(

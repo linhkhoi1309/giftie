@@ -575,10 +575,12 @@ const composeCardTool: Tool<CardArgs> = {
       language: input.language ?? 'vi',
       memories: input.memories,
     }
+    const steps: string[] = []
     const options = await composeCard(
       req,
       { senderName: profile.name, recipient, occasionType: input.occasionType, toneSamples: profile.toneSamples },
       generateText,
+      steps,
     )
     // A Card record from the start: the studio saves edits to it (PATCH /cards/:id) and request_approval attaches it
     const card = {
@@ -618,15 +620,18 @@ const composeCardTool: Tool<CardArgs> = {
           title: `Thiệp ${recipient ? `cho ${recipient.name} · ` : ''}${OCCASION_TITLE[input.occasionType]}`,
         },
       ],
-      guardrails:
-        verse && passed < options.length
+      // The lục bát pipeline's own checks (draft → check → repair → naturalness), then the badge outcome
+      guardrails: [
+        ...steps.map((output) => ({ label: 'Viết và kiểm tra thơ', output })),
+        ...(verse && passed < options.length
           ? [
               {
                 label: 'Kiểm tra luật thơ',
-                output: `${options.length - passed}/${options.length} bài chưa đạt luật, không gắn nhãn`,
+                output: `${options.length - passed}/${options.length} bài chưa đạt, không gắn nhãn`,
               },
             ]
-          : undefined,
+          : []),
+      ],
     }
   },
 }

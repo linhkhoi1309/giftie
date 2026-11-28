@@ -28,7 +28,8 @@ const ctx = {
   recipient: { name: 'Mẹ', relationship: 'mother', kinshipTerm: 'mẹ' },
   occasionType: 'birthday' as const,
 }
-const lucBat = { mode: 'ai', style: 'luc_bat', length: 'medium', language: 'vi' } as const
+// 'both': the free-form writer (Vietnamese lục bát from scratch goes through lucBat.ts, tested in lucBat.test.ts)
+const lucBat = { mode: 'ai', style: 'luc_bat', length: 'medium', language: 'both' } as const
 
 describe('composeCard verse', () => {
   it('drafts 5 in parallel and ranks the ones that pass the checker first', async () => {
