@@ -242,6 +242,7 @@ export interface Order {
   deliverySlot?: DeliverySlot
   cardId?: string
   groupFundId?: string
+  employeeIds?: string[] // P2 bulk order (B4.10): one e-gift code per employee, one approval for all
   createdAt: string
 }
 

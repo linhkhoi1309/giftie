@@ -40,6 +40,7 @@ export function personaItems(p: Persona): Item[] {
     ...ledgerWithBalances(p).map((l) => own('LEDGER', l.id, l)),
     ...p.vouchers.map((v) => own('VOUCHER', v.id, v)),
     ...p.notifications.map((n) => own('NOTIF', n.id, n)),
+    ...(p.employees ?? []).map((e) => own('EMPLOYEE', e.id, e)),
     ...p.funds.flatMap(({ fund, contributions, feed }) => [
       own('FUND', fund.id, fund, { gsi1pk: gsi.slug(fund.publicSlug), gsi1sk: 'FUND' }),
       ...contributions.map((c) => item({ pk: pk.fund(fund.id), sk: sk('CONTRIB', c.id) }, 'CONTRIB', c, u)),

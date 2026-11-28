@@ -4,6 +4,7 @@ import type {
   Card,
   Contribution,
   Conversation,
+  Employee,
   GroupFeedItem,
   GroupFund,
   LedgerEntry,
@@ -165,6 +166,11 @@ export const getConversation = (userId: string, id: string) => getItem<Conversat
 // TRACE#<conversationId>#<step, zero-padded> keeps a conversation's steps in order
 export const listTraces = (userId: string, conversationId: string) =>
   queryModel<AgentTrace>(pk.user(userId), 'TRACE', conversationId)
+
+// ---------- B2B (B4.10) ----------
+
+export const listEmployees = async (userId: string) =>
+  (await queryModel<Employee>(pk.user(userId), 'EMPLOYEE')).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
 
 // ---------- group funds ----------
 

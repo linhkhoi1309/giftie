@@ -5,6 +5,7 @@ import type {
   Contribution,
   DeliverySlot,
   GroupFeedItem,
+  Employee,
   GroupFund,
   LedgerEntry,
   Memory,
@@ -42,6 +43,7 @@ export interface Persona {
   vouchers: Voucher[]
   notifications: Notification[]
   funds: SeedFund[]
+  employees?: Employee[] // P2 B2B dashboard (B4.10)
 }
 
 export const SEEDED_USERS = ['khoi', 'lan', 'hung'] as const
@@ -785,6 +787,25 @@ function lan(c: Clock): Persona {
       },
       { fund: fundB, contributions: contribB, feed: feedFor(fundB, contribB) },
     ],
+    // Lan also sends the company's birthday gifts (B2B dashboard, B4.10): her team, birthdays spread over the
+    // next weeks so "this month's birthdays" always has a few, a per-person gift budget from the HR policy
+    employees: [
+      ['e-1', 'Nguyễn Quang', 'Kỹ thuật', c.birthday(1994, 4)],
+      ['e-2', 'Trần Mai', 'Marketing', c.birthday(1997, 9)],
+      ['e-3', 'Lê Đức', 'Kỹ thuật', c.birthday(1992, 15)],
+      ['e-4', 'Phạm Trang', 'Nhân sự', c.birthday(1996, 21)],
+      ['e-5', 'Võ Phong', 'Kinh doanh', c.birthday(1990, 27)],
+      ['e-6', 'Đặng Hiếu', 'Kỹ thuật', c.birthday(1998, 48)],
+      ['e-7', 'Bùi Ngọc', 'Tài chính', c.birthday(1993, 75)],
+      ['e-8', 'Hồ Bình', 'Kinh doanh', c.birthday(1991, 120)],
+    ].map(([id, name, department, birthday]) => ({
+      id,
+      name,
+      department,
+      birthday,
+      address: 'Văn phòng Hà Nội, 18 Láng Hạ',
+      policyBudget: 400_000,
+    })),
   }
 }
 

@@ -390,6 +390,9 @@ export const routes: Routes = {
     return checkLinkSafety(v.str(b.url, 'url', 2000), v.optStr(b.text, 'text', 3000) ?? '')
   },
 
+  // ---------- B2B dashboard (B4.10) ----------
+  'GET /team/employees': ({ user }) => repo.listEmployees(user.userId),
+
   // ---------- demo tools (B4.3) ----------
   'POST /demo/time': async ({ user, body }) => {
     const action = v.oneOf(v.obj(body).action, 'action', ['jump_next_occasion', 'plus_day', 'reset'] as const)
