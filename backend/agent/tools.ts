@@ -302,9 +302,83 @@ const presentOptions: Tool<PresentArgs> = {
   },
 }
 
+// ---------- delivery ----------
+
+type SlotArgs = { recipientId: string; productIds: string[]; date?: string }
+
+// Slots for a recipient and the chosen gift(s): nothing for e-gifts, an e-gift hint where there's no courier,
+// otherwise the slot picker. Without a date, the person's next occasion in the coming month is the target.
+async function deliveryOutcome(
+  { recipientId, productIds, date }: SlotArgs,
+  { userId, profile }: ToolCtx,
+): Promise<ToolOutcome> {
+  const [recipient, catalog, occasions] = await Promise.all([
+    repo.getRecipient(userId, recipientId),
+    loadCatalog(),
+    date ? [] : repo.listOccasions(userId),
+  ])
+  if (!recipient) return { result: { error: `No recipient ${recipientId}` }, summary: 'not found' }
+  const physical = catalog.filter((p) => productIds.includes(p.id) && p.deliveryAreas.length > 0)
+  if (!physical.length)
+    return {
+      result: { deliveryNeeded: false, note: 'E-gift: sent as a code right after payment.' },
+      summary: 'e-gift, không cần giao',
+    }
+  const area = recipient.deliveryArea ?? ''
+  if (!COURIER_AREAS.includes(area) || physical.some((p) => !p.deliveryAreas.includes(area)))
+    return {
+      result: {
+        deliveryAvailable: false,
+        area,
+        note: `No courier delivery to ${area || 'this address'} for these items: suggest e-gifts.`,
+      },
+      summary: `không giao tới ${area || '?'}`,
+    }
+  const next = occasions
+    .filter((o) => o.recipientId === recipientId)
+    .map((o) => nextOccurrence(o.date, profile.today, o.recurring))
+    .filter((d) => daysBetween(profile.today, d) >= 1 && daysBetween(profile.today, d) <= 30)
+    .sort()[0]
+  const target = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : next
+  const slots = slotsFor(profile.today, target)
+  const dm = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`
+  return {
+    result: {
+      address: recipient.address,
+      slotsShown: slots.map(({ slotId, date: d, from, to, fee }) => ({ slotId, date: d, from, to, fee })),
+      note: 'The app shows a slot picker. Ask the user to pick a time there; never pick one for them.',
+    },
+    summary: `${slots.length} khung giờ ${dm(slots[0].date)}–${dm(slots.at(-1)!.date)}`,
+    blocks: [{ blockId: newId('b'), kind: 'slot_picker', slots }],
+  }
+}
+
+const getDeliverySlots: Tool<SlotArgs> = {
+  name: 'get_delivery_slots',
+  description:
+    "Delivery slots for a physical gift: the day before and the day of the target date (default: the person's next occasion), 3 time windows each, never same-day. The app shows a slot picker; when the user picks one, their next message says 'Giao <day>, <d/m>, <from>–<to>'. optimize_vouchers already shows slots when given recipientId, so use this only to show them again or for another date.",
+  input: {
+    type: 'object',
+    properties: {
+      recipientId: { type: 'string' },
+      productIds: { type: 'array', items: { type: 'string' }, maxItems: 5, description: 'the chosen gift(s)' },
+      date: { type: 'string', maxLength: 10, description: 'target date YYYY-MM-DD, e.g. the birthday' },
+    },
+    required: ['recipientId', 'productIds'],
+  },
+  label: (lang) => vi(lang, 'Xem giờ giao hàng', 'Checking delivery times'),
+  summarize: (i) => [i.recipientId, i.date].filter(Boolean).join(' · '),
+  run: deliveryOutcome,
+}
+
 // ---------- price ----------
 
-type PriceArgs = { items: { productId: string; quantity?: number }[]; suggestions?: string[] }
+type PriceArgs = {
+  items: { productId: string; quantity?: number }[]
+  recipientId?: string
+  date?: string
+  suggestions?: string[]
+}
 
 // Builds the cart from catalog data only: the model supplies ids and quantities, never prices
 export async function cartFor(items: PriceArgs['items'], group = false): Promise<Cart | { unknown: string[] }> {
@@ -333,7 +407,7 @@ export async function cartFor(items: PriceArgs['items'], group = false): Promise
 const optimizeVouchersTool: Tool<PriceArgs> = {
   name: 'optimize_vouchers',
   description:
-    "Price the chosen gift(s) with the user's best voucher combination (at most one store voucher + one shipping voucher; non-stackable ones alone). Call it as soon as the user picks a gift or asks the price. The app shows the breakdown card; in text, mention only the total and how much was saved, in one sentence.",
+    "Price the chosen gift(s) with the user's best voucher combination (at most one store voucher + one shipping voucher; non-stackable ones alone). Call it as soon as the user picks a gift or asks the price, with recipientId: for a physical gift it also shows the delivery slot picker. The app shows both cards; in text, say the total and the saving in one sentence and ask them to pick a delivery time.",
   input: {
     type: 'object',
     properties: {
@@ -349,11 +423,13 @@ const optimizeVouchersTool: Tool<PriceArgs> = {
           required: ['productId'],
         },
       },
+      recipientId: { type: 'string', description: 'who receives it: adds delivery slots for physical gifts' },
+      date: { type: 'string', maxLength: 10, description: 'delivery target YYYY-MM-DD; default the next occasion' },
       suggestions: {
         type: 'array',
         items: { type: 'string', maxLength: 40 },
         maxItems: 3,
-        description: 'e.g. "Viết thiệp", "Chọn giờ giao"',
+        description: 'e.g. "Viết thiệp"',
       },
     },
     required: ['items'],
@@ -361,7 +437,7 @@ const optimizeVouchersTool: Tool<PriceArgs> = {
   label: (lang) => vi(lang, 'Tìm voucher tốt nhất', 'Finding the best vouchers'),
   summarize: (i) =>
     i.items.map((x) => (x.quantity && x.quantity > 1 ? `${x.productId} × ${x.quantity}` : x.productId)).join(', '),
-  run: async ({ items, suggestions }, { userId }) => {
+  run: async ({ items, recipientId, date, suggestions }, ctx) => {
     const cart = await cartFor(items)
     if ('unknown' in cart)
       return {
@@ -370,8 +446,14 @@ const optimizeVouchersTool: Tool<PriceArgs> = {
         },
         summary: 'unknown products',
       }
-    const b = optimizeVouchers(cart, await repo.listVouchers(userId))
+    const b = optimizeVouchers(cart, await repo.listVouchers(ctx.userId))
     const codes = b.voucherIds.map((id) => id.replace(/^v-/, '').toUpperCase())
+    const delivery = recipientId
+      ? await deliveryOutcome({ recipientId, productIds: items.map((i) => i.productId), date }, ctx)
+      : undefined
+    const price = codes.length
+      ? `${codes.join(' + ')} → tiết kiệm ${b.saved.toLocaleString('vi-VN')}₫`
+      : 'không có voucher phù hợp'
     return {
       result: {
         subtotal: b.subtotal,
@@ -380,10 +462,9 @@ const optimizeVouchersTool: Tool<PriceArgs> = {
         saved: b.saved,
         vouchersUsed: codes,
         notUsed: b.skipped,
+        delivery: delivery?.result,
       },
-      summary: codes.length
-        ? `${codes.join(' + ')} → tiết kiệm ${b.saved.toLocaleString('vi-VN')}₫`
-        : 'không có voucher phù hợp',
+      summary: delivery ? `${price} · ${delivery.summary}` : price,
       blocks: [
         {
           blockId: newId('b'),
@@ -391,60 +472,10 @@ const optimizeVouchersTool: Tool<PriceArgs> = {
           lines: b.lines,
           total: b.total,
           saved: b.saved,
-          suggestions: suggestions?.slice(0, 3),
+          suggestions: delivery?.blocks?.length ? undefined : suggestions?.slice(0, 3),
         },
+        ...(delivery?.blocks ?? []),
       ],
-    }
-  },
-}
-
-// ---------- delivery ----------
-
-type SlotArgs = { recipientId: string; productIds: string[]; date?: string }
-
-const getDeliverySlots: Tool<SlotArgs> = {
-  name: 'get_delivery_slots',
-  description:
-    "Delivery slots for a physical gift: the day before and the day of the target date (the occasion), 3 time windows each, never same-day. The app shows a slot picker; when the user picks one, their next message says 'Giao <day>, <d/m>, <from>–<to>'. Not needed for e-gifts. If the person's area has no courier, it says so: offer e-gifts instead.",
-  input: {
-    type: 'object',
-    properties: {
-      recipientId: { type: 'string' },
-      productIds: { type: 'array', items: { type: 'string' }, maxItems: 5, description: 'the chosen gift(s)' },
-      date: { type: 'string', maxLength: 10, description: 'target date YYYY-MM-DD, e.g. the birthday' },
-    },
-    required: ['recipientId', 'productIds'],
-  },
-  label: (lang) => vi(lang, 'Xem giờ giao hàng', 'Checking delivery times'),
-  summarize: (i) => [i.recipientId, i.date].filter(Boolean).join(' · '),
-  run: async ({ recipientId, productIds, date }, { userId, profile }) => {
-    const [recipient, catalog] = await Promise.all([repo.getRecipient(userId, recipientId), loadCatalog()])
-    if (!recipient) return { result: { error: `No recipient ${recipientId}` }, summary: 'not found' }
-    const physical = catalog.filter((p) => productIds.includes(p.id) && p.deliveryAreas.length > 0)
-    if (!physical.length)
-      return {
-        result: { deliveryNeeded: false, note: 'E-gift: sent as a code right after payment.' },
-        summary: 'e-gift, không cần giao',
-      }
-    const area = recipient.deliveryArea ?? ''
-    if (!COURIER_AREAS.includes(area) || physical.some((p) => !p.deliveryAreas.includes(area)))
-      return {
-        result: {
-          deliveryAvailable: false,
-          area,
-          note: `No courier delivery to ${area || 'this address'} for these items: suggest e-gifts.`,
-        },
-        summary: `không giao tới ${area || '?'}`,
-      }
-    const target = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined
-    const slots = slotsFor(profile.today, target)
-    return {
-      result: {
-        address: recipient.address,
-        slots: slots.map(({ slotId, date: d, from, to, fee }) => ({ slotId, date: d, from, to, fee })),
-      },
-      summary: `${slots.length} khung giờ, ${slots[0].date.slice(8)}/${slots[0].date.slice(5, 7)}–${slots.at(-1)!.date.slice(8)}/${slots.at(-1)!.date.slice(5, 7)}`,
-      blocks: [{ blockId: newId('b'), kind: 'slot_picker', slots }],
     }
   },
 }

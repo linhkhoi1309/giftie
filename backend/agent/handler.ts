@@ -1,7 +1,7 @@
 import { BedrockRuntimeClient, ConverseCommand, type Message } from '@aws-sdk/client-bedrock-runtime'
 import type { LambdaFunctionURLEvent } from 'aws-lambda'
 import { daysBetween, nextOccurrence } from '../../src/lib/dates'
-import type { AgentEvent, ChatMessage, Conversation, Occasion } from '../../src/shared/contracts'
+import type { AgentEvent, ChatMessage, Conversation, Occasion, UiBlock } from '../../src/shared/contracts'
 import { Unauthorized, requireUser } from '../shared/auth'
 import { batchWrite, getItem, item, newId, pk, putItem, sk } from '../shared/db'
 import { HttpError, parseBody } from '../shared/http'
@@ -52,10 +52,22 @@ const MAX_CHAT_MESSAGES = 60
 
 // Live test (28/11): after search_catalog, Nova sometimes describes products and prices in text instead of
 // calling present_options. Its reply is held back and it gets one reminder.
-const showSearchedGifts = ({ toolsUsed, blocks }: { toolsUsed: string[]; blocks: { kind: string }[] }) =>
-  toolsUsed.includes('search_catalog') && !blocks.some((b) => b.kind === 'gift_options')
-    ? '(Note from the Giftie app, not the user: you searched the catalog but showed no gift cards. If you are recommending products, call present_options with them now and keep your text to one short sentence without prices. If nothing fits, say so in one sentence and ask one question.)'
-    : undefined
+// Live tests (28/11): Nova sometimes describes products and prices in text instead of calling present_options,
+// or prices a physical gift without the slot picker. Its reply is held back and it gets one reminder.
+const showSearchedGifts = ({ toolsUsed, blocks }: { toolsUsed: string[]; blocks: UiBlock[] }) => {
+  const shown = (kind: string) => blocks.some((b) => b.kind === kind)
+  if (toolsUsed.includes('search_catalog') && !shown('gift_options') && !shown('price_breakdown'))
+    return '(Note from the Giftie app, not the user: you searched the catalog but showed no gift cards. If you are recommending products, call present_options with them now and keep your text to one short sentence without prices. If nothing fits, say so in one sentence and ask one question.)'
+  // A shipping line means a physical gift: it needs the slot picker before approval
+  const physical = blocks.some(
+    (b) => b.kind === 'price_breakdown' && (b as PriceBlock).lines.some((l) => l.label === 'Phí giao hàng'),
+  )
+  if (physical && !shown('slot_picker'))
+    return '(Note from the Giftie app, not the user: this gift needs delivery, but no slot picker was shown. Call get_delivery_slots with the recipientId and the gift now, then ask the user to pick a time in one short sentence.)'
+  return undefined
+}
+
+type PriceBlock = Extract<UiBlock, { kind: 'price_breakdown' }>
 
 interface ConversationLog {
   messages: Message[] // Bedrock history (trimmed), kept apart from the UI messages
