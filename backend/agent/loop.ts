@@ -29,6 +29,9 @@ export interface Usage {
 
 export type TraceRow = Omit<AgentTrace, 'id' | 'conversationId'>
 
+// A reminder for the model, optionally with the tool its next call must use
+export type Nudge = string | { text: string; tool?: string }
+
 export interface TurnResult {
   text: string // what the assistant said this turn, for the saved ChatMessage
   blocks: UiBlock[]
@@ -84,8 +87,9 @@ export async function runTurn(opts: {
   emit: (e: AgentEvent) => void
   now?: () => number
   // Checked when the model wants to stop; a returned reminder is sent back once (as a user note) and its reply
-  // replaces the held-back text. Used to make sure recommended products are shown as cards.
-  nudge?: (turn: { toolsUsed: string[]; blocks: UiBlock[] }) => string | undefined
+  // replaces the held-back text. Used to make sure recommended products are shown as cards. A nudge that names a
+  // tool also forces the next call to use it (toolChoice): evals showed Nova answering a plain reminder with text again.
+  nudge?: (turn: { toolsUsed: string[]; blocks: UiBlock[] }) => Nudge | undefined
   // Last edit of each text before it's shown, given the UI blocks already shown this turn
   filterText?: (text: string, blocks: UiBlock[]) => string
   // Epoch ms after which no new model call starts (B4.11e): the turn ends with a friendly message and is still saved
@@ -101,7 +105,18 @@ export async function runTurn(opts: {
   let stepNo = 0
   const usage: Usage = { inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheWriteInputTokens: 0 }
   let modelCalls = 0
-  const done = (extra: Partial<TurnResult> = {}): TurnResult => ({
+  let forceTool: string | undefined
+  // A forced tool the model or the API refuses (ValidationException) falls back to a normal call
+  const callModel = async (tool?: string) => {
+    if (!tool) return converse({ system, messages, toolConfig: config })
+    try {
+      return await converse({ system, messages, toolConfig: { ...config, toolChoice: { tool: { name: tool } } } })
+    } catch (err) {
+      if ((err as Error).name !== 'ValidationException') throw err
+      return converse({ system, messages, toolConfig: config })
+    }
+  }
+  const done =(extra: Partial<TurnResult> = {}): TurnResult => ({
     text: said.join('\n\n'),
     blocks,
     traces,
@@ -120,7 +135,8 @@ export async function runTurn(opts: {
       said.push(text)
       return done({ outOfTime: true })
     }
-    const { message, stopReason, usage: u } = await converse({ system, messages, toolConfig: config })
+    const { message, stopReason, usage: u } = await callModel(forceTool)
+    forceTool = undefined
     modelCalls++
     if (u) {
       usage.inputTokens += u.inputTokens ?? 0
@@ -137,7 +153,9 @@ export async function runTurn(opts: {
     const reminder = stopping && !nudged && call < MAX_MODEL_CALLS - 1 ? nudge?.({ toolsUsed, blocks }) : undefined
     if (reminder) {
       nudged = true
-      messages.push({ role: 'user', content: [{ text: reminder }] })
+      const { text, tool } = typeof reminder === 'string' ? { text: reminder, tool: undefined } : reminder
+      messages.push({ role: 'user', content: [{ text }] })
+      if (tool && tools.some((t) => t.name === tool)) forceTool = tool
       continue // the held-back text is never shown; the corrected reply is
     }
 

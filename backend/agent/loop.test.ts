@@ -124,6 +124,47 @@ describe('runTurn', () => {
     expect(model.calls[2].at(-1)).toEqual({ role: 'user', content: [{ text: 'show cards' }] })
   })
 
+  it('forces the tool a nudge names on the next call, and drops the force if Bedrock refuses it', async () => {
+    const choices: unknown[] = []
+    const replies: Message[] = [
+      { role: 'assistant', content: [{ text: 'Bạn muốn món nào?' }] }, // held back
+      toolCall('echo', { n: 1 }),
+      { role: 'assistant', content: [{ text: 'Đây nhé' }] },
+    ]
+    let i = 0
+    const forcedModel: Converse = async ({ toolConfig }) => {
+      choices.push(toolConfig.toolChoice)
+      const message = replies[i++]
+      return { message, stopReason: message.content?.some((b) => b.toolUse) ? 'tool_use' : 'end_turn' }
+    }
+    const turn = (converse: Converse) =>
+      runTurn({
+        converse,
+        tools: [echo],
+        system: 's',
+        messages: [{ role: 'user', content: [{ text: 'hi' }] }],
+        ctx,
+        emit: () => {},
+        nudge: ({ toolsUsed }) => (toolsUsed.length ? undefined : { text: 'call echo', tool: 'echo' }),
+      })
+    const r = await turn(forcedModel)
+    expect(choices).toEqual([undefined, { tool: { name: 'echo' } }, undefined])
+    expect(r.text).toBe('Đây nhé')
+
+    // A ValidationException on the forced call retries the same call without toolChoice
+    i = 0
+    choices.length = 0
+    const refusing: Converse = async (req) => {
+      if (req.toolConfig.toolChoice) {
+        choices.push('refused')
+        throw Object.assign(new Error('toolChoice not supported'), { name: 'ValidationException' })
+      }
+      return forcedModel(req)
+    }
+    expect((await turn(refusing)).text).toBe('Đây nhé')
+    expect(choices).toEqual([undefined, 'refused', undefined, undefined])
+  })
+
   it('gives up politely after the step cap', async () => {
     const model = scripted(Array.from({ length: 20 }, (_, i) => toolCall('echo', { n: i }, `t${i}`)))
     const { r } = await run(model)

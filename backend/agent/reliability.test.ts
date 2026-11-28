@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { AgentEvent, UiBlock, UserProfile } from '../../src/shared/contracts'
 import { backoffMs, systemBlocks } from './converse'
 import { rateBucket, retentionTtl } from './guards'
-import { runTurn, type Converse } from './loop'
+import { runTurn, type Converse, type Nudge } from './loop'
 import { nudgesFor, showSearchedGifts } from './nudges'
 import { messageLanguage } from './preflight'
 import { fixedPrompt, systemPrompt } from './prompt'
@@ -105,11 +105,21 @@ describe('time budget and retries (B4.11e)', () => {
 describe('nudges', () => {
   const price: UiBlock = { blockId: 'p', kind: 'price_breakdown', lines: [{ label: 'Phí giao hàng', amount: 20_000 }], total: 1, saved: 0 }
 
+  // The tool a nudge forces on the next call (undefined for a plain text reminder or no nudge)
+  const forced = (n: Nudge | undefined) => (typeof n === 'object' ? n.tool : undefined)
+
   it('asks for gift cards after a search, the slot picker for a parcel, and the approval after a slot pick', () => {
-    expect(showSearchedGifts({ toolsUsed: ['search_catalog'], blocks: [] })).toMatch(/present_options/)
-    expect(showSearchedGifts({ toolsUsed: ['optimize_vouchers'], blocks: [price] })).toMatch(/get_delivery_slots/)
-    expect(nudgesFor('Giao T2, 30/11, 09:00–11:00')({ toolsUsed: [], blocks: [] })).toMatch(/request_approval/)
+    expect(forced(showSearchedGifts({ toolsUsed: ['search_catalog'], blocks: [] }))).toBe('present_options')
+    expect(forced(showSearchedGifts({ toolsUsed: ['optimize_vouchers'], blocks: [price] }))).toBe('get_delivery_slots')
+    expect(forced(nudgesFor('Giao T2, 30/11, 09:00–11:00')({ toolsUsed: [], blocks: [] }))).toBe('request_approval')
     expect(nudgesFor('Giao T2, 30/11, 09:00–11:00')({ toolsUsed: ['request_approval'], blocks: [] })).toBeUndefined()
+  })
+
+  it('prices a picked gift, even one over the caps, instead of a text reply', () => {
+    expect(forced(nudgesFor('Lấy máy massage đó')({ toolsUsed: [], blocks: [] }))).toBe('optimize_vouchers')
+    expect(forced(nudgesFor("I'll take the tea set")({ toolsUsed: [], blocks: [] }))).toBe('optimize_vouchers')
+    expect(nudgesFor('Lấy máy massage đó')({ toolsUsed: ['optimize_vouchers'], blocks: [] })).toBeUndefined()
+    expect(nudgesFor('Mua máy massage tặng vợ')({ toolsUsed: [], blocks: [] })).toBeUndefined() // a request, not a pick
   })
 
   it('leaves a group fund alone: its card replaces the gift cards', () => {
@@ -119,9 +129,10 @@ describe('nudges', () => {
 
   it('makes a group gift show gifts before asking for members, and keeps it out of the solo checkout', () => {
     const start = nudgesFor('Cả nhóm muốn góp tiền mua quà mừng cưới Hải, tầm 1,5 triệu')
-    expect(start({ toolsUsed: [], blocks: [] })).toMatch(/search_catalog/)
-    expect(start({ toolsUsed: ['search_catalog'], blocks: [] })).toMatch(/present_options/)
+    expect(forced(start({ toolsUsed: [], blocks: [] }))).toBe('search_catalog')
+    expect(forced(start({ toolsUsed: ['search_catalog'], blocks: [] }))).toBe('present_options')
     const pick = nudgesFor('Lấy Bộ nồi. Nhóm gồm Long, Vy, Thắng, Hoa, Nam')
+    expect(forced(pick({ toolsUsed: [], blocks: [] }))).toBe('create_group_fund')
     expect(pick({ toolsUsed: ['optimize_vouchers'], blocks: [price] })).toMatch(/create_group_fund/)
     expect(pick({ toolsUsed: ['create_group_fund'], blocks: [] })).toBeUndefined()
     expect(nudgesFor('Quỹ sinh nhật anh Minh góp tới đâu rồi?')({ toolsUsed: ['get_group_fund'], blocks: [] })).toBeUndefined()
