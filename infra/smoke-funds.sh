@@ -81,7 +81,7 @@ check 200 POST /occasions '{"type":"birthday","title":"Sinh nhật Smoke","date"
 OCC=$(field .id)
 JOB=$(aws dynamodb get-item --table-name "$TABLE_NAME" --key "{\"pk\":{\"S\":\"USER#lan\"},\"sk\":{\"S\":\"JOB#j-rem-$OCC\"}}" --query Item.kind.S --output text)
 expect "$JOB" reminder "reminder job armed"
-check 200 DELETE "/occasions/$OCC"
+check 204 DELETE "/occasions/$OCC"
 
 echo "== time machine: jump fires the reminder, reset goes back"
 check 200 POST /demo/time '{"action":"jump_next_occasion"}'
