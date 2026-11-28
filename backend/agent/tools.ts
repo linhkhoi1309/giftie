@@ -7,6 +7,7 @@ import type {
   Language,
   OccasionType,
   ProductCategory,
+  Recipient,
   UiBlock,
   UserProfile,
 } from '../../src/shared/contracts'
@@ -239,7 +240,11 @@ const searchCatalog: Tool<SearchArgs> = {
       .filter(Boolean)
       .join(' · '),
   run: async (input, { userId, userMessage }) => {
-    const recipient = input.recipientId ? await repo.getRecipient(userId, input.recipientId) : undefined
+    // Nova sometimes drops recipientId (eval danang-egift-only showed parcels to Đà Nẵng): fall back to the one
+    // saved person the message names, so the delivery-area filter still applies
+    const recipient = input.recipientId
+      ? await repo.getRecipient(userId, input.recipientId)
+      : namedRecipient(await repo.listRecipients(userId), userMessage)
     const deliveryArea = input.deliveryArea ?? recipient?.deliveryArea
     const { hits, matched } = searchProducts(await loadCatalog(), { ...input, deliveryArea, query: userMessage })
     const flagged: string[] = []
@@ -1282,6 +1287,16 @@ const getGroupFund: Tool<{ fundId?: string }> = {
     if (!fund) return { result: { error: `No fund ${fundId}. Call get_group_fund without fundId to list them.` }, summary: 'not found' }
     return fundProgress(fund)
   },
+}
+
+// The saved person a message names ("Sinh nhật Tùng, tặng gì?"), when exactly one matches
+export function namedRecipient<R extends Pick<Recipient, 'name'>>(people: R[], message: string): R | undefined {
+  const text = ` ${fold(message).replace(/[^a-z0-9]+/g, ' ')} `
+  const hits = people.filter((p) => {
+    const name = fold(p.name).replace(/[^a-z0-9]+/g, ' ').trim()
+    return name.length > 1 && text.includes(` ${name} `)
+  })
+  return hits.length === 1 ? hits[0] : undefined
 }
 
 // The fund the user's message is about: the one whose title words it mentions most, else the only open one

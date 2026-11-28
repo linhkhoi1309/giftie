@@ -7,7 +7,7 @@ import { runTurn, type Converse, type Nudge } from './loop'
 import { nudgesFor, showSearchedGifts } from './nudges'
 import { messageLanguage } from './preflight'
 import { fixedPrompt, systemPrompt } from './prompt'
-import { pickFund, tools, type AnyTool, type ToolCtx } from './tools'
+import { namedRecipient, pickFund, tools, type AnyTool, type ToolCtx } from './tools'
 
 const profile = (over: Partial<UserProfile> = {}): UserProfile => ({
   id: 'khoi',
@@ -147,6 +147,17 @@ describe('message language', () => {
     expect(messageLanguage('Mua quà cho mẹ')).toBe('vi')
     expect(messageLanguage('ok')).toBeUndefined()
     expect(messageLanguage('mua qua cho me')).toBeUndefined()
+  })
+})
+
+describe('namedRecipient', () => {
+  const people = [{ name: 'Tùng' }, { name: 'Mẹ' }, { name: 'Anh Tuấn' }]
+  it('finds the one saved person a message names, as a whole word', () => {
+    expect(namedRecipient(people, 'Sinh nhật Tùng, tặng gì tầm 300k?')).toEqual({ name: 'Tùng' })
+    expect(namedRecipient(people, 'quà cho anh tuấn')).toEqual({ name: 'Anh Tuấn' })
+    expect(namedRecipient(people, 'Tùng và mẹ')).toBeUndefined() // two people: don't guess
+    expect(namedRecipient(people, 'Tặng gì cho người yêu?')).toBeUndefined()
+    expect(namedRecipient(people, 'Tungsten')).toBeUndefined()
   })
 })
 
