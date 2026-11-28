@@ -18,6 +18,9 @@ export interface Stanza {
   occasions: OccasionType[]
   audiences: Audience[]
   text: string // 4 lines, 6/8/6/8
+  // How long the relationship sounds: 'long' says "bao năm" (many years), 'first' is for a first anniversary.
+  // Live test 28/11: for "kỷ niệm 1 năm", Nova picked a "Bao năm mình đã bên nhau" stanza.
+  span?: 'long' | 'first'
 }
 
 export const STANZAS: Stanza[] = [
@@ -68,6 +71,7 @@ export const STANZAS: Stanza[] = [
   // ---- partners (k = em / anh, s = anh / em) ----
   {
     id: 'partner-anni-1',
+    span: 'long',
     occasions: ['anniversary', 'other'],
     audiences: ['partner'],
     text: 'Bao năm mình đã bên nhau\nVẫn thương như thuở ban đầu, ngày xưa\nQua bao nắng sớm chiều mưa\n{S} vẫn bên {k} như vừa hôm qua',
@@ -80,6 +84,7 @@ export const STANZAS: Stanza[] = [
   },
   {
     id: 'partner-anni-first',
+    span: 'first',
     occasions: ['anniversary'],
     audiences: ['partner'],
     text: 'Một năm mình đã có nhau\nVẫn như ngày ấy, ban đầu ngẩn ngơ\nBao nhiêu kỷ niệm như mơ\nCòn bao năm nữa đợi chờ phía sau',
@@ -158,6 +163,7 @@ export const STANZAS: Stanza[] = [
   // ---- friends and peers ----
   {
     id: 'peer-bd-1',
+    span: 'long',
     occasions: ['birthday'],
     audiences: ['peer'],
     text: 'Tuổi mới chúc {k} thật nhiều\nNiềm vui, sức khoẻ, mọi điều như mơ\nBao năm thân thiết đến giờ\nCòn nhiều kỷ niệm đợi chờ phía sau',
@@ -285,11 +291,18 @@ export function fillStanza(text: string, k: string, s: string): string {
   return text.replaceAll('{K}', cap(k)).replaceAll('{k}', k).replaceAll('{S}', cap(s)).replaceAll('{s}', s)
 }
 
+// "kỷ niệm 1 năm", "một năm yêu nhau", "first anniversary" in the card's notes
+export function isFirstYear(texts: (string | undefined)[]): boolean {
+  return texts.some((t) => !!t && /(^|[^\p{L}\d])(1|một)\s+năm(?![\p{L}])|first (year|anniversary)/iu.test(t))
+}
+
 // Stanzas for this occasion and person, most specific first: exact occasion + audience, then exact occasion
-// for anyone, then general-purpose ones ('other') as filler
-export function stanzasFor(occasion: OccasionType, audience: Audience): Stanza[] {
-  const fits = (st: Stanza) => st.audiences.includes(audience) || st.audiences.includes('any')
-  const own = STANZAS.filter((st) => st.occasions.includes(occasion) && st.audiences.includes(audience))
+// for anyone, then general-purpose ones ('other') as filler. A first year drops "bao năm" stanzas; first-year
+// stanzas only show when the notes say so.
+export function stanzasFor(occasion: OccasionType, audience: Audience, firstYear = false): Stanza[] {
+  const spanOk = (st: Stanza) => (firstYear ? st.span !== 'long' : st.span !== 'first')
+  const fits = (st: Stanza) => spanOk(st) && (st.audiences.includes(audience) || st.audiences.includes('any'))
+  const own = STANZAS.filter((st) => spanOk(st) && st.occasions.includes(occasion) && st.audiences.includes(audience))
   const shared = STANZAS.filter((st) => st.occasions.includes(occasion) && !own.includes(st) && fits(st))
   const filler = STANZAS.filter(
     (st) => !st.occasions.includes(occasion) && st.occasions.includes('other') && fits(st),

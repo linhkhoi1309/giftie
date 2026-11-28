@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { OccasionType } from '../../src/shared/contracts'
 import type { Generate } from './bedrock'
-import { composeCard, parsePicks } from './cardWriter'
+import { accidentalRepeat, composeCard, parsePicks } from './cardWriter'
 import { toneKey, unseenPairs } from './ngram'
 import { checkVerse, syllables } from './poem'
-import { STANZAS, audienceOf, fillStanza, kinFor, selfFor, stanzasFor, type Audience } from './verseBank'
+import { STANZAS, audienceOf, fillStanza, isFirstYear, kinFor, selfFor, stanzasFor, type Audience } from './verseBank'
 
 // Every term a stanza may be filled with, per audience (kinship term → self term)
 const FILLS: Record<Exclude<Audience, 'any'>, [string, string][]> = {
@@ -84,6 +84,25 @@ describe('verse bank', () => {
     expect(options).toHaveLength(3)
     expect(options.every((o) => o.verseChecked && checkVerse(o.message, 'luc_bat').ok)).toBe(true)
     expect(options.some((o) => o.message.includes('{'))).toBe(false)
+  })
+
+  it('a first anniversary never gets "bao năm" stanzas, and only then gets the first-year one', () => {
+    expect(isFirstYear(['Kỷ niệm 1 năm yêu nhau'])).toBe(true)
+    expect(isFirstYear(['một năm bên nhau'])).toBe(true)
+    expect(isFirstYear(['11 năm', 'năm mới', 'Khôi yêu Bảo nhất trên đời'])).toBe(false)
+    const first = stanzasFor('anniversary', 'partner', true).map((s) => s.id)
+    expect(first).toContain('partner-anni-first')
+    expect(first).not.toContain('partner-anni-1')
+    const later = stanzasFor('anniversary', 'partner').map((s) => s.id)
+    expect(later).toContain('partner-anni-1')
+    expect(later).not.toContain('partner-anni-first')
+  })
+
+  it('drops a prose line with an accidental doubled word, keeps normal reduplication', () => {
+    expect(accidentalRepeat('Nhớ ngày đầu tay nắm nắm chặt, anh yêu em nhất trên đời.')).toBe(true)
+    expect(accidentalRepeat('Anh yêu em mãi mãi.')).toBe(false)
+    expect(accidentalRepeat('Một năm bên nhau, Khôi vẫn yêu Bảo nhất trên đời.')).toBe(false)
+    expect(parsePicks('[{"i":1,"line":"tay nắm nắm chặt"}]', 2)).toEqual([{ i: 0, line: undefined }])
   })
 
   it('parsePicks keeps valid, unique picks', () => {

@@ -1,8 +1,9 @@
 import type { CardOption, CardStyle, ComposeCardRequest, OccasionType, Recipient } from '../../src/shared/contracts'
 import type { Generate } from './bedrock'
 import { writeLucBat } from './lucBat'
-import { checkVerse, verseScore, type VerseCheck } from './poem'
-import { audienceOf, fillStanza, kinFor, selfFor, stanzasFor } from './verseBank'
+import { checkVerse, syllables, verseScore, type VerseCheck } from './poem'
+import { pairCount } from './ngram'
+import { audienceOf, fillStanza, isFirstYear, kinFor, selfFor, stanzasFor } from './verseBank'
 
 // The card writer (PLAN.md B2.2): POST /cards/compose (Card studio) and the agent's compose_card tool.
 // Vietnamese lục bát written from scratch goes through the couplet pipeline in lucBat.ts; the rest below.
@@ -199,6 +200,13 @@ function shuffled<T>(xs: T[], rng: () => number): T[] {
   return a
 }
 
+// A word written twice in a row by mistake ("tay nắm nắm chặt", live test 28/11). Vietnamese reduplication is
+// normal ("mãi mãi", "xinh xinh"), so a repeat only counts when the corpus hardly ever has it.
+export function accidentalRepeat(line: string): boolean {
+  const words = syllables(line).map((w) => w.toLocaleLowerCase('vi'))
+  return words.some((w, i) => i > 0 && w === words[i - 1] && (pairCount(w, w) ?? 99) < 5)
+}
+
 export function parsePicks(raw: string, count: number): { i: number; line?: string }[] {
   const text = cleanCardText(raw)
   const json = text.slice(text.indexOf('['), text.lastIndexOf(']') + 1)
@@ -211,7 +219,7 @@ export function parsePicks(raw: string, count: number): { i: number; line?: stri
         typeof r.line === 'string'
           ? cleanCardText(r.line).replace(/\s*\n\s*/g, ' ').slice(0, 200).trim()
           : undefined
-      out.push({ i, line: line || undefined })
+      out.push({ i, line: line && !accidentalRepeat(line) ? line : undefined })
     }
   } catch {
     // picking is best effort
@@ -231,7 +239,8 @@ async function bankOptions(
   const k = kinFor(audience, r?.kinshipTerm)
   const s = selfFor(audience, r?.relationship, k)
   const occasion = req.occasionType ?? ctx.occasionType ?? 'other'
-  const fitting = stanzasFor(occasion, audience)
+  const firstYear = isFirstYear([...(req.memories ?? []), req.draft])
+  const fitting = stanzasFor(occasion, audience, firstYear)
   // Stanzas written for this occasion first (shuffled for variety), general ones after
   const own = fitting.filter((st) => st.occasions.includes(occasion))
   const rest = fitting.filter((st) => !st.occasions.includes(occasion))
@@ -242,7 +251,7 @@ async function bankOptions(
   if (!candidates.length) return []
   trace?.push(`Kho thơ: ${fitting.length} bài hợp dịp này (${k}/${s}), đưa ${candidates.length} bài cho Nova chọn`)
 
-  const prompt = `These lục bát stanzas are already checked; never change them. Pick the ${Math.min(3, candidates.length)} that fit this card best (the person, the relationship, the occasion), best first. For each, write ONE short line of plain Vietnamese prose to go under the poem: personal and warm, using a memory or the gift if one fits, the right kinship terms, at most 20 words, no rhyme needed, not repeating the poem.
+  const prompt = `These lục bát stanzas are already checked; never change them. Pick the ${Math.min(3, candidates.length)} that fit this card best (the person, the relationship, the occasion), best first. Never pick a stanza that contradicts the card's details (e.g. "bao năm" for a first anniversary). For each, write ONE short line of plain Vietnamese prose to go under the poem: personal and warm, naming the recipient or using one concrete detail from the memories or the gift, the right kinship terms, at most 20 words, no rhyme needed, not repeating the poem. Check the line once for typos and repeated words.
 
 ${candidates.map((c, i) => `${i + 1}.\n${c}`).join('\n\n')}
 
