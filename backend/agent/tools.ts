@@ -2,6 +2,7 @@ import { daysBetween, nextOccurrence } from '../../src/lib/dates'
 import type { GiftOption, Language, ProductCategory, UiBlock, UserProfile } from '../../src/shared/contracts'
 import { newId } from '../shared/db'
 import * as repo from '../shared/repo'
+import { BASE_SHIPPING, optimizeVouchers, type Cart } from '../shared/vouchers'
 import { CATEGORIES, loadCatalog, sanitizeText, searchProducts } from './catalog'
 import type { ObjectSchema } from './schema'
 
@@ -300,4 +301,107 @@ const presentOptions: Tool<PresentArgs> = {
   },
 }
 
-export const tools: AnyTool[] = [getUserContext, listRecipients, getRecipient, searchCatalog, presentOptions]
+// ---------- price ----------
+
+type PriceArgs = { items: { productId: string; quantity?: number }[]; suggestions?: string[] }
+
+// Builds the cart from catalog data only: the model supplies ids and quantities, never prices
+export async function cartFor(items: PriceArgs['items'], group = false): Promise<Cart | { unknown: string[] }> {
+  const catalog = await loadCatalog()
+  const unknown = items.filter((i) => !catalog.some((p) => p.id === i.productId)).map((i) => i.productId)
+  if (unknown.length || !items.length) return { unknown }
+  const lines = items.map((i) => {
+    const p = catalog.find((x) => x.id === i.productId)!
+    return {
+      productId: p.id,
+      name: p.name,
+      price: p.price,
+      quantity: i.quantity ?? 1,
+      category: p.category,
+      merchant: p.merchant,
+      physical: p.deliveryAreas.length > 0,
+    }
+  })
+  return {
+    items: lines.map(({ physical: _p, ...l }) => l),
+    shipping: lines.some((l) => l.physical) ? BASE_SHIPPING : 0,
+    group,
+  }
+}
+
+const optimizeVouchersTool: Tool<PriceArgs> = {
+  name: 'optimize_vouchers',
+  description:
+    "Price the chosen gift(s) with the user's best voucher combination (at most one store voucher + one shipping voucher; non-stackable ones alone). Call it as soon as the user picks a gift or asks the price. The app shows the breakdown card; in text, mention only the total and how much was saved, in one sentence.",
+  input: {
+    type: 'object',
+    properties: {
+      items: {
+        type: 'array',
+        maxItems: 5,
+        items: {
+          type: 'object',
+          properties: {
+            productId: { type: 'string' },
+            quantity: { type: 'integer', minimum: 1, maximum: 3, description: 'default 1' },
+          },
+          required: ['productId'],
+        },
+      },
+      suggestions: {
+        type: 'array',
+        items: { type: 'string', maxLength: 40 },
+        maxItems: 3,
+        description: 'e.g. "Viết thiệp", "Chọn giờ giao"',
+      },
+    },
+    required: ['items'],
+  },
+  label: (lang) => vi(lang, 'Tìm voucher tốt nhất', 'Finding the best vouchers'),
+  summarize: (i) =>
+    i.items.map((x) => (x.quantity && x.quantity > 1 ? `${x.productId} × ${x.quantity}` : x.productId)).join(', '),
+  run: async ({ items, suggestions }, { userId }) => {
+    const cart = await cartFor(items)
+    if ('unknown' in cart)
+      return {
+        result: {
+          error: `Unknown productIds: ${cart.unknown.join(', ') || 'none given'}. Use ids from search_catalog.`,
+        },
+        summary: 'unknown products',
+      }
+    const b = optimizeVouchers(cart, await repo.listVouchers(userId))
+    const codes = b.voucherIds.map((id) => id.replace(/^v-/, '').toUpperCase())
+    return {
+      result: {
+        subtotal: b.subtotal,
+        shipping: b.shipping,
+        total: b.total,
+        saved: b.saved,
+        vouchersUsed: codes,
+        notUsed: b.skipped,
+      },
+      summary: codes.length
+        ? `${codes.join(' + ')} → tiết kiệm ${b.saved.toLocaleString('vi-VN')}₫`
+        : 'không có voucher phù hợp',
+      blocks: [
+        {
+          blockId: newId('b'),
+          kind: 'price_breakdown',
+          lines: b.lines,
+          total: b.total,
+          saved: b.saved,
+          suggestions: suggestions?.slice(0, 3),
+        },
+      ],
+    }
+  },
+}
+
+export const tools: AnyTool[] = [
+  getUserContext,
+  listRecipients,
+  getRecipient,
+  searchCatalog,
+  presentOptions,
+  optimizeVouchersTool,
+]
