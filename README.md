@@ -38,6 +38,7 @@ The backend runs on the contest AWS account, which only allows AWS commands from
    bash infra/seed.sh [user]  # catalog + reset demo accounts to seed/personas.md (all, or one); idempotent
    bash infra/smoke-agent.sh [user] [msg]  # chat with the live agent Lambda and print the streamed events
    bash infra/smoke-api.sh [user]  # call the live api as a demo user and check every route (cleans up after itself)
+   bash infra/try-lucbat.sh [n]    # write real lục bát cards with Nova for 8 persona recipients (no deploy) → ~/lucbat-results.txt
    bash infra/deploy-web.sh   # build the PWA and publish it to Amplify Hosting
    ```
 Only one person should deploy at a time. The scripts refuse to run against any account other than the contest one.
@@ -63,6 +64,8 @@ evals/              agent test prompts
 ## Assets, open-source libraries and AI tools
 
 _To be completed before submission (required by the contest README rules)._
+
+- `backend/shared/rhymes.json` (rhyme dictionary for lục bát) is derived from [phamson02/vietnamese-poetry-corpus](https://huggingface.co/datasets/phamson02/vietnamese-poetry-corpus) (CC-BY-4.0, from thivien.net) by `scripts/build-rhymes.mjs`: per rhyme, the thanh bằng words most used in rhyme positions. No poem text is shipped.
 
 ## What is mocked
 

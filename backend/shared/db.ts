@@ -42,6 +42,9 @@ export type Model =
   | 'FEED'
   | 'PRODUCT'
   | 'PINGUARD' // wrong-PIN counter and lock (shared/pin.ts)
+  | 'MARKER' // once-a-day markers under pk SYSTEM (the nightly demo reset)
+  | 'RATE' // per-user agent turn counters (rate limit)
+  | 'LOCK' // one agent turn at a time per conversation
 
 export const pk = {
   user: (userId: string) => `USER#${userId}`,
@@ -67,7 +70,7 @@ type Item = Keys & { model: Model; owner?: string } & Record<string, unknown>
 
 // Drops the storage attributes, leaving the API shape from src/shared/contracts.ts
 export function strip<T>(item: Record<string, unknown>): T {
-  const { pk: _pk, sk: _sk, gsi1pk: _g1, gsi1sk: _g2, model: _m, owner: _o, ...rest } = item
+  const { pk: _pk, sk: _sk, gsi1pk: _g1, gsi1sk: _g2, model: _m, owner: _o, ttl: _t, ...rest } = item
   return rest as T
 }
 

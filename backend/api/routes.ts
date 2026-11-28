@@ -4,6 +4,7 @@ import type {
   CardRefine,
   CardStyle,
   ComposeCardRequest,
+  GroupFund,
   Occasion,
   OccasionType,
   Order,
@@ -14,15 +15,24 @@ import { loadCatalog } from '../agent/catalog'
 import { generateText } from '../shared/bedrock'
 import { composeCard } from '../shared/cardWriter'
 import { ConditionFailed, deleteItem, newId, updateItem } from '../shared/db'
+import * as funds from '../shared/funds'
 import { HttpError, notFound } from '../shared/http'
+import { budgetInsight } from '../shared/insights'
+import { checkLinkSafety } from '../shared/linkSafety'
+import { CardRejected, writeCheckedCard } from '../shared/moderation'
+import { jobKey } from '../shared/jobs'
 import { advanceOrders, approveOrder } from '../shared/orders'
 import { checkPin } from '../shared/pin'
+import { createOccasion, reminderJobId } from '../shared/reminders'
 import * as repo from '../shared/repo'
+import { moveTime } from '../shared/timeMachine'
 import * as v from '../shared/validate'
+import { resetUser } from '../seed/seed'
+import { runDueJobs } from '../worker/run'
 import type { Routes } from './router'
 
-// REST handlers for B1.2: profile, people, occasions, orders (read, cancel, approve + pay), cards, inbox,
-// conversations, funds (read). Fund actions (B3.x), demo tools (B4.3) and the rest add their routes here.
+// REST handlers: profile, people, occasions (+ reminder jobs), budget insight, orders (read, cancel, approve + pay),
+// cards, inbox, conversations, group funds (B3.x), public card / fund pages, demo tools (B4.3).
 
 const OCCASION_TYPES: OccasionType[] = [
   'birthday',
@@ -167,9 +177,7 @@ export const routes: Routes = {
       recurring: v.optBool(b.recurring, 'recurring') ?? false,
       reminderDaysBefore: v.optInt(b.reminderDaysBefore, 'reminderDaysBefore', 0, 60) ?? 7,
     }
-    // The reminder Job is created by B4.1 (create_occasion); this route only stores the occasion for now
-    await repo.putOccasion(user.userId, occasion)
-    return occasion
+    return createOccasion(user.userId, occasion)
   },
 
   'DELETE /occasions/:id': async ({ user, params }) => {
@@ -179,6 +187,17 @@ export const routes: Routes = {
       if (err instanceof ConditionFailed) throw notFound()
       throw err
     }
+    await deleteItem(jobKey(user.userId, reminderJobId(params.id))) // its reminder, if one was armed
+  },
+
+  'GET /insights/budget': async ({ user }) => {
+    const [profile, occasions, recipients, orders] = await Promise.all([
+      repo.getProfile(user.userId),
+      repo.listOccasions(user.userId),
+      repo.listRecipients(user.userId),
+      repo.listOrders(user.userId),
+    ])
+    return budgetInsight(profile, occasions, recipients, orders)
   },
 
   // ---------- orders & cards ----------
@@ -237,13 +256,18 @@ export const routes: Routes = {
       req.recipientId ? repo.getRecipient(user.userId, req.recipientId) : undefined,
     ])
     try {
-      const options = await composeCard(
-        req,
-        { senderName: profile.name, recipient, occasionType: req.occasionType, toneSamples: profile.toneSamples },
-        generateText,
-      )
+      // Generated text is checked before it's shown (B2.8); the user's own draft (mode own) is theirs to write
+      const write = () =>
+        composeCard(
+          req,
+          { senderName: profile.name, recipient, occasionType: req.occasionType, toneSamples: profile.toneSamples },
+          generateText,
+        )
+      const { options } = req.mode === 'own' ? { options: await write() } : await writeCheckedCard(write)
       return { options }
     } catch (err) {
+      if (err instanceof CardRejected)
+        throw new HttpError(422, 'card_rejected', 'The writer could not produce a suitable message, try another style')
       const name = (err as Error).name
       if (name === 'ThrottlingException' || /every draft failed/.test((err as Error).message))
         throw new HttpError(503, 'writer_busy', 'The card writer is busy, please try again')
@@ -313,14 +337,71 @@ export const routes: Routes = {
     return { ...conversation, traces }
   },
 
-  // ---------- group funds (read; actions come with B3.x) ----------
+  // ---------- group funds (B3.2–B3.6): organizer-only, the fund lives in their partition ----------
   'GET /funds': async ({ user }) =>
     (await repo.listFunds(user.userId)).sort((a, b) => a.deadline.localeCompare(b.deadline)),
 
-  'GET /funds/:id': async ({ user, params }) => {
-    const fund = await repo.getFund(user.userId, params.id) // organizer-only: the fund lives in their partition
-    if (!fund) throw notFound()
-    const [contributions, feed] = await Promise.all([repo.listContributions(fund.id), repo.listFeed(fund.id)])
-    return { fund, contributions, feed }
+  'GET /funds/:id': ({ user, params }) => funds.fundDetail(user.userId, params.id),
+
+  'POST /funds/:id/approve': async ({ user, params, body }) => {
+    const b = v.obj(body)
+    const pin = v.str(b.pin, 'pin', 12)
+    const max = v.int(b.approvedMaxPrice, 'approvedMaxPrice', 10_000, 50_000_000)
+    return funds.approveFund(user.userId, params.id, pin, max, loadCatalog)
+  },
+
+  'POST /funds/:id/remind': ({ user, params }) => funds.remindUnpaid(user.userId, params.id),
+
+  // Demo: the unpaid members pay ~2 s apart while the organizer's screen polls; auto-buy runs at 100%
+  'POST /funds/:id/simulate': ({ user, params }) => funds.simulateTeammates(user.userId, params.id, loadCatalog),
+
+  'POST /funds/:id/expire': ({ user, params }) => funds.expireFund(user.userId, params.id, new Date(), true),
+
+  'POST /funds/:id/deadline-action': async ({ user, params, body }) => {
+    const b = v.obj(body)
+    const action = v.oneOf(b.action, 'action', ['extend', 'downgrade', 'refund'] as const)
+    const newDeadline = v.optStr(b.newDeadline, 'newDeadline', 30)
+    return funds.deadlineAction(user.userId, params.id, action, newDeadline, await loadCatalog())
+  },
+
+  // Public chip-in page /g/:slug (no login): fund title, progress and first names only
+  'GET /public/funds/:slug': async ({ params }) => {
+    const hit = await repo.findBySlug<GroupFund>(params.slug, 'FUND')
+    if (!hit) throw notFound()
+    return funds.publicFund(hit.owner, hit.item)
+  },
+
+  'POST /public/funds/:slug/contribute': async ({ params, body }) => {
+    const b = v.obj(body)
+    return funds.contributePublic(
+      params.slug,
+      {
+        name: v.str(b.name, 'name', 40).trim(),
+        amount: v.int(b.amount, 'amount', 10_000, 10_000_000),
+        wish: v.optStr(b.wish, 'wish', 200)?.trim() || undefined,
+      },
+      loadCatalog,
+    )
+  },
+
+  // ---------- scam-link checker (B4.5): rules + a Nova Micro reading of the message; the link is never opened ----------
+  'POST /link-check': async ({ body }) => {
+    const b = v.obj(body)
+    return checkLinkSafety(v.str(b.url, 'url', 2000), v.optStr(b.text, 'text', 3000) ?? '')
+  },
+
+  // ---------- B2B dashboard (B4.10) ----------
+  'GET /team/employees': ({ user }) => repo.listEmployees(user.userId),
+
+  // ---------- demo tools (B4.3) ----------
+  'POST /demo/time': async ({ user, body }) => {
+    const action = v.oneOf(v.obj(body).action, 'action', ['jump_next_occasion', 'plus_day', 'reset'] as const)
+    return moveTime(user.userId, action, (u) => runDueJobs(new Date(), u))
+  },
+
+  'POST /demo/reset': async ({ user }) => {
+    await resetUser(user.userId)
+    return repo.getProfile(user.userId)
   },
 }
+

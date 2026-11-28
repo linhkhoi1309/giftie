@@ -242,6 +242,7 @@ export interface Order {
   deliverySlot?: DeliverySlot
   cardId?: string
   groupFundId?: string
+  employeeIds?: string[] // P2 bulk order (B4.10): one e-gift code per employee, one approval for all
   createdAt: string
 }
 
@@ -284,6 +285,7 @@ export interface Contribution {
   remindedAt?: string
   wish?: string // P2 combined group card
   paidAt?: string
+  refundedAmount?: number // what came back: their share of the surplus after auto-buy, or everything on a refund
 }
 
 export interface GroupFeedItem {

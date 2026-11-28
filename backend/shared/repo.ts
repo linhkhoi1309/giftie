@@ -4,6 +4,7 @@ import type {
   Card,
   Contribution,
   Conversation,
+  Employee,
   GroupFeedItem,
   GroupFund,
   LedgerEntry,
@@ -17,7 +18,8 @@ import type {
   Voucher,
 } from '../../src/shared/contracts'
 import { monthOf, shiftedDate, userToday } from './clock'
-import { getItem, getRaw, gsi, pk, putItem, queryGsi1, queryModel, sk, strip, updateItem } from './db'
+import { PutCommand } from '@aws-sdk/lib-dynamodb'
+import { TABLE_NAME, doc, getItem, getRaw, gsi, item, pk, putItem, queryGsi1, queryModel, sk, strip, updateItem } from './db'
 
 // Typed reads and writes per model (PLAN.md §5). Functions that take a userId only ever touch USER#<userId>,
 // which is how ownership is enforced: the route handlers pass the id from the verified token, never from input.
@@ -113,6 +115,15 @@ const newestFirst = <T extends { createdAt: string }>(rows: T[]) =>
 export const listOrders = async (userId: string) => newestFirst(await queryModel<Order>(pk.user(userId), 'ORDER'))
 export const getOrder = (userId: string, id: string) => getItem<Order>(userKey(userId, 'ORDER', id))
 export const orderKey = (userId: string, id: string) => userKey(userId, 'ORDER', id)
+// New orders only: a second put with the same id fails instead of overwriting a paid order
+export const putOrder = (userId: string, o: Order) =>
+  doc.send(
+    new PutCommand({
+      TableName: TABLE_NAME,
+      Item: item(orderKey(userId, o.id), 'ORDER', o, userId),
+      ConditionExpression: 'attribute_not_exists(pk)',
+    }),
+  )
 
 // Card items also carry recipientId / occasionType (not in the API Card) for the public page
 export type StoredCard = Card & { recipientId?: string; occasionType?: string }
@@ -156,10 +167,16 @@ export const getConversation = (userId: string, id: string) => getItem<Conversat
 export const listTraces = (userId: string, conversationId: string) =>
   queryModel<AgentTrace>(pk.user(userId), 'TRACE', conversationId)
 
+// ---------- B2B (B4.10) ----------
+
+export const listEmployees = async (userId: string) =>
+  (await queryModel<Employee>(pk.user(userId), 'EMPLOYEE')).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+
 // ---------- group funds ----------
 
 export const listFunds = (userId: string) => queryModel<GroupFund>(pk.user(userId), 'FUND')
 export const getFund = (userId: string, id: string) => getItem<GroupFund>(userKey(userId, 'FUND', id))
+export const fundKey = (userId: string, id: string) => userKey(userId, 'FUND', id)
 export const listContributions = (fundId: string) => queryModel<Contribution>(pk.fund(fundId), 'CONTRIB')
 // FEED#<createdAt>#<seq>: sorted by the key, newest first
 export const listFeed = async (fundId: string) => (await queryModel<GroupFeedItem>(pk.fund(fundId), 'FEED')).reverse()

@@ -3,7 +3,7 @@ import { addDays, toIsoDate } from '../lib/dates'
 import { createPendingOrderMock, rememberCardMock } from './apiMock'
 import { createFundMock } from './fundsMock'
 import { composeCardMock } from './cardWriterMock'
-import { checkLinkMock, extractUrl } from './linkCheckMock'
+import { checkLink as checkLinkMock, extractUrl } from '../lib/linkCheck'
 
 // Scripted agent used while VITE_AGENT_URL is unset (PLAN.md K1.4). It follows Khôi's persona (seed/personas.md)
 // and emits the same newline-delimited JSON as the real agent, in uneven chunks, so the parser and UI get

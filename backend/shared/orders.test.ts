@@ -4,11 +4,15 @@ import { catalog, voucherDefs } from '../seed/catalog'
 import {
   InvalidTransition,
   afterPayment,
+  buildPendingOrder,
+  buildTransferOrder,
+  capCheck,
   cartFromCatalog,
   deliveryJob,
   deliverySchedule,
   dueChanges,
   nextDeliveryRun,
+  orderFingerprint,
   quoteOrder,
   transition,
   verifyQuote,
@@ -150,5 +154,60 @@ describe('delivery jobs (worker, B2.7)', () => {
     expect(nextDeliveryRun({ ...booked, status: 'out_for_delivery' })).toEqual({ runAt: '2026-11-30T03:25:00.000Z' })
     expect(nextDeliveryRun({ ...booked, status: 'delivered' })).toEqual({ done: true })
     expect(nextDeliveryRun(undefined)).toEqual({ done: true })
+  })
+})
+
+describe('pending orders (request_approval, B2.4)', () => {
+  const profile = { txnCap: 2_000_000, monthlyCap: 5_000_000, monthSpent: 0, walletBalance: 5_000_000 }
+
+  it('checks the caps in the same order as the payment', () => {
+    expect(capCheck(357_000, profile)).toEqual({ withinCap: true })
+    expect(capCheck(3_200_000, profile)).toMatchObject({ withinCap: false, code: 'over_txn_cap' })
+    expect(capCheck(900_000, { ...profile, monthSpent: 4_500_000 })).toMatchObject({
+      withinCap: false,
+      code: 'over_monthly_cap',
+      capReason: expect.stringContaining('500.000₫'),
+    })
+    expect(capCheck(900_000, { ...profile, walletBalance: 100_000 })).toMatchObject({ code: 'insufficient_funds' })
+  })
+
+  it('gives the same fingerprint for the same cart in any order, a different one when anything changes', () => {
+    const a = orderFingerprint({ items: [{ productId: 'p1' }, { productId: 'p2', quantity: 2 }], recipientId: 'r-me' })
+    const b = orderFingerprint({ items: [{ productId: 'p2', quantity: 2 }, { productId: 'p1', quantity: 1 }], recipientId: 'r-me' })
+    expect(a).toBe(b)
+    expect(orderFingerprint({ items: [{ productId: 'p1' }], recipientId: 'r-me', slotId: 's1' })).not.toBe(
+      orderFingerprint({ items: [{ productId: 'p1' }], recipientId: 'r-me', slotId: 's2' }),
+    )
+  })
+
+  it('builds an order that payment accepts unchanged', () => {
+    const cart = cartFromCatalog([{ productId: 'p-tea-set' }], catalog)
+    if ('unknown' in cart) throw new Error('seed changed')
+    const quote = quoteOrder(cart, khoi, evening, NOW)
+    const order = buildPendingOrder({ id: 'ord-x', cart, quote, recipientId: 'r-me', slot: evening, cardId: 'card-1', at: 'T' })
+    expect(order).toMatchObject({ status: 'pending_approval', total: 372_000, cardId: 'card-1', deliverySlot: evening })
+    expect(order.fingerprint).toContain('slot-2026-11-30-1800')
+    expect(() => verifyQuote(order, catalog, khoi, TODAY, NOW)).not.toThrow()
+  })
+})
+
+describe('card + money transfer (B4.6)', () => {
+  const t = buildTransferOrder({ id: 'ord-tr', recipientId: 'r-vy', amount: 500_000, cardId: 'card-1', at: 'T' })
+
+  it('is priced by its amount alone and passes the payment re-check', () => {
+    expect(t).toMatchObject({ type: 'transfer', items: [], total: 500_000, transferAmount: 500_000, shipping: 0 })
+    expect(() => verifyQuote(t, catalog, khoi, TODAY, NOW)).not.toThrow()
+    expect(() => verifyQuote({ ...t, total: 1 }, catalog, khoi, TODAY, NOW)).toThrow()
+  })
+
+  it('arrives with its card as soon as it is paid', () => {
+    const next = afterPayment(t, 'T')
+    expect(next.status).toBe('delivered')
+    expect(next.statusHistory.at(-1)?.note).toBe('Money and card sent')
+  })
+
+  it('has its own fingerprint, so a gift and a transfer to the same person never merge', () => {
+    expect(t.fingerprint).toContain('transfer|')
+    expect(t.fingerprint).not.toBe(orderFingerprint({ items: [], recipientId: 'r-vy', cardId: 'card-1' }))
   })
 })

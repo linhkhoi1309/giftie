@@ -42,9 +42,39 @@ if [ "$USER_POOL_CLIENT_ID" = "None" ]; then
     --prevent-user-existence-errors ENABLED --query UserPoolClient.ClientId --output text)
 fi
 
+# ---------- DynamoDB TTL: conversations, traces and rate counters expire on their own (B4.11e) ----------
+if [ "$(aws dynamodb describe-time-to-live --table-name "$TABLE_NAME" --query TimeToLiveDescription.TimeToLiveStatus --output text)" != ENABLED ]; then
+  say "enabling TTL on attribute ttl"
+  aws dynamodb update-time-to-live --table-name "$TABLE_NAME" --time-to-live-specification Enabled=true,AttributeName=ttl >/dev/null
+fi
+
+# ---------- Bedrock guardrail for chat input and card text (B2.8). The Lambda role may apply it. If creating it is
+# refused, the code falls back to its denylist + Nova Micro check (backend/shared/moderation.ts). Input filters
+# are milder than output ones: a false positive on a chat message ends the whole turn, a flagged card option is
+# only dropped ----------
+GUARDRAIL_ID=$(aws bedrock list-guardrails --query "guardrails[?name=='giftie-content'].id | [0]" --output text 2>/dev/null || echo None)
+if [ "$GUARDRAIL_ID" = "None" ] || [ -z "$GUARDRAIL_ID" ]; then
+  say "creating guardrail giftie-content"
+  GUARDRAIL_ID=$(aws bedrock create-guardrail --name giftie-content \
+    --blocked-input-messaging "Mình không giúp được việc này." \
+    --blocked-outputs-messaging "Lời chúc này chưa phù hợp." \
+    --content-policy-config '{"filtersConfig":[
+      {"type":"HATE","inputStrength":"MEDIUM","outputStrength":"HIGH"},
+      {"type":"INSULTS","inputStrength":"LOW","outputStrength":"HIGH"},
+      {"type":"SEXUAL","inputStrength":"MEDIUM","outputStrength":"HIGH"},
+      {"type":"VIOLENCE","inputStrength":"MEDIUM","outputStrength":"HIGH"},
+      {"type":"MISCONDUCT","inputStrength":"MEDIUM","outputStrength":"HIGH"},
+      {"type":"PROMPT_ATTACK","inputStrength":"MEDIUM","outputStrength":"NONE"}]}' \
+    --query guardrailId --output text 2>/dev/null || echo "")
+  [ -z "$GUARDRAIL_ID" ] && say "guardrail not allowed here: using the built-in denylist + Nova Micro check"
+else
+  say "guardrail giftie-content exists ($GUARDRAIL_ID)"
+fi
+
 # ---------- Lambdas + public Function URLs ----------
 (cd backend && npm install --no-audit --no-fund --silent && node build.mjs)
-ENV_VARS="Variables={TABLE_NAME=$TABLE_NAME,USER_POOL_ID=$USER_POOL_ID,USER_POOL_CLIENT_ID=$USER_POOL_CLIENT_ID}"
+# Prompt caching is opt-in until checked live (cacheReadInputTokens > 0 in the agent turn log): PROMPT_CACHE=on bash infra/setup.sh
+ENV_VARS="Variables={TABLE_NAME=$TABLE_NAME,USER_POOL_ID=$USER_POOL_ID,USER_POOL_CLIENT_ID=$USER_POOL_CLIENT_ID${GUARDRAIL_ID:+,GUARDRAIL_ID=$GUARDRAIL_ID},PROMPT_CACHE=${PROMPT_CACHE:-off}}"
 
 ensure_function() { # name in build.mjs, invoke mode (NONE: no Function URL), timeout (s)
   local name=$1 mode=$2 timeout=${3:-30} fn
@@ -114,6 +144,16 @@ if ! aws amplify get-branch --app-id "$AMPLIFY_APP_ID" --branch-name "$AMPLIFY_B
   aws amplify create-branch --app-id "$AMPLIFY_APP_ID" --branch-name "$AMPLIFY_BRANCH" --stage PRODUCTION >/dev/null
 fi
 WEB_URL="https://$AMPLIFY_BRANCH.$AMPLIFY_APP_ID.amplifyapp.com"
+
+# ---------- Link previews (B4.7): the share Lambda serves index.html with Open Graph tags for /c/* and /g/*.
+# Amplify proxies those paths to it (a 200 rewrite to an external URL), ahead of the SPA rule ----------
+ENV_VARS="${ENV_VARS%\}},WEB_URL=$WEB_URL}"
+ensure_function share BUFFERED 10
+SHARE_URL=$(aws lambda get-function-url-config --function-name "$(fn_name share)" --query FunctionUrl --output text)
+SHARE_URL=${SHARE_URL%/}
+SHARE_RULES="[{\"source\":\"/c/<*>\",\"target\":\"$SHARE_URL/c/<*>\",\"status\":\"200\"},{\"source\":\"/g/<*>\",\"target\":\"$SHARE_URL/g/<*>\",\"status\":\"200\"},${SPA_RULES#[}"
+aws amplify update-app --app-id "$AMPLIFY_APP_ID" --custom-rules "$SHARE_RULES" >/dev/null
+say "previews: /c/* and /g/* → $(fn_name share)"
 
 # ---------- Output ----------
 cat > .env.production.local <<EOF
