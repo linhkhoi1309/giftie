@@ -31,6 +31,10 @@ say() {
       else if (e.type === "ui") {
         const b = e.block
         const detail = b.kind === "gift_options" ? b.options.map((o) => `${o.name} ${o.price}`).join(" | ")
+          : b.kind === "card_preview" ? "
+" + (b.options ?? []).map((o) => `     ${o.verseChecked ? "✓" : "·"} ${o.message.replace(/
+/g, " / ")}`).join("
+")
           : b.kind === "price_breakdown" ? `${b.lines.map((l) => `${l.label} ${l.amount}`).join(" | ")} = ${b.total} (saved ${b.saved})` : ""
         console.log(`  🧩 ${b.kind} ${detail}`)
       }
