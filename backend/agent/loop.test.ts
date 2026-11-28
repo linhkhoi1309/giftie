@@ -1,0 +1,121 @@
+import type { Message } from '@aws-sdk/client-bedrock-runtime'
+import { describe, expect, it } from 'vitest'
+import type { AgentEvent, UserProfile } from '../../src/shared/contracts'
+import { MAX_MODEL_CALLS, appendUserText, runTurn, stripThinking, trimHistory, type Converse } from './loop'
+import type { AnyTool, ToolCtx } from './tools'
+
+const ctx: ToolCtx = { userId: 'khoi', profile: {} as UserProfile, lang: 'vi', conversationId: 'c1' }
+
+const echo: AnyTool = {
+  name: 'echo',
+  description: 'echo',
+  input: { type: 'object', properties: { n: { type: 'integer' } }, required: ['n'] },
+  label: () => 'Đang thử',
+  run: async ({ n }: { n: number }) => ({
+    result: { doubled: n * 2 },
+    summary: `n=${n}`,
+    blocks: [{ blockId: 'b1', kind: 'warning', level: 'info', title: 't', detail: 'd' }],
+  }),
+}
+
+const stop: AnyTool = {
+  ...echo,
+  name: 'stop',
+  run: async () => ({ result: { ok: true }, summary: 'stopped', endTurn: true }),
+}
+
+// A scripted model: each call returns the next message
+function scripted(replies: Message[]): Converse & { calls: Message[][] } {
+  const calls: Message[][] = []
+  const fn = async ({ messages }: { messages: Message[] }) => {
+    calls.push(structuredClone(messages))
+    const message = replies[calls.length - 1] ?? { role: 'assistant', content: [{ text: 'done' }] }
+    return { message, stopReason: message.content?.some((b) => b.toolUse) ? 'tool_use' : 'end_turn' }
+  }
+  return Object.assign(fn, { calls })
+}
+
+const toolCall = (name: string, input: unknown, id = 't1'): Message => ({
+  role: 'assistant',
+  content: [{ text: '<thinking>need data</thinking>' }, { toolUse: { toolUseId: id, name, input: input as never } }],
+})
+
+function run(converse: Converse, tools: AnyTool[] = [echo, stop]) {
+  const events: AgentEvent[] = []
+  const messages: Message[] = [{ role: 'user', content: [{ text: 'hi' }] }]
+  let t = 0
+  return runTurn({
+    converse,
+    tools,
+    system: 's',
+    messages,
+    ctx,
+    emit: (e) => events.push(e),
+    now: () => (t += 5),
+  }).then((r) => ({ r, events, messages }))
+}
+
+describe('runTurn', () => {
+  it('runs a tool, feeds the result back, streams steps, UI and the final text', async () => {
+    const model = scripted([toolCall('echo', { n: '21' }), { role: 'assistant', content: [{ text: 'Xong rồi!' }] }])
+    const { r, events, messages } = await run(model)
+    expect(events.map((e) => e.type)).toEqual(['step', 'ui', 'step', 'message'])
+    expect(events[2]).toMatchObject({ status: 'done', input: '{"n":21}', output: 'n=21', ms: 5 })
+    // second model call saw the tool result (input coerced from "21")
+    const result = model.calls[1].at(-1)!.content![0].toolResult!
+    expect(result).toMatchObject({ toolUseId: 't1', status: 'success', content: [{ json: { doubled: 42 } }] })
+    expect(r).toMatchObject({ text: 'Xong rồi!', traces: [{ step: 1, tool: 'echo', outputSummary: 'n=21' }] })
+    expect(messages).toHaveLength(4)
+  })
+
+  it('sends validation errors back to the model instead of running the tool', async () => {
+    const model = scripted([toolCall('echo', { m: 1 }), { role: 'assistant', content: [{ text: 'ok' }] }])
+    const { events } = await run(model)
+    const result = model.calls[1].at(-1)!.content![0].toolResult!
+    expect(result.status).toBe('error')
+    expect(JSON.stringify(result.content)).toContain('input.n: required')
+    expect(events.find((e) => e.type === 'step' && e.status === 'error')).toBeTruthy()
+  })
+
+  it('handles unknown tools and stops after a tool that ends the turn', async () => {
+    const model = scripted([toolCall('nope', {}), toolCall('stop', { n: 1 }, 't2')])
+    const { r, messages } = await run(model)
+    expect(model.calls).toHaveLength(2)
+    expect(messages.at(-1)!.role).toBe('user') // tool results kept, history stays valid
+    expect(r.traces.map((t) => t.outputSummary)).toEqual(['unknown tool', 'stopped'])
+  })
+
+  it('gives up politely after the step cap', async () => {
+    const model = scripted(Array.from({ length: 20 }, (_, i) => toolCall('echo', { n: i }, `t${i}`)))
+    const { r } = await run(model)
+    expect(model.calls).toHaveLength(MAX_MODEL_CALLS)
+    expect(r.text).toMatch(/thêm chút thông tin/)
+  })
+})
+
+describe('helpers', () => {
+  it('strips Nova thinking tags', () => {
+    expect(stripThinking('<thinking>plan</thinking>Chào bạn!')).toBe('Chào bạn!')
+    expect(stripThinking('<thinking>cut off')).toBe('')
+  })
+
+  it('merges a new message into trailing tool results', () => {
+    const m: Message[] = [{ role: 'user', content: [{ toolResult: { toolUseId: 'x', content: [] } }] }]
+    appendUserText(m, 'tiếp')
+    expect(m).toHaveLength(1)
+    expect(m[0].content).toHaveLength(2)
+  })
+
+  it('trims history to start at a real user message', () => {
+    const m: Message[] = [
+      { role: 'user', content: [{ text: 'a' }] },
+      { role: 'assistant', content: [{ text: 'b' }] },
+      { role: 'user', content: [{ toolResult: { toolUseId: 'x', content: [] } }] },
+      { role: 'assistant', content: [{ text: 'c' }] },
+      { role: 'user', content: [{ text: 'd' }] },
+      { role: 'assistant', content: [{ text: 'e' }] },
+    ]
+    expect(trimHistory(m, 4).map((x) => x.content![0].text ?? 'tool')).toEqual(['d', 'e'])
+    expect(trimHistory(m, 10)).toBe(m)
+  })
+})

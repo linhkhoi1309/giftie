@@ -46,17 +46,17 @@ fi
 (cd backend && npm install --no-audit --no-fund --silent && node build.mjs)
 ENV_VARS="Variables={TABLE_NAME=$TABLE_NAME,USER_POOL_ID=$USER_POOL_ID,USER_POOL_CLIENT_ID=$USER_POOL_CLIENT_ID}"
 
-ensure_function() { # name in build.mjs, invoke mode
-  local name=$1 mode=$2 fn
+ensure_function() { # name in build.mjs, invoke mode, timeout (s)
+  local name=$1 mode=$2 timeout=${3:-30} fn
   fn=$(fn_name "$name")
   if aws lambda get-function --function-name "$fn" >/dev/null 2>&1; then
     say "function $fn exists (code updates go through infra/deploy.sh)"
-    aws lambda update-function-configuration --function-name "$fn" --environment "$ENV_VARS" >/dev/null
+    aws lambda update-function-configuration --function-name "$fn" --environment "$ENV_VARS" --timeout "$timeout" >/dev/null
   else
     say "creating function $fn"
     aws lambda create-function --function-name "$fn" --runtime nodejs22.x --architectures arm64 \
       --handler index.handler --role "$LAMBDA_ROLE_ARN" --zip-file "fileb://backend/dist/$name.zip" \
-      --timeout 30 --memory-size 512 --environment "$ENV_VARS" >/dev/null
+      --timeout "$timeout" --memory-size 512 --environment "$ENV_VARS" >/dev/null
   fi
   aws lambda wait function-active-v2 --function-name "$fn"
   aws lambda wait function-updated-v2 --function-name "$fn"
@@ -75,6 +75,11 @@ ensure_function() { # name in build.mjs, invoke mode
 ensure_function api BUFFERED
 API_URL=$(aws lambda get-function-url-config --function-name "$(fn_name api)" --query FunctionUrl --output text)
 API_URL=${API_URL%/}
+# The agent streams NDJSON; up to 8 model calls per turn, so a longer timeout
+ensure_function agent RESPONSE_STREAM 90
+AGENT_URL=$(aws lambda get-function-url-config --function-name "$(fn_name agent)" --query FunctionUrl --output text)
+# The web app keeps the scripted mock agent until the real one has the full toolset: USE_REAL_AGENT=true bash infra/setup.sh
+[ "${USE_REAL_AGENT:-false}" = true ] && WEB_AGENT_URL=$AGENT_URL || WEB_AGENT_URL=
 
 # ---------- Amplify Hosting app (frontend only, manual deploys via infra/deploy-web.sh) ----------
 AMPLIFY_APP_ID=$(aws amplify list-apps --query "apps[?name=='$AMPLIFY_APP_NAME'].appId | [0]" --output text)
@@ -99,7 +104,7 @@ cat > .env.production.local <<EOF
 VITE_USER_POOL_ID=$USER_POOL_ID
 VITE_USER_POOL_CLIENT_ID=$USER_POOL_CLIENT_ID
 VITE_API_URL=$API_URL
-VITE_AGENT_URL=
+VITE_AGENT_URL=$WEB_AGENT_URL
 VITE_MOCK_API=true
 EOF
 echo
@@ -108,4 +113,5 @@ cat .env.production.local
 echo
 echo "Health check: $API_URL/health"
 curl -s "$API_URL/health"; echo
+echo "Agent:        $AGENT_URL   (check it with: bash infra/smoke-agent.sh)"
 echo "Web app:      $WEB_URL   (deploy it with: bash infra/deploy-web.sh)"

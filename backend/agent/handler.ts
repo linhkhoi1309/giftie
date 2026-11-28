@@ -1,0 +1,203 @@
+import { BedrockRuntimeClient, ConverseCommand, type Message } from '@aws-sdk/client-bedrock-runtime'
+import type { LambdaFunctionURLEvent } from 'aws-lambda'
+import { daysBetween, nextOccurrence } from '../../src/lib/dates'
+import type { AgentEvent, ChatMessage, Conversation, Occasion } from '../../src/shared/contracts'
+import { Unauthorized, requireUser } from '../shared/auth'
+import { batchWrite, getItem, item, newId, pk, putItem, sk } from '../shared/db'
+import { HttpError, parseBody } from '../shared/http'
+import { AGENT_FALLBACK_MODEL_ID, AGENT_MODEL_ID, BEDROCK_REGION } from '../shared/models'
+import * as repo from '../shared/repo'
+import * as v from '../shared/validate'
+import { appendUserText, runTurn, trimHistory, type Converse } from './loop'
+import { systemPrompt, type ChatContext } from './prompt'
+import { tools } from './tools'
+
+// The agent Lambda (PLAN.md §4.1): a streaming Function URL that answers one chat turn as newline-delimited
+// AgentEvents (src/shared/contracts.ts). The Cognito token is checked in code, like the api Lambda.
+
+const bedrock = new BedrockRuntimeClient({ region: BEDROCK_REGION })
+
+// Nova 2 Lite through the global profile; if that route is refused (global.* can land in an SCP-denied region,
+// PLAN.md §2.1), retry the call once on the regional fallback model.
+let modelId = AGENT_MODEL_ID
+const converse: Converse = async ({ system, messages, toolConfig }) => {
+  const send = (id: string) =>
+    bedrock.send(
+      new ConverseCommand({
+        modelId: id,
+        system: [{ text: system }],
+        messages,
+        toolConfig,
+        inferenceConfig: { maxTokens: 1500, temperature: 0.3 },
+      }),
+    )
+  let out
+  try {
+    out = await send(modelId)
+  } catch (err) {
+    const name = (err as Error).name
+    if (
+      modelId === AGENT_FALLBACK_MODEL_ID ||
+      !['AccessDeniedException', 'ValidationException', 'ResourceNotFoundException'].includes(name)
+    )
+      throw err
+    console.warn(JSON.stringify({ msg: 'agent model refused, using fallback', modelId, error: name }))
+    modelId = AGENT_FALLBACK_MODEL_ID
+    out = await send(modelId)
+  }
+  return { message: out.output?.message ?? { role: 'assistant', content: [] }, stopReason: out.stopReason }
+}
+
+const MAX_CHAT_MESSAGES = 60
+
+interface ConversationLog {
+  messages: Message[] // Bedrock history (trimmed), kept apart from the UI messages
+  traceCount: number
+}
+
+async function loadContext(
+  userId: string,
+  today: string,
+  c: Record<string, unknown> | undefined,
+): Promise<ChatContext> {
+  if (!c) return {}
+  const recipientId = v.optStr(c.recipientId, 'context.recipientId', 60)
+  const occasionId = v.optStr(c.occasionId, 'context.occasionId', 60)
+  const fundId = v.optStr(c.fundId, 'context.fundId', 60)
+  const [occasion, fund] = await Promise.all([
+    occasionId ? getItem<Occasion>(repo.occasionKey(userId, occasionId)) : undefined,
+    fundId ? repo.getFund(userId, fundId) : undefined,
+  ])
+  const rid = recipientId ?? occasion?.recipientId ?? fund?.recipientId
+  const recipient = rid ? await repo.getRecipient(userId, rid) : undefined
+  const nextDate = occasion && nextOccurrence(occasion.date, today, occasion.recurring)
+  return {
+    recipient,
+    occasion: occasion && { ...occasion, nextDate, daysLeft: daysBetween(today, nextDate!) },
+    fund,
+  }
+}
+
+export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionURLEvent, responseStream) => {
+  const reply = (statusCode: number, body: unknown) => {
+    const out = awslambda.HttpResponseStream.from(responseStream, {
+      statusCode,
+      headers: { 'content-type': 'application/json' },
+    })
+    out.write(JSON.stringify(body))
+    out.end()
+  }
+
+  if (event.requestContext.http.method !== 'POST')
+    return reply(405, { error: 'method_not_allowed', message: 'POST only' })
+
+  let user
+  try {
+    user = await requireUser(event)
+  } catch (err) {
+    if (err instanceof Unauthorized) return reply(401, { error: 'unauthorized', message: err.message })
+    throw err
+  }
+
+  let message: string, conversationId: string | undefined, rawContext: Record<string, unknown> | undefined
+  try {
+    const b = v.obj(parseBody(event))
+    message = v.str(b.message, 'message', 2000)
+    conversationId = v.optStr(b.conversationId, 'conversationId', 60)
+    rawContext = b.context === undefined ? undefined : v.obj(b.context)
+  } catch (err) {
+    if (err instanceof HttpError) return reply(err.status, { error: err.code, message: err.message })
+    throw err
+  }
+
+  const out = awslambda.HttpResponseStream.from(responseStream, {
+    statusCode: 200,
+    headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-cache' },
+  })
+  const emit = (e: AgentEvent) => out.write(`${JSON.stringify(e)}\n`)
+
+  try {
+    const userId = user.userId
+    const id = conversationId ?? newId('conv')
+    const logKey = { pk: pk.user(userId), sk: sk('CONVLOG', id) }
+    const [profile, conversation, log] = await Promise.all([
+      repo.getProfile(userId),
+      conversationId ? repo.getConversation(userId, id) : undefined,
+      conversationId ? getItem<ConversationLog>(logKey) : undefined,
+    ])
+    const context = await loadContext(userId, profile.today, rawContext)
+
+    const history = log?.messages ?? []
+    appendUserText(history, message)
+    const startedAt = new Date().toISOString()
+    const result = await runTurn({
+      converse,
+      tools,
+      system: systemPrompt(
+        profile,
+        context,
+        tools.map((t) => t.name),
+      ),
+      messages: history,
+      ctx: { userId, profile, lang: profile.language, conversationId: id },
+      emit,
+    })
+
+    // Save the turn: UI messages, the model history, and one AgentTrace per tool step (B1.8)
+    const now = new Date().toISOString()
+    const chat: ChatMessage[] = [
+      ...(conversation?.messages ?? []),
+      { role: 'user' as const, text: message, createdAt: startedAt },
+      {
+        role: 'assistant' as const,
+        text: result.text || undefined,
+        blocks: result.blocks.length ? result.blocks : undefined,
+        createdAt: now,
+      },
+    ].slice(-MAX_CHAT_MESSAGES)
+    const saved: Conversation = {
+      id,
+      title: conversation?.title ?? message.slice(0, 60),
+      messages: chat,
+      updatedAt: now,
+    }
+    const traceBase = log?.traceCount ?? 0
+    await Promise.all([
+      putItem({ pk: pk.user(userId), sk: sk('CONV', id) }, 'CONV', saved, userId),
+      putItem(
+        logKey,
+        'CONVLOG',
+        { messages: trimHistory(history), traceCount: traceBase + result.traces.length },
+        userId,
+      ),
+      batchWrite(
+        result.traces.map((t, i) => {
+          const n = traceBase + i + 1
+          return item(
+            { pk: pk.user(userId), sk: sk('TRACE', `${id}#${String(n).padStart(4, '0')}`) },
+            'TRACE',
+            { ...t, step: n, id: `${id}-${n}`, conversationId: id },
+            userId,
+          )
+        }),
+      ),
+    ])
+    emit({ type: 'done', conversationId: id })
+  } catch (err) {
+    const name = (err as Error).name
+    const throttled = name === 'ThrottlingException' || name === 'ServiceQuotaExceededException'
+    console.error(JSON.stringify({ msg: 'agent turn failed', error: (err as Error).stack ?? String(err) }))
+    emit({
+      type: 'error',
+      message: '',
+      retryable: true,
+      code: throttled
+        ? 'throttled'
+        : name.endsWith('Exception') && name !== 'ConditionalCheckFailedException'
+          ? 'model_error'
+          : 'internal',
+    })
+  } finally {
+    out.end()
+  }
+})

@@ -11,6 +11,9 @@ export const BEDROCK_REGION = 'ap-southeast-1'
 // Agent loop + card/poem writing
 export const AGENT_MODEL_ID = 'global.amazon.nova-2-lite-v1:0'
 
+// Regional fallback when the global profile is refused (B0.2: correct tool calls, ~1.4 s, stiffer wording)
+export const AGENT_FALLBACK_MODEL_ID = 'apac.amazon.nova-pro-v1:0'
+
 // Cheap sub-tasks (catalog ranking, scam-link triage)
 export const FAST_MODEL_ID = 'apac.amazon.nova-micro-v1:0'
 

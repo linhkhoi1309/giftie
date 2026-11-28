@@ -34,6 +34,7 @@ export type Model =
   | 'NOTIF'
   | 'VOUCHER'
   | 'CONV'
+  | 'CONVLOG' // a conversation's Bedrock history, kept out of the CONV item the app reads
   | 'TRACE'
   | 'JOB'
   | 'EMPLOYEE'

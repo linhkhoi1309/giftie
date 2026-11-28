@@ -36,6 +36,7 @@ The backend runs on the contest AWS account, which only allows AWS commands from
    bash infra/demo-users.sh   # create/reset the 3 demo logins (khoi, lan, hung) from src/shared/demo-accounts.json
    bash infra/deploy.sh [fn]  # bundle + upload Lambda code (all, or one, e.g. api)
    bash infra/seed.sh [user]  # catalog + reset demo accounts to seed/personas.md (all, or one); idempotent
+   bash infra/smoke-agent.sh [user] [msg]  # chat with the live agent Lambda and print the streamed events
    bash infra/smoke-api.sh [user]  # call the live api as a demo user and check every route (cleans up after itself)
    bash infra/deploy-web.sh   # build the PWA and publish it to Amplify Hosting
    ```

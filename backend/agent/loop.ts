@@ -1,0 +1,179 @@
+import type { ContentBlock, Message, ToolConfiguration, ToolResultBlock } from '@aws-sdk/client-bedrock-runtime'
+import type { AgentEvent, AgentTrace, UiBlock } from '../../src/shared/contracts'
+import { coerce, validate } from './schema'
+import type { AnyTool, ToolCtx } from './tools'
+
+// One agent turn (PLAN.md §4.1): model → tool calls → run tools → feed results back → repeat, at most
+// MAX_MODEL_CALLS times. Streams `step`, `message` and `ui` events as it goes. The model call is injected, so the
+// loop is tested without Bedrock (loop.test.ts) and the handler can add retries and fallbacks around it.
+
+export const MAX_MODEL_CALLS = 8
+
+export type Converse = (req: { system: string; messages: Message[]; toolConfig: ToolConfiguration }) => Promise<{
+  message: Message
+  stopReason?: string
+}>
+
+export type TraceRow = Omit<AgentTrace, 'id' | 'conversationId'>
+
+export interface TurnResult {
+  text: string // what the assistant said this turn, for the saved ChatMessage
+  blocks: UiBlock[]
+  traces: TraceRow[]
+}
+
+// Nova wraps its reasoning in <thinking>…</thinking>; the user only sees what's outside it
+export function stripThinking(text: string): string {
+  return text
+    .replace(/<thinking>[\s\S]*?<\/thinking>/g, '')
+    .replace(/<thinking>[\s\S]*$/, '')
+    .replace(/<\/?response>/g, '')
+    .trim()
+}
+
+export function toolConfig(tools: AnyTool[]): ToolConfiguration {
+  return {
+    tools: tools.map((t) => ({
+      toolSpec: { name: t.name, description: t.description, inputSchema: { json: t.input as never } },
+    })),
+  }
+}
+
+const brief = (v: unknown, max = 120) => {
+  const s = typeof v === 'string' ? v : JSON.stringify(v)
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s
+}
+
+// Bedrock wants a JSON object as a tool result
+const asJson = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v : { result: v })
+
+export async function runTurn(opts: {
+  converse: Converse
+  tools: AnyTool[]
+  system: string
+  messages: Message[] // full history, ending with the new user message; extended in place
+  ctx: ToolCtx
+  emit: (e: AgentEvent) => void
+  now?: () => number
+}): Promise<TurnResult> {
+  const { converse, tools, system, messages, ctx, emit, now = Date.now } = opts
+  const config = toolConfig(tools)
+  const said: string[] = []
+  const blocks: UiBlock[] = []
+  const traces: TraceRow[] = []
+  let stepNo = 0
+
+  for (let call = 0; call < MAX_MODEL_CALLS; call++) {
+    const { message, stopReason } = await converse({ system, messages, toolConfig: config })
+    messages.push(message)
+
+    for (const block of message.content ?? []) {
+      const text = block.text ? stripThinking(block.text) : ''
+      if (text) {
+        said.push(text)
+        emit({ type: 'message', text })
+      }
+    }
+
+    const uses = (message.content ?? []).flatMap((b) => (b.toolUse ? [b.toolUse] : []))
+    if (stopReason !== 'tool_use' || !uses.length) return { text: said.join('\n\n'), blocks, traces }
+
+    const results: ContentBlock[] = []
+    let endTurn = false
+    for (const use of uses) {
+      const tool = tools.find((t) => t.name === use.name)
+      const stepId = `s${++stepNo}`
+      const label = tool ? tool.label(ctx.lang, use.input ?? {}) : (use.name ?? 'tool')
+      emit({ type: 'step', stepId, tool: use.name ?? '', label, status: 'running' })
+      const started = now()
+
+      let status: ToolResultBlock['status'] = 'success'
+      let result: unknown
+      let output: string
+      let inputSummary = brief(use.input ?? {})
+      if (!tool) {
+        status = 'error'
+        result = { error: `Unknown tool ${use.name}. Available: ${tools.map((t) => t.name).join(', ')}` }
+        output = 'unknown tool'
+      } else {
+        const input = coerce(tool.input, use.input ?? {})
+        const errors = validate(tool.input, input)
+        inputSummary = tool.summarize && !errors.length ? tool.summarize(input) : brief(input)
+        if (errors.length) {
+          status = 'error'
+          result = { error: 'Invalid input, fix these and call again', details: errors }
+          output = `invalid input: ${errors.join('; ')}`
+        } else {
+          try {
+            const outcome = await tool.run(input, ctx)
+            result = outcome.result
+            output = outcome.summary
+            for (const b of outcome.blocks ?? []) {
+              blocks.push(b)
+              emit({ type: 'ui', block: b })
+            }
+            endTurn ||= !!outcome.endTurn
+          } catch (err) {
+            console.error(JSON.stringify({ msg: 'tool failed', tool: use.name, error: (err as Error).stack }))
+            status = 'error'
+            result = { error: 'The tool failed. Tell the user briefly and offer to try again.' }
+            output = 'error'
+          }
+        }
+      }
+
+      const ms = now() - started
+      emit({
+        type: 'step',
+        stepId,
+        tool: use.name ?? '',
+        label,
+        status: status === 'error' ? 'error' : 'done',
+        ms,
+        input: inputSummary,
+        output: brief(output),
+        guardrail: tool?.guardrail || undefined,
+      })
+      traces.push({
+        step: stepNo,
+        tool: use.name ?? '',
+        inputSummary,
+        outputSummary: brief(output),
+        ms,
+        guardrail: tool?.guardrail || undefined,
+      })
+      results.push({ toolResult: { toolUseId: use.toolUseId, status, content: [{ json: asJson(result) as never }] } })
+    }
+    // Results always go into the history, so the conversation stays valid for the next turn
+    messages.push({ role: 'user', content: results })
+    if (endTurn) return { text: said.join('\n\n'), blocks, traces }
+  }
+
+  const fallback =
+    ctx.lang === 'en'
+      ? 'This is taking more steps than expected. Could you tell me a bit more about what you need?'
+      : 'Mình cần thêm chút thông tin để làm tiếp. Bạn nói rõ hơn giúp mình nhé?'
+  emit({ type: 'message', text: fallback })
+  said.push(fallback)
+  return { text: said.join('\n\n'), blocks, traces }
+}
+
+// A new user message joins a trailing tool-result message (Bedrock requires user/assistant to alternate)
+export function appendUserText(messages: Message[], text: string): void {
+  const last = messages.at(-1)
+  if (last?.role === 'user') last.content = [...(last.content ?? []), { text }]
+  else messages.push({ role: 'user', content: [{ text }] })
+}
+
+// Keeps the history under the item size limit: the last `max` messages, starting at a user message that
+// carries text (a history can't open with tool results whose tool calls were cut off)
+export function trimHistory(messages: Message[], max = 40): Message[] {
+  if (messages.length <= max) return messages
+  let start = messages.length - max
+  while (
+    start < messages.length &&
+    !(messages[start].role === 'user' && (messages[start].content ?? []).every((b) => !b.toolResult))
+  )
+    start++
+  return messages.slice(start)
+}
