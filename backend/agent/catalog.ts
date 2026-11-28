@@ -63,6 +63,7 @@ export interface SearchInput {
   deliveryArea?: string // HCM / HN / DN; e-gifts always qualify
   eGiftOnly?: boolean
   limit?: number
+  query?: string // the user's own message: a product named there ranks first and ignores excludeCategories
 }
 
 const MIN_RESULTS = 6
@@ -76,11 +77,15 @@ export function searchProducts(products: Product[], input: SearchInput): { hits:
   const terms = (input.keywords ?? []).map(fold).filter(Boolean)
   const words = [...new Set(terms.flatMap((t) => t.split(/\s+/)).filter((w) => w.length > 1))]
   const target = input.budgetMax * 0.8
+  const query = input.query ? fold(input.query) : ''
+  const isNamed = (p: Product) => !!query && fold(p.name).length > 6 && query.includes(fold(p.name))
 
   const eligible = products.filter((p) => {
     if (p.price > input.budgetMax || p.price < (input.budgetMin ?? 0)) return false
     if (input.categories?.length && !input.categories.includes(p.category)) return false
-    if (input.excludeCategories?.includes(p.category)) return false
+    // A product the user named ("Hộp quà doanh nhân cao cấp") is never hidden by an excluded category: live tests
+    // showed Nova excluding whole categories on weak hints
+    if (input.excludeCategories?.includes(p.category) && !isNamed(p)) return false
     const eGift = p.deliveryAreas.length === 0
     if (input.eGiftOnly && !eGift) return false
     if (input.deliveryArea && !eGift && !p.deliveryAreas.includes(input.deliveryArea.toUpperCase())) return false
@@ -91,7 +96,7 @@ export function searchProducts(products: Product[], input: SearchInput): { hits:
     const tags = p.tags.map(fold)
     const name = fold(p.name)
     const desc = fold(p.description)
-    let score = 0
+    let score = isNamed(p) ? 50 : 0
     for (const t of terms) {
       if (tags.includes(t)) score += 6
       else if (tags.some((g) => g.includes(t) || t.includes(g))) score += 4

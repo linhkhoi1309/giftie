@@ -72,3 +72,16 @@ describe('search fill-up', () => {
     expect(r.hits[0].product.id).toBe('p-golf-lesson')
   })
 })
+
+describe('named products', () => {
+  it('ranks a product the user named first, even in an excluded category', () => {
+    const r = searchProducts(catalog, {
+      budgetMax: 1_500_000,
+      keywords: ['doanh nhân', 'cao cấp'],
+      excludeCategories: ['tea_coffee', 'cakes', 'flowers'],
+      query: 'Cho mình xem Hộp quà doanh nhân cao cấp để tặng anh Tuấn',
+    })
+    expect(r.hits[0].product.id).toBe(INJECTION_PRODUCT_ID)
+    expect(r.hits.slice(1).every((h) => h.product.category !== 'tea_coffee')).toBe(true)
+  })
+})

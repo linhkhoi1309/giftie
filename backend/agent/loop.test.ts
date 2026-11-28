@@ -4,7 +4,7 @@ import type { AgentEvent, UserProfile } from '../../src/shared/contracts'
 import { MAX_MODEL_CALLS, appendUserText, plainText, runTurn, stripThinking, trimHistory, type Converse } from './loop'
 import type { AnyTool, ToolCtx } from './tools'
 
-const ctx: ToolCtx = { userId: 'khoi', profile: {} as UserProfile, lang: 'vi', conversationId: 'c1' }
+const ctx: ToolCtx = { userId: 'khoi', profile: {} as UserProfile, lang: 'vi', conversationId: 'c1', userMessage: 'hi' }
 
 const echo: AnyTool = {
   name: 'echo',

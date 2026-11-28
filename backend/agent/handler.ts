@@ -146,7 +146,7 @@ export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionU
         tools.map((t) => t.name),
       ),
       messages: history,
-      ctx: { userId, profile, lang: profile.language, conversationId: id },
+      ctx: { userId, profile, lang: profile.language, conversationId: id, userMessage: message },
       emit,
       nudge: showSearchedGifts,
       filterText: dropRepeatedOptions,

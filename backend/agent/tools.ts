@@ -14,6 +14,7 @@ export interface ToolCtx {
   profile: UserProfile
   lang: Language
   conversationId: string
+  userMessage: string // this turn's message, as typed
 }
 
 export interface ToolOutcome {
@@ -204,10 +205,10 @@ const searchCatalog: Tool<SearchArgs> = {
     ]
       .filter(Boolean)
       .join(' · '),
-  run: async (input, { userId }) => {
+  run: async (input, { userId, userMessage }) => {
     const recipient = input.recipientId ? await repo.getRecipient(userId, input.recipientId) : undefined
     const deliveryArea = input.deliveryArea ?? recipient?.deliveryArea
-    const { hits, matched } = searchProducts(await loadCatalog(), { ...input, deliveryArea })
+    const { hits, matched } = searchProducts(await loadCatalog(), { ...input, deliveryArea, query: userMessage })
     const flagged: string[] = []
     const items = hits.map(({ product: p }) => {
       const clean = sanitizeText(p.description)
