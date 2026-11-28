@@ -70,8 +70,10 @@ export async function runTurn(opts: {
   // Checked when the model wants to stop; a returned reminder is sent back once (as a user note) and its reply
   // replaces the held-back text. Used to make sure recommended products are shown as cards.
   nudge?: (turn: { toolsUsed: string[]; blocks: UiBlock[] }) => string | undefined
+  // Last edit of each text before it's shown, given the UI blocks already shown this turn
+  filterText?: (text: string, blocks: UiBlock[]) => string
 }): Promise<TurnResult> {
-  const { converse, tools, system, messages, ctx, emit, now = Date.now, nudge } = opts
+  const { converse, tools, system, messages, ctx, emit, now = Date.now, nudge, filterText } = opts
   const toolsUsed: string[] = []
   let nudged = false
   const config = toolConfig(tools)
@@ -95,7 +97,9 @@ export async function runTurn(opts: {
       continue // the held-back text is never shown; the corrected reply is
     }
 
-    for (const text of texts) {
+    for (const raw of texts) {
+      const text = filterText ? filterText(raw, blocks) : raw
+      if (!text) continue
       said.push(text)
       emit({ type: 'message', text })
     }

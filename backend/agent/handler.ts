@@ -10,7 +10,7 @@ import * as repo from '../shared/repo'
 import * as v from '../shared/validate'
 import { appendUserText, runTurn, trimHistory, type Converse } from './loop'
 import { systemPrompt, type ChatContext } from './prompt'
-import { tools } from './tools'
+import { dropRepeatedOptions, tools } from './tools'
 
 // The agent Lambda (PLAN.md §4.1): a streaming Function URL that answers one chat turn as newline-delimited
 // AgentEvents (src/shared/contracts.ts). The Cognito token is checked in code, like the api Lambda.
@@ -149,6 +149,7 @@ export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionU
       ctx: { userId, profile, lang: profile.language, conversationId: id },
       emit,
       nudge: showSearchedGifts,
+      filterText: dropRepeatedOptions,
     })
 
     // Save the turn: UI messages, the model history, and one AgentTrace per tool step (B1.8)
