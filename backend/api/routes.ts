@@ -18,6 +18,8 @@ import { ConditionFailed, deleteItem, newId, updateItem } from '../shared/db'
 import * as funds from '../shared/funds'
 import { HttpError, notFound } from '../shared/http'
 import { budgetInsight } from '../shared/insights'
+import { checkLinkSafety } from '../shared/linkSafety'
+import { CardRejected, writeCheckedCard } from '../shared/moderation'
 import { jobKey } from '../shared/jobs'
 import { advanceOrders, approveOrder } from '../shared/orders'
 import { checkPin } from '../shared/pin'
@@ -254,13 +256,18 @@ export const routes: Routes = {
       req.recipientId ? repo.getRecipient(user.userId, req.recipientId) : undefined,
     ])
     try {
-      const options = await composeCard(
-        req,
-        { senderName: profile.name, recipient, occasionType: req.occasionType, toneSamples: profile.toneSamples },
-        generateText,
-      )
+      // Generated text is checked before it's shown (B2.8); the user's own draft (mode own) is theirs to write
+      const write = () =>
+        composeCard(
+          req,
+          { senderName: profile.name, recipient, occasionType: req.occasionType, toneSamples: profile.toneSamples },
+          generateText,
+        )
+      const { options } = req.mode === 'own' ? { options: await write() } : await writeCheckedCard(write)
       return { options }
     } catch (err) {
+      if (err instanceof CardRejected)
+        throw new HttpError(422, 'card_rejected', 'The writer could not produce a suitable message, try another style')
       const name = (err as Error).name
       if (name === 'ThrottlingException' || /every draft failed/.test((err as Error).message))
         throw new HttpError(503, 'writer_busy', 'The card writer is busy, please try again')
@@ -375,6 +382,12 @@ export const routes: Routes = {
       },
       loadCatalog,
     )
+  },
+
+  // ---------- scam-link checker (B4.5): rules + a Nova Micro reading of the message; the link is never opened ----------
+  'POST /link-check': async ({ body }) => {
+    const b = v.obj(body)
+    return checkLinkSafety(v.str(b.url, 'url', 2000), v.optStr(b.text, 'text', 3000) ?? '')
   },
 
   // ---------- demo tools (B4.3) ----------

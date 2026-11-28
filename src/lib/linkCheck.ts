@@ -1,8 +1,9 @@
 import type { UiBlock } from '../shared/contracts'
 
-// Stand-in for check_link_safety (PLAN.md B4.5) behind POST /link-check while VITE_MOCK_API=true. A plain rule set
-// over the URL and the message around it; the real tool adds domain age and a Nova Micro triage on the page text.
-// Reasons are Vietnamese because the demo personas are; the real tool answers in the user's language.
+// Scam-link rules (PLAN.md B4.5), shared by the backend's POST /link-check + check_link_safety and the mock API.
+// A plain rule set over the URL and the message around it; the link itself is never opened. The backend adds a
+// Nova Micro reading of the message on top, which can only raise the verdict. Reasons are Vietnamese because the
+// demo personas are.
 
 type Verdict = Extract<UiBlock, { kind: 'link_verdict' }>
 
@@ -35,7 +36,7 @@ const fold = (s: string) =>
     .replace(/[̀-ͯ]/g, '')
     .replace(/đ/g, 'd')
 
-export function checkLinkMock(input: string, text = ''): Verdict {
+export function checkLink(input: string, text = ''): Verdict {
   const raw = extractUrl(input) ?? input.trim()
   const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
   let url: URL
@@ -76,7 +77,7 @@ export function checkLinkMock(input: string, text = ''): Verdict {
 }
 
 const verdict = (url: string, v: Verdict['verdict'], reasons: string[]): Verdict => ({
-  blockId: `b-link-${Date.now()}`,
+  blockId: `b-link-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
   kind: 'link_verdict',
   url,
   verdict: v,

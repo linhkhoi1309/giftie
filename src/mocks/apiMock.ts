@@ -18,7 +18,7 @@ import type {
 } from '../shared/contracts'
 import { planGiftLink } from '../lib/links'
 import { composeCardMock } from './cardWriterMock'
-import { checkLinkMock } from './linkCheckMock'
+import { checkLink as checkLinkMock } from '../lib/linkCheck'
 import * as funds from './fundsMock'
 
 // Answers REST routes with Khôi's persona (seed/personas.md) while the backend routes don't exist yet.

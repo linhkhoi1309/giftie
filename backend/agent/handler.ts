@@ -10,6 +10,7 @@ import * as repo from '../shared/repo'
 import * as v from '../shared/validate'
 import { appendUserText, runTurn, trimHistory, type Converse } from './loop'
 import { systemPrompt, type ChatContext } from './prompt'
+import { preflight } from './preflight'
 import { SLOT_PICK, dropRepeatedOptions, tools } from './tools'
 
 // The agent Lambda (PLAN.md §4.1): a streaming Function URL that answers one chat turn as newline-delimited
@@ -79,6 +80,13 @@ const nudgesFor =
     return undefined
   }
 
+// A turn the input guardrail stopped: the reply goes into the history too, so it keeps alternating
+function blockedTurn(text: string, history: Message[], emit: (e: AgentEvent) => void) {
+  emit({ type: 'message', text })
+  history.push({ role: 'assistant', content: [{ text }] })
+  return { text, blocks: [] as UiBlock[], traces: [] }
+}
+
 interface ConversationLog {
   messages: Message[] // Bedrock history (trimmed), kept apart from the UI messages
   traceCount: number
@@ -128,10 +136,10 @@ export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionU
     throw err
   }
 
-  let message: string, conversationId: string | undefined, rawContext: Record<string, unknown> | undefined
+  let rawMessage: string, conversationId: string | undefined, rawContext: Record<string, unknown> | undefined
   try {
     const b = v.obj(parseBody(event))
-    message = v.str(b.message, 'message', 2000)
+    rawMessage = v.str(b.message, 'message', 2000)
     conversationId = v.optStr(b.conversationId, 'conversationId', 60)
     rawContext = b.context === undefined ? undefined : v.obj(b.context)
   } catch (err) {
@@ -156,10 +164,18 @@ export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionU
     ])
     const context = await loadContext(userId, profile.today, rawContext)
 
+    // Secrets masked, input guardrail, pasted-link check: before the model sees anything (preflight.ts)
+    const pre = await preflight(rawMessage, profile.language, emit)
+    const message = pre.message
     const history = log?.messages ?? []
     appendUserText(history, message)
+    for (const note of pre.notes) appendUserText(history, note)
+    const preBlocks = pre.blocks
+    const preTraces = pre.traces
     const startedAt = new Date().toISOString()
-    const result = await runTurn({
+    const result = pre.blockedReply
+      ? blockedTurn(pre.blockedReply, history, emit)
+      : await runTurn({
       converse,
       tools,
       system: systemPrompt(
@@ -175,6 +191,7 @@ export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionU
     })
 
     // Save the turn: UI messages, the model history, and one AgentTrace per tool step (B1.8)
+    const traces = [...preTraces, ...result.traces]
     const now = new Date().toISOString()
     const chat: ChatMessage[] = [
       ...(conversation?.messages ?? []),
@@ -182,7 +199,7 @@ export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionU
       {
         role: 'assistant' as const,
         text: result.text || undefined,
-        blocks: result.blocks.length ? result.blocks : undefined,
+        blocks: preBlocks.length + result.blocks.length ? [...preBlocks, ...result.blocks] : undefined,
         createdAt: now,
       },
     ].slice(-MAX_CHAT_MESSAGES)
@@ -198,11 +215,11 @@ export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionU
       putItem(
         logKey,
         'CONVLOG',
-        { messages: trimHistory(history), traceCount: traceBase + result.traces.length },
+        { messages: trimHistory(history), traceCount: traceBase + traces.length },
         userId,
       ),
       batchWrite(
-        result.traces.map((t, i) => {
+        traces.map((t, i) => {
           const n = traceBase + i + 1
           return item(
             { pk: pk.user(userId), sk: sk('TRACE', `${id}#${String(n).padStart(4, '0')}`) },

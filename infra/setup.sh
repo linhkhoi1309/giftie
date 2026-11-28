@@ -42,9 +42,36 @@ if [ "$USER_POOL_CLIENT_ID" = "None" ]; then
     --prevent-user-existence-errors ENABLED --query UserPoolClient.ClientId --output text)
 fi
 
+# ---------- DynamoDB TTL: conversations, traces and rate counters expire on their own (B4.11e) ----------
+if [ "$(aws dynamodb describe-time-to-live --table-name "$TABLE_NAME" --query TimeToLiveDescription.TimeToLiveStatus --output text)" != ENABLED ]; then
+  say "enabling TTL on attribute ttl"
+  aws dynamodb update-time-to-live --table-name "$TABLE_NAME" --time-to-live-specification Enabled=true,AttributeName=ttl >/dev/null
+fi
+
+# ---------- Bedrock guardrail for chat input and card text (B2.8). The Lambda role may apply it. If creating it is
+# refused, the code falls back to its denylist + Nova Micro check (backend/shared/moderation.ts) ----------
+GUARDRAIL_ID=$(aws bedrock list-guardrails --query "guardrails[?name=='giftie-content'].id | [0]" --output text 2>/dev/null || echo None)
+if [ "$GUARDRAIL_ID" = "None" ] || [ -z "$GUARDRAIL_ID" ]; then
+  say "creating guardrail giftie-content"
+  GUARDRAIL_ID=$(aws bedrock create-guardrail --name giftie-content \
+    --blocked-input-messaging "Mình không giúp được việc này." \
+    --blocked-outputs-messaging "Lời chúc này chưa phù hợp." \
+    --content-policy-config '{"filtersConfig":[
+      {"type":"HATE","inputStrength":"HIGH","outputStrength":"HIGH"},
+      {"type":"INSULTS","inputStrength":"MEDIUM","outputStrength":"HIGH"},
+      {"type":"SEXUAL","inputStrength":"HIGH","outputStrength":"HIGH"},
+      {"type":"VIOLENCE","inputStrength":"HIGH","outputStrength":"HIGH"},
+      {"type":"MISCONDUCT","inputStrength":"HIGH","outputStrength":"HIGH"},
+      {"type":"PROMPT_ATTACK","inputStrength":"HIGH","outputStrength":"NONE"}]}' \
+    --query guardrailId --output text 2>/dev/null || echo "")
+  [ -z "$GUARDRAIL_ID" ] && say "guardrail not allowed here: using the built-in denylist + Nova Micro check"
+else
+  say "guardrail giftie-content exists ($GUARDRAIL_ID)"
+fi
+
 # ---------- Lambdas + public Function URLs ----------
 (cd backend && npm install --no-audit --no-fund --silent && node build.mjs)
-ENV_VARS="Variables={TABLE_NAME=$TABLE_NAME,USER_POOL_ID=$USER_POOL_ID,USER_POOL_CLIENT_ID=$USER_POOL_CLIENT_ID}"
+ENV_VARS="Variables={TABLE_NAME=$TABLE_NAME,USER_POOL_ID=$USER_POOL_ID,USER_POOL_CLIENT_ID=$USER_POOL_CLIENT_ID${GUARDRAIL_ID:+,GUARDRAIL_ID=$GUARDRAIL_ID}}"
 
 ensure_function() { # name in build.mjs, invoke mode (NONE: no Function URL), timeout (s)
   local name=$1 mode=$2 timeout=${3:-30} fn

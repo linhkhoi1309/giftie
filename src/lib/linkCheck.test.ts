@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkLinkMock, extractUrl } from './linkCheckMock'
+import { checkLink as checkLinkMock, extractUrl } from './linkCheck'
 
 describe('checkLinkMock', () => {
   it('finds the link inside a pasted message', () => {
