@@ -16,6 +16,9 @@ export interface Movement {
   note?: string
   // Writes that must commit together with the money (order → paid, contribution → paid, …)
   with?: TransactItem[]
+  // The balance the caller checked its rules (caps) against. Set it and the movement is tried once, failing with
+  // ConditionFailed if the balance moved, so the caller re-checks instead of the provider retrying blindly.
+  expectBalance?: number
 }
 
 export interface PaymentProvider {
@@ -71,18 +74,23 @@ export function walletTransaction(
 async function move(m: Movement, sign: 1 | -1): Promise<LedgerEntry> {
   const ledgerId = newId('l')
   // Retry when another write changed the balance between our read and the transaction
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const profile = await getItem<{ walletBalance: number }>({ pk: pk.user(m.userId), sk: sk('PROFILE') })
-    if (!profile) throw new HttpError(404, 'not_found', 'No wallet for this user')
-    if (sign < 0 && profile.walletBalance < m.amount) throw insufficientFunds()
-    const { items, entry } = walletTransaction(m, profile.walletBalance, sign, ledgerId, new Date().toISOString())
+  const attempts = m.expectBalance === undefined ? 3 : 1
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    let balance = m.expectBalance
+    if (balance === undefined) {
+      const profile = await getItem<{ walletBalance: number }>({ pk: pk.user(m.userId), sk: sk('PROFILE') })
+      if (!profile) throw new HttpError(404, 'not_found', 'No wallet for this user')
+      balance = profile.walletBalance
+    }
+    if (sign < 0 && balance < m.amount) throw insufficientFunds()
+    const { items, entry } = walletTransaction(m, balance, sign, ledgerId, new Date().toISOString())
     try {
       await transact(items)
       return entry
     } catch (err) {
       // A failed `with` condition (e.g. the order is no longer pending) also lands here; the caller's own
       // re-check after the retries turns it into the right error
-      if (!(err instanceof ConditionFailed)) throw err
+      if (!(err instanceof ConditionFailed) || m.expectBalance !== undefined) throw err
     }
   }
   throw new ConditionFailed('wallet changed during payment, or a linked write was rejected')

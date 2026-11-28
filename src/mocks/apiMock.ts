@@ -448,9 +448,12 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
       note: `${o.items.map((i) => i.name).join(', ')}${who ? ` → ${who}` : ''}`,
       createdAt: now,
     })
-    o.status = o.deliverySlot ? 'scheduled' : 'paid'
+    // Like backend/shared/orders.ts afterPayment: a parcel is booked, an e-gift code is sent right away
+    o.status = o.deliverySlot ? 'scheduled' : 'delivered'
     o.statusHistory.push({ status: 'paid', at: now })
-    if (o.deliverySlot) o.statusHistory.push({ status: 'scheduled', at: now })
+    o.statusHistory.push(
+      o.deliverySlot ? { status: 'scheduled', at: now } : { status: 'delivered', at: now, note: 'E-gift code sent' },
+    )
     if (o.deliverySlot)
       notifications.push({
         id: `n-${o.id}`,

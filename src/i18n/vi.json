@@ -308,6 +308,9 @@
       "over_txn_cap": "Vượt hạn mức mỗi lần thanh toán.",
       "over_monthly_cap": "Vượt hạn mức tháng.",
       "insufficient_funds": "Số dư ví không đủ.",
+      "price_changed": "Giá đã thay đổi (có voucher vừa hết hạn). Nhờ Giftie báo giá lại nhé.",
+      "slot_unavailable": "Khung giờ giao này đã qua. Chọn giờ khác nhé.",
+      "busy": "Ví đang bận, thử lại sau giây lát nhé.",
       "unknown": "Chưa thanh toán được. Thử lại nhé."
     }
   },

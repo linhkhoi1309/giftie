@@ -1,0 +1,259 @@
+import demo from '../../src/shared/demo-accounts.json'
+import type {
+  DeliverySlot,
+  Notification,
+  Order,
+  OrderStatus,
+  PriceLine,
+  Product,
+  StatusChange,
+  Voucher,
+} from '../../src/shared/contracts'
+import { addDays } from '../../src/lib/dates'
+import { ConditionFailed, TABLE_NAME, item, pk, sk, updateItem, type TransactItem } from './db'
+import { HttpError, notFound } from './http'
+import { payments } from './payment'
+import * as repo from './repo'
+import { findSlot } from './slots'
+import { BASE_SHIPPING, optimizeVouchers, type Cart } from './vouchers'
+
+// Orders (PLAN.md §4.1–4.3, B2.5 + B2.6): one price quote used both when the agent creates a pending order
+// (request_approval, B2.4) and again at payment, the order state machine, and the PIN-confirmed approval.
+// Money only moves in approveOrder, never inside the agent loop.
+
+// ---------- price quote ----------
+
+export type QuoteItem = { productId: string; quantity?: number }
+
+// Builds the cart from catalog data only: callers supply ids and quantities, never prices
+export function cartFromCatalog(items: QuoteItem[], catalog: Product[], group = false): Cart | { unknown: string[] } {
+  const unknown = items.filter((i) => !catalog.some((p) => p.id === i.productId)).map((i) => i.productId)
+  if (unknown.length || !items.length) return { unknown }
+  const lines = items.map((i) => {
+    const p = catalog.find((x) => x.id === i.productId)!
+    return { p, quantity: i.quantity ?? 1 }
+  })
+  return {
+    items: lines.map(({ p, quantity }) => ({
+      productId: p.id,
+      name: p.name,
+      price: p.price,
+      quantity,
+      category: p.category,
+      merchant: p.merchant,
+    })),
+    shipping: lines.some(({ p }) => p.deliveryAreas.length > 0) ? BASE_SHIPPING : 0,
+    group,
+  }
+}
+
+export interface Quote {
+  lines: PriceLine[]
+  subtotal: number
+  discount: number
+  shipping: number // base shipping + the slot's fee, before the shipping voucher
+  total: number
+  saved: number
+  voucherIds: string[]
+}
+
+// Best vouchers for the cart, plus the delivery slot's fee (the evening window costs extra; vouchers don't cover it)
+export function quoteOrder(cart: Cart, vouchers: Voucher[], slot: DeliverySlot | undefined, now: Date): Quote {
+  const b = optimizeVouchers(cart, vouchers, now)
+  const fee = slot?.fee ?? 0
+  return {
+    lines: fee ? [...b.lines, { label: `Phụ phí khung giờ ${slot!.from}–${slot!.to}`, amount: fee }] : b.lines,
+    subtotal: b.subtotal,
+    discount: b.discount,
+    shipping: b.shipping + fee,
+    total: b.total + fee,
+    saved: b.saved,
+    voucherIds: b.voucherIds,
+  }
+}
+
+export const priceChanged = () =>
+  new HttpError(409, 'price_changed', 'The price changed since this order was created (a voucher expired?)')
+export const slotUnavailable = () => new HttpError(409, 'slot_unavailable', 'This delivery slot is no longer available')
+
+// Payment re-derives the price instead of trusting the stored order: same catalog prices, the same vouchers still
+// valid now, and a slot that is still offered (tomorrow or later in the user's shifted clock)
+export function verifyQuote(order: Order, catalog: Product[], vouchers: Voucher[], today: string, now: Date): void {
+  if (order.deliverySlot && !findSlot(order.deliverySlot.slotId, today)) throw slotUnavailable()
+  const cart = cartFromCatalog(order.items, catalog)
+  if ('unknown' in cart) throw priceChanged()
+  const chosen = vouchers.filter((v) => order.voucherIds.includes(v.id))
+  const q = quoteOrder(cart, chosen, order.deliverySlot, now)
+  const sameVouchers = q.voucherIds.length === order.voucherIds.length
+  if (!sameVouchers || q.total !== order.total || q.subtotal !== order.subtotal) throw priceChanged()
+}
+
+// ---------- state machine ----------
+
+// pending_approval → paid → scheduled → out_for_delivery → delivered; e-gifts go paid → delivered at once.
+// Only a pending order can be cancelled (after payment it would need a refund, which nothing offers yet).
+export const NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
+  pending_approval: ['paid', 'cancelled'],
+  paid: ['scheduled', 'delivered'],
+  scheduled: ['out_for_delivery'],
+  out_for_delivery: ['delivered'],
+  delivered: [],
+  cancelled: [],
+}
+
+export class InvalidTransition extends Error {}
+
+type StatusFields = Pick<Order, 'status' | 'statusHistory'>
+
+// Applies the changes in order, refusing any step the state machine doesn't allow
+export function transition(order: StatusFields, changes: StatusChange[]): StatusFields {
+  let { status } = order
+  for (const c of changes) {
+    if (!NEXT_STATUS[status].includes(c.status)) throw new InvalidTransition(`${status} → ${c.status}`)
+    status = c.status
+  }
+  return { status, statusHistory: [...order.statusHistory, ...changes] }
+}
+
+// What paying does to the status: a parcel is booked with the courier, an e-gift code is sent right away
+export function afterPayment(order: Order, at: string): StatusFields {
+  return transition(order, [
+    { status: 'paid', at },
+    order.deliverySlot ? { status: 'scheduled', at } : { status: 'delivered', at, note: 'E-gift code sent' },
+  ])
+}
+
+// When the mock courier leaves and arrives for a slot (like the seed: 09–11 → out 08:10, delivered 10:25), as
+// real instants. Slot dates live in the user's shifted clock, so a time-machine jump moves them back by the offset.
+export function deliverySchedule(slot: DeliverySlot, timeOffsetDays: number): Record<'out' | 'delivered', string> {
+  const local = (minutesFromStart: number) => {
+    const start = new Date(`${addDays(slot.date, -timeOffsetDays)}T${slot.from}:00+07:00`).getTime()
+    return new Date(start + minutesFromStart * 60_000).toISOString()
+  }
+  return { out: local(-50), delivered: local(85) }
+}
+
+// The status changes that are due by `now` for a booked parcel, stamped with when they happened
+export function dueChanges(order: Order, now: Date, timeOffsetDays: number): StatusChange[] {
+  if (!order.deliverySlot || (order.status !== 'scheduled' && order.status !== 'out_for_delivery')) return []
+  const t = deliverySchedule(order.deliverySlot, timeOffsetDays)
+  const due: StatusChange[] = []
+  if (order.status === 'scheduled' && t.out <= now.toISOString()) due.push({ status: 'out_for_delivery', at: t.out })
+  if (t.delivered <= now.toISOString()) due.push({ status: 'delivered', at: t.delivered })
+  return due
+}
+
+// Moves booked parcels along on read (and from the worker, B2.7). The condition on the current status makes
+// concurrent readers safe: the loser just re-reads.
+export async function advanceOrders(userId: string, orders: Order[], timeOffsetDays: number, now = new Date()) {
+  return Promise.all(
+    orders.map(async (o) => {
+      const due = dueChanges(o, now, timeOffsetDays)
+      if (!due.length) return o
+      try {
+        return await updateItem<Order>(repo.orderKey(userId, o.id), transition(o, due), {
+          condition: '#s = :current',
+          names: { '#s': 'status' },
+          values: { ':current': o.status },
+        })
+      } catch (err) {
+        if (!(err instanceof ConditionFailed)) throw err
+        return (await repo.getOrder(userId, o.id)) ?? o
+      }
+    }),
+  )
+}
+
+// ---------- approval + payment ----------
+
+export const wrongPin = () => new HttpError(403, 'wrong_pin', 'Wrong PIN')
+const notPending = () => new HttpError(409, 'not_pending', 'Order is no longer pending')
+
+const ddmm = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`
+
+// The writes that commit together with the debit: the order (only if still pending) and, for a parcel, the
+// "delivery booked" inbox item
+function paymentWrites(userId: string, order: Order, next: StatusFields, who: string | undefined, at: string) {
+  const writes: TransactItem[] = [
+    {
+      Update: {
+        TableName: TABLE_NAME,
+        Key: repo.orderKey(userId, order.id),
+        UpdateExpression: 'SET #s = :next, statusHistory = :history',
+        ConditionExpression: '#s = :pending',
+        ExpressionAttributeNames: { '#s': 'status' },
+        ExpressionAttributeValues: {
+          ':next': next.status,
+          ':history': next.statusHistory,
+          ':pending': 'pending_approval',
+        },
+      },
+    },
+  ]
+  if (order.deliverySlot) {
+    const n: Notification = {
+      id: `n-${order.id}`,
+      type: 'delivery',
+      title: `Đã hẹn giao quà${who ? ` cho ${who}` : ''}`,
+      body: `${order.items.map((i) => i.name).join(', ')} · ${ddmm(order.deliverySlot.date)}, ${order.deliverySlot.from}–${order.deliverySlot.to}`,
+      link: `/orders/${order.id}`,
+      read: false,
+      createdAt: at,
+    }
+    writes.push({
+      Put: { TableName: TABLE_NAME, Item: item({ pk: pk.user(userId), sk: sk('NOTIF', n.id) }, 'NOTIF', n, userId) },
+    })
+  }
+  return writes
+}
+
+// POST /orders/:id/approve. Checks in the same order as the ConfirmSheet and the mock: PIN, still pending, the
+// per-payment cap, the monthly cap, the balance, then the re-derived price. The debit, the order's new status
+// and the inbox item commit in one transaction, conditioned on the balance we checked the caps against, so a
+// concurrent payment makes us start over (re-checking the caps) instead of overspending.
+export async function approveOrder(
+  userId: string,
+  orderId: string,
+  pin: string,
+  loadCatalog: () => Promise<Product[]>,
+  now = new Date(),
+): Promise<Order> {
+  if (pin !== demo.pin) throw wrongPin()
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const [order, profile, vouchers, catalog] = await Promise.all([
+      repo.getOrder(userId, orderId),
+      repo.getProfile(userId),
+      repo.listVouchers(userId),
+      loadCatalog(),
+    ])
+    if (!order) throw notFound()
+    if (order.status !== 'pending_approval') throw notPending()
+    if (order.type !== 'gift')
+      throw new HttpError(400, 'unsupported_order', `${order.type} orders are paid through their own flow`)
+    if (order.total > profile.txnCap) throw new HttpError(409, 'over_txn_cap', 'Over the per-payment cap')
+    if (profile.monthSpent + order.total > profile.monthlyCap)
+      throw new HttpError(409, 'over_monthly_cap', 'Over the monthly cap')
+    if (order.total > profile.walletBalance) throw new HttpError(409, 'insufficient_funds', 'Not enough money')
+    verifyQuote(order, catalog, vouchers, profile.today, now)
+
+    const at = now.toISOString()
+    const next = afterPayment(order, at)
+    const who = order.recipientId ? (await repo.getRecipient(userId, order.recipientId))?.name : undefined
+    try {
+      await payments.debit({
+        userId,
+        amount: order.total,
+        kind: 'gift_payment',
+        orderId: order.id,
+        note: `${order.items.map((i) => i.name).join(', ')}${who ? ` → ${who}` : ''}`,
+        expectBalance: profile.walletBalance,
+        with: paymentWrites(userId, order, next, who, at),
+      })
+      return { ...order, ...next }
+    } catch (err) {
+      if (!(err instanceof ConditionFailed)) throw err
+      // The balance or the order changed under us: loop, and the re-read reports which
+    }
+  }
+  throw new HttpError(503, 'busy', 'The wallet is busy, please try again')
+}

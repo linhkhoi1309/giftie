@@ -11,16 +11,18 @@ import type {
   PublicCard,
   Recipient,
 } from '../../src/shared/contracts'
+import { loadCatalog } from '../agent/catalog'
 import { generateText } from '../shared/bedrock'
 import { composeCard } from '../shared/cardWriter'
 import { ConditionFailed, deleteItem, newId, updateItem } from '../shared/db'
 import { HttpError, notFound } from '../shared/http'
+import { advanceOrders, approveOrder, wrongPin } from '../shared/orders'
 import * as repo from '../shared/repo'
 import * as v from '../shared/validate'
 import type { Routes } from './router'
 
-// REST handlers for B1.2: profile, people, occasions, orders (read + cancel), cards, inbox, conversations, funds
-// (read). Payment (B2.5), fund actions (B3.x), demo tools (B4.3) and the rest add their routes here.
+// REST handlers for B1.2: profile, people, occasions, orders (read, cancel, approve + pay), cards, inbox,
+// conversations, funds (read). Fund actions (B3.x), demo tools (B4.3) and the rest add their routes here.
 
 const OCCASION_TYPES: OccasionType[] = [
   'birthday',
@@ -37,8 +39,6 @@ const CARD_STYLES: CardStyle[] = ['wishes', 'luc_bat', 'verse_4', 'verse_5', 'ca
 const CARD_MODES: CardMode[] = ['own', 'polish', 'ai']
 const CARD_LANGUAGES: CardLanguage[] = ['vi', 'en', 'both']
 const CARD_REFINES: CardRefine[] = ['shorter', 'funnier', 'add_name', 'fix_spelling']
-
-const wrongPin = () => new HttpError(403, 'wrong_pin', 'Wrong PIN')
 
 // Fields a client may set on a recipient (memories have their own routes; id is server-owned)
 function recipientFields(b: Record<string, unknown>, partial: boolean): Partial<Recipient> {
@@ -59,6 +59,12 @@ async function recipientOr404(userId: string, id: string) {
   const r = await repo.getRecipient(userId, id)
   if (!r) throw notFound()
   return r
+}
+
+// Orders as of now: booked parcels that are due move to out_for_delivery / delivered on read (B2.6)
+async function currentOrders(userId: string, orders: Order[]) {
+  const { timeOffsetDays } = await repo.getStoredProfile(userId)
+  return advanceOrders(userId, orders, timeOffsetDays)
 }
 
 async function withCard(userId: string, order: Order) {
@@ -113,7 +119,7 @@ export const routes: Routes = {
     const [r, occasions, orders] = await Promise.all([
       recipientOr404(user.userId, params.id),
       repo.listOccasions(user.userId),
-      repo.listOrders(user.userId),
+      repo.listOrders(user.userId).then((all) => currentOrders(user.userId, all)),
     ])
     return {
       ...r,
@@ -176,12 +182,19 @@ export const routes: Routes = {
   },
 
   // ---------- orders & cards ----------
-  'GET /orders': ({ user }) => repo.listOrders(user.userId),
+  'GET /orders': async ({ user }) => currentOrders(user.userId, await repo.listOrders(user.userId)),
 
   'GET /orders/:id': async ({ user, params }) => {
     const order = await repo.getOrder(user.userId, params.id)
     if (!order) throw notFound()
-    return withCard(user.userId, order)
+    const [current] = await currentOrders(user.userId, [order])
+    return withCard(user.userId, current)
+  },
+
+  // ConfirmSheet "Pay": PIN, caps, balance and a re-derived price, then one transaction for the money and the order
+  'POST /orders/:id/approve': async ({ user, params, body }) => {
+    const pin = v.str(v.obj(body).pin, 'pin', 12)
+    return withCard(user.userId, await approveOrder(user.userId, params.id, pin, loadCatalog))
   },
 
   // Only a pending order can be cancelled; the condition makes a race with Approve impossible

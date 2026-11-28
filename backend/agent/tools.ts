@@ -14,7 +14,8 @@ import { VERSE_STYLES, composeCard } from '../shared/cardWriter'
 import { newId } from '../shared/db'
 import * as repo from '../shared/repo'
 import { COURIER_AREAS, slotsFor } from '../shared/slots'
-import { BASE_SHIPPING, optimizeVouchers, type Cart } from '../shared/vouchers'
+import { cartFromCatalog } from '../shared/orders'
+import { optimizeVouchers, type Cart } from '../shared/vouchers'
 import { CATEGORIES, loadCatalog, sanitizeText, searchProducts } from './catalog'
 import type { ObjectSchema } from './schema'
 
@@ -402,26 +403,7 @@ type PriceArgs = {
 
 // Builds the cart from catalog data only: the model supplies ids and quantities, never prices
 export async function cartFor(items: PriceArgs['items'], group = false): Promise<Cart | { unknown: string[] }> {
-  const catalog = await loadCatalog()
-  const unknown = items.filter((i) => !catalog.some((p) => p.id === i.productId)).map((i) => i.productId)
-  if (unknown.length || !items.length) return { unknown }
-  const lines = items.map((i) => {
-    const p = catalog.find((x) => x.id === i.productId)!
-    return {
-      productId: p.id,
-      name: p.name,
-      price: p.price,
-      quantity: i.quantity ?? 1,
-      category: p.category,
-      merchant: p.merchant,
-      physical: p.deliveryAreas.length > 0,
-    }
-  })
-  return {
-    items: lines.map(({ physical: _p, ...l }) => l),
-    shipping: lines.some((l) => l.physical) ? BASE_SHIPPING : 0,
-    group,
-  }
+  return cartFromCatalog(items, await loadCatalog(), group)
 }
 
 const optimizeVouchersTool: Tool<PriceArgs> = {

@@ -308,6 +308,9 @@
       "over_txn_cap": "Over your per-payment limit.",
       "over_monthly_cap": "Over your monthly limit.",
       "insufficient_funds": "Not enough balance.",
+      "price_changed": "The price changed (a voucher just expired). Ask Giftie for a new quote.",
+      "slot_unavailable": "This delivery slot has passed. Pick another time.",
+      "busy": "The wallet is busy, try again in a moment.",
       "unknown": "Couldn't complete the payment. Try again."
     }
   },
