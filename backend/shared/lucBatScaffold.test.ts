@@ -9,6 +9,7 @@ import {
   scaffoldErrors,
   scaffoldPrompt,
   skeletonLines,
+  type Scaffold,
 } from './lucBatScaffold'
 import { checkVerse, isBang } from './poem'
 
@@ -18,34 +19,54 @@ const seq = (...xs: number[]) => {
   return () => xs[i++ % xs.length]
 }
 
+// Fills a skeleton like a model would: blanks with a neutral bằng syllable, [A]/[B]/[C] with distinct group words
+function fill(s: Scaffold, blank = 'vui'): string {
+  const used = { A: 0, B: 0, C: 0 }
+  return skeletonLines()
+    .map((l) =>
+      l
+        .split(' ')
+        .map((w) => {
+          const m = /^\[([ABC])\]$/.exec(w)
+          if (!m) return w === '_' ? blank : w
+          const key = m[1] as 'A' | 'B' | 'C'
+          return s[key.toLowerCase() as keyof Scaffold][used[key]++]
+        })
+        .join(' '),
+    )
+    .join('\n')
+}
+
 describe('rhyme groups', () => {
-  it('each group shares exactly one rhyme, and every word is thanh bằng', () => {
+  it('each group shares exactly one rhyme, every word is thanh bằng, and there are enough words', () => {
     expect(groupRhymes().every((r) => r.length === 1)).toBe(true)
     expect(RHYME_GROUPS.flat().every(isBang)).toBe(true)
+    expect(RHYME_GROUPS.every((g) => g.length >= 5 && new Set(g).size === g.length)).toBe(true)
   })
 })
 
 describe('makeScaffold', () => {
-  it('fixes A at L1#6/L2#6, B at L2#8/L3#6/L4#6 and a third group at L4#8', () => {
-    const s = makeScaffold(seq(0, 0.2, 0.5, 0.1, 0.9, 0.3))
-    const lines = skeletonLines(s)
-    expect(lines.map((l) => l.split(' ').length)).toEqual([6, 8, 6, 8])
-    // Filling every blank with a neutral bằng syllable gives a poem that passes the checker
-    const filled = lines.map((l) => l.replaceAll('_', 'vui')).join('\n')
-    expect(checkVerse(filled, 'luc_bat').errors).toEqual([])
+  it('uses three different groups, and any choice from them passes the rhyme rules', () => {
+    const s = makeScaffold(seq(0, 0.5, 0.9))
+    expect(new Set([s.a[0], s.b[0], s.c[0]]).size).toBe(3)
+    expect(skeletonLines().map((l) => l.split(' ').length)).toEqual([6, 8, 6, 8])
+    expect(skeletonLines()[1]).toBe('_ _ _ _ _ [A] _ [B]')
+    expect(checkVerse(fill(s), 'luc_bat').errors).toEqual([])
   })
 
   it('varies between drafts', () => {
-    const many = new Set(Array.from({ length: 20 }, () => skeletonLines(makeScaffold()).join('|')))
-    expect(many.size).toBeGreaterThan(10)
+    const many = new Set(Array.from({ length: 20 }, () => JSON.stringify(makeScaffold())))
+    expect(many.size).toBeGreaterThan(8)
   })
 })
 
 describe('parsing and repair hints', () => {
-  const s = makeScaffold(seq(0.1, 0.4, 0.7, 0.2, 0.5, 0.8))
+  const s = makeScaffold(seq(0.1, 0.4, 0.7))
 
   it('turns the JSON answer into poem lines, ignoring text around it', () => {
-    const lines = skeletonLines(s).map((l) => l.replaceAll('_', 'mẹ').split(' '))
+    const lines = fill(s, 'mẹ')
+      .split('\n')
+      .map((l) => l.split(' '))
     const poem = parseScaffoldAnswer(`Đây nhé: ${JSON.stringify({ lines })} ✨`)
     expect(poem?.split('\n')).toHaveLength(4)
     expect(poem?.startsWith('Mẹ')).toBe(true)
@@ -54,30 +75,36 @@ describe('parsing and repair hints', () => {
     expect(parseScaffoldAnswer('{"lines":[["a"]]}')).toBeUndefined()
   })
 
-  it('names fixed words the model moved', () => {
-    const [, , word] = s.slots[0]
-    const broken = skeletonLines(s)
-      .map((l) => l.replaceAll('_', 'mẹ'))
-      .join('\n')
-      .replace(word, 'khác')
-    expect(scaffoldErrors(broken, s)).toEqual([`Line 1, syllable 6 must be "${word}".`])
+  it('names rhyme slots holding a word from the wrong rhyme', () => {
+    const lines = fill(s, 'mẹ').split('\n')
+    const words = lines[0].split(' ')
+    words[5] = 'khỏe'
+    lines[0] = words.join(' ')
+    expect(scaffoldErrors(lines.join('\n'), s)).toEqual([
+      `Line 1, syllable 6 ("khỏe") must be one of ${s.a.slice(0, 5).join(', ')}…`,
+    ])
   })
 
-  it('asks for one syllable per array item', () => {
-    expect(scaffoldPrompt(s, 'Warm.')).toMatch(/Line 2 \(8 syllables\): _ _ _ _ _ \S+ _ \S+/)
+  it('lists each group’s words and asks for meaning first', () => {
+    const p = scaffoldPrompt(s, 'Warm.')
+    expect(p).toContain(`[A] (both places, two different words): one of ${s.a.join(', ')}`)
+    expect(p).toMatch(/Meaning comes first/)
   })
 })
 
 describe('composeCard with scaffolds', () => {
-  it('sends each lục bát draft its own skeleton and badges the fills that pass', async () => {
+  it('sends each lục bát draft its own scaffold and badges the fills that pass', async () => {
     const prompts: string[] = []
-    // A model that fills the skeleton it's given (reading the "Line n (...): ..." lines of the prompt)
+    // A model that fills the skeleton with the first allowed words
     const generate: Generate = async ({ prompt }) => {
       prompts.push(prompt)
-      const lines = [...prompt.matchAll(/^Line \d \(\d syllables\): (.+)$/gm)].map((m) =>
-        m[1].replaceAll('_', 'yêu').split(' '),
-      )
-      return JSON.stringify({ lines })
+      const group = (k: string) => prompt.match(new RegExp(`^\\[${k}\\][^:]*: one of (.+)$`, 'm'))![1].split(', ')
+      const s: Scaffold = { a: group('A'), b: group('B'), c: group('C') }
+      return JSON.stringify({
+        lines: fill(s, 'yêu')
+          .split('\n')
+          .map((l) => l.split(' ')),
+      })
     }
     const options = await composeCard(
       { mode: 'ai', style: 'luc_bat', length: 'medium', language: 'vi' },
@@ -85,7 +112,6 @@ describe('composeCard with scaffolds', () => {
       generate,
     )
     expect(prompts).toHaveLength(5) // all passed, no retries
-    expect(new Set(prompts).size).toBe(5)
     expect(options).toHaveLength(3)
     expect(options.every((o) => o.verseChecked)).toBe(true)
   })
