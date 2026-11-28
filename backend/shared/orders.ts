@@ -81,6 +81,10 @@ export const slotUnavailable = () => new HttpError(409, 'slot_unavailable', 'Thi
 // Payment re-derives the price instead of trusting the stored order: same catalog prices, the same vouchers still
 // valid now, and a slot that is still offered (tomorrow or later in the user's shifted clock)
 export function verifyQuote(order: Order, catalog: Product[], vouchers: Voucher[], today: string, now: Date): void {
+  if (order.type === 'transfer') {
+    if (!order.transferAmount || order.total !== order.transferAmount || order.items.length) throw priceChanged()
+    return
+  }
   if (order.deliverySlot && !findSlot(order.deliverySlot.slotId, today)) throw slotUnavailable()
   const cart = cartFromCatalog(order.items, catalog)
   if ('unknown' in cart) throw priceChanged()
@@ -198,8 +202,31 @@ export function transition(order: StatusFields, changes: StatusChange[]): Status
 export function afterPayment(order: Order, at: string): StatusFields {
   return transition(order, [
     { status: 'paid', at },
-    order.deliverySlot ? { status: 'scheduled', at } : { status: 'delivered', at, note: 'E-gift code sent' },
+    order.deliverySlot
+      ? { status: 'scheduled', at }
+      : { status: 'delivered', at, note: order.type === 'transfer' ? 'Money and card sent' : 'E-gift code sent' },
   ])
+}
+
+// A card + money transfer (PLAN.md §4.9, B4.6): no products or delivery, the amount is the total
+export function buildTransferOrder(f: { id: string; recipientId: string; amount: number; cardId?: string; at: string }): StoredOrder {
+  return {
+    id: f.id,
+    type: 'transfer',
+    recipientId: f.recipientId,
+    items: [],
+    transferAmount: f.amount,
+    voucherIds: [],
+    subtotal: f.amount,
+    discount: 0,
+    shipping: 0,
+    total: f.amount,
+    status: 'pending_approval',
+    statusHistory: [{ status: 'pending_approval', at: f.at }],
+    cardId: f.cardId,
+    createdAt: f.at,
+    fingerprint: orderFingerprint({ type: 'transfer', items: [], recipientId: f.recipientId, cardId: f.cardId, transferAmount: f.amount }),
+  }
 }
 
 // When the mock courier leaves and arrives for a slot (like the seed: 09–11 → out 08:10, delivered 10:25), as
@@ -304,6 +331,19 @@ function paymentWrites(userId: string, order: Order, next: StatusFields, who: st
       { Put: { TableName: TABLE_NAME, Item: item({ pk: pk.user(userId), sk: sk('NOTIF', n.id) }, 'NOTIF', n, userId) } },
       jobPut(userId, deliveryJob(order, at)!),
     )
+  } else if (order.type === 'transfer') {
+    const n: Notification = {
+      id: `n-${order.id}`,
+      type: 'payment',
+      title: `Đã gửi thiệp và ${vnd(order.total)}${who ? ` cho ${who}` : ''}`,
+      body: 'Người nhận mở thiệp bằng link để xem lời chúc và số tiền.',
+      link: `/orders/${order.id}`,
+      read: false,
+      createdAt: at,
+    }
+    writes.push({
+      Put: { TableName: TABLE_NAME, Item: item({ pk: pk.user(userId), sk: sk('NOTIF', n.id) }, 'NOTIF', n, userId) },
+    })
   }
   return writes
 }
@@ -329,8 +369,8 @@ export async function approveOrder(
     ])
     if (!order) throw notFound()
     if (order.status !== 'pending_approval') throw notPending()
-    if (order.type !== 'gift')
-      throw new HttpError(400, 'unsupported_order', `${order.type} orders are paid through their own flow`)
+    if (order.type === 'group')
+      throw new HttpError(400, 'unsupported_order', 'Group orders are paid from the fund, not the wallet')
     const cap = capCheck(order.total, profile)
     if (!cap.withinCap) throw new HttpError(409, cap.code, cap.capReason)
     verifyQuote(order, catalog, vouchers, profile.today, now)
@@ -342,9 +382,12 @@ export async function approveOrder(
       await payments.debit({
         userId,
         amount: order.total,
-        kind: 'gift_payment',
+        kind: order.type === 'transfer' ? 'transfer' : 'gift_payment',
         orderId: order.id,
-        note: `${order.items.map((i) => i.name).join(', ')}${who ? ` → ${who}` : ''}`,
+        note:
+          order.type === 'transfer'
+            ? `Thiệp + chuyển tiền${who ? ` → ${who}` : ''}`
+            : `${order.items.map((i) => i.name).join(', ')}${who ? ` → ${who}` : ''}`,
         expectBalance: profile.walletBalance,
         with: paymentWrites(userId, order, next, who, at),
       })

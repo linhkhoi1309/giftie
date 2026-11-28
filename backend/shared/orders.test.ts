@@ -5,6 +5,7 @@ import {
   InvalidTransition,
   afterPayment,
   buildPendingOrder,
+  buildTransferOrder,
   capCheck,
   cartFromCatalog,
   deliveryJob,
@@ -187,5 +188,26 @@ describe('pending orders (request_approval, B2.4)', () => {
     expect(order).toMatchObject({ status: 'pending_approval', total: 372_000, cardId: 'card-1', deliverySlot: evening })
     expect(order.fingerprint).toContain('slot-2026-11-30-1800')
     expect(() => verifyQuote(order, catalog, khoi, TODAY, NOW)).not.toThrow()
+  })
+})
+
+describe('card + money transfer (B4.6)', () => {
+  const t = buildTransferOrder({ id: 'ord-tr', recipientId: 'r-vy', amount: 500_000, cardId: 'card-1', at: 'T' })
+
+  it('is priced by its amount alone and passes the payment re-check', () => {
+    expect(t).toMatchObject({ type: 'transfer', items: [], total: 500_000, transferAmount: 500_000, shipping: 0 })
+    expect(() => verifyQuote(t, catalog, khoi, TODAY, NOW)).not.toThrow()
+    expect(() => verifyQuote({ ...t, total: 1 }, catalog, khoi, TODAY, NOW)).toThrow()
+  })
+
+  it('arrives with its card as soon as it is paid', () => {
+    const next = afterPayment(t, 'T')
+    expect(next.status).toBe('delivered')
+    expect(next.statusHistory.at(-1)?.note).toBe('Money and card sent')
+  })
+
+  it('has its own fingerprint, so a gift and a transfer to the same person never merge', () => {
+    expect(t.fingerprint).toContain('transfer|')
+    expect(t.fingerprint).not.toBe(orderFingerprint({ items: [], recipientId: 'r-vy', cardId: 'card-1' }))
   })
 })

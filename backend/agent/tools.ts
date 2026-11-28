@@ -22,7 +22,7 @@ import { checkLinkSafety, extractUrl } from '../shared/linkSafety'
 import { createOccasion, nextReminder } from '../shared/reminders'
 import * as repo from '../shared/repo'
 import { COURIER_AREAS, findSlot, slotFromText, slotsFor } from '../shared/slots'
-import { buildPendingOrder, capCheck, cartFromCatalog, quoteOrder, type StoredOrder } from '../shared/orders'
+import { buildPendingOrder, buildTransferOrder, capCheck, cartFromCatalog, quoteOrder, type StoredOrder } from '../shared/orders'
 import { optimizeVouchers, type Cart } from '../shared/vouchers'
 import { CATEGORIES, loadCatalog, sanitizeText, searchProducts } from './catalog'
 import type { ObjectSchema } from './schema'
@@ -830,6 +830,82 @@ const requestApproval: Tool<ApprovalArgs> = {
   },
 }
 
+// ---------- card + money transfer (B4.6) ----------
+
+type TransferArgs = { recipientId: string; amount: number; cardId?: string }
+
+const requestTransferApproval: Tool<TransferArgs> = {
+  name: 'request_transfer_approval',
+  description:
+    "Send money with a card instead of a gift (lì xì, mừng cưới, a birthday transfer): creates the transfer as 'waiting for your approval' and shows the approval card; the user pays with their PIN. Write the card first with compose_card and pass its cardId. The recipient opens the card link and sees the amount. Same limits as gifts. Ends your turn.",
+  input: {
+    type: 'object',
+    properties: {
+      recipientId: { type: 'string' },
+      amount: { type: 'integer', minimum: 10000, maximum: 20000000, description: 'VND, e.g. 500000' },
+      cardId: { type: 'string', maxLength: 40 },
+    },
+    required: ['recipientId', 'amount'],
+  },
+  label: (lang) => vi(lang, 'Tạo lệnh chuyển tiền chờ duyệt', 'Preparing the transfer for approval'),
+  summarize: (i) => `${vnd(i.amount)} → ${i.recipientId}${i.cardId ? ` · ${i.cardId}` : ''}`,
+  run: async ({ recipientId, amount, cardId }, { userId, profile, lang }) => {
+    const [recipient, card, orders] = await Promise.all([
+      repo.getRecipient(userId, recipientId),
+      cardId ? repo.getCard(userId, cardId) : undefined,
+      repo.listOrders(userId),
+    ])
+    if (!recipient)
+      return {
+        result: { error: `No saved person ${recipientId}. Money only goes to people saved in the profile.` },
+        summary: 'người nhận chưa lưu',
+        guardrails: [{ label: 'Chỉ gửi cho người đã lưu', output: `Từ chối: ${recipientId} không có trong danh bạ` }],
+      }
+    const rounded = Math.round(amount / 1000) * 1000
+    const usableCard = card && !card.orderId ? card : undefined
+    const draft = buildTransferOrder({ id: newId('ord'), recipientId, amount: rounded, cardId: usableCard?.id, at: new Date().toISOString() })
+    const same = (orders as StoredOrder[]).find((o) => o.status === 'pending_approval' && o.fingerprint === draft.fingerprint)
+    const order = same ?? draft
+    if (!same) {
+      await repo.putOrder(userId, draft)
+      if (usableCard) await updateItem(repo.cardKey(userId, usableCard.id), { orderId: draft.id })
+    }
+    const cap = capCheck(order.total, profile)
+    return {
+      result: {
+        orderId: order.id,
+        status: 'pending_approval',
+        total: order.total,
+        withinCap: cap.withinCap,
+        capReason: cap.withinCap ? undefined : cap.capReason,
+      },
+      summary: `Chuyển ${vnd(order.total)} · chờ PIN`,
+      endTurn: true,
+      say: cap.withinCap
+        ? vi(lang, 'Bạn xem lại rồi xác nhận bằng PIN nhé. Người nhận sẽ mở thiệp và thấy số tiền.', 'Review it and confirm with your PIN. They will see the amount when they open the card.')
+        : vi(lang, `Chưa chuyển được: ${cap.capReason.toLowerCase()}.`, `This transfer can't be paid yet: ${cap.capReason}.`),
+      blocks: [
+        {
+          blockId: newId('b'),
+          kind: 'approval',
+          orderId: order.id,
+          summary: `Thiệp + ${vnd(order.total)} → ${recipient.name}${usableCard ? '' : ' (chưa có thiệp)'}`,
+          total: order.total,
+          withinCap: cap.withinCap,
+          capReason: cap.withinCap ? undefined : cap.capReason,
+        },
+      ],
+      guardrails: [
+        {
+          label: 'Kiểm tra hạn mức và số dư',
+          output: `${vnd(order.total)} so với hạn mức ${vnd(profile.txnCap)}/lần, số dư ${vnd(profile.walletBalance)} → ${cap.withinCap ? 'Đạt' : `${cap.capReason}: chặn`}`,
+        },
+        ...(same ? [{ label: 'Không tạo lệnh trùng', output: `Dùng lại lệnh chờ duyệt ${same.id}` }] : []),
+      ],
+    }
+  },
+}
+
 // ---------- occasions, reminders, budget (B4.1, B4.4) ----------
 
 type OccasionArgs = {
@@ -1150,6 +1226,7 @@ export const tools: AnyTool[] = [
   getDeliverySlots,
   composeCardTool,
   requestApproval,
+  requestTransferApproval,
   createOccasionTool,
   listUpcomingOccasions,
   getBudgetInsight,
