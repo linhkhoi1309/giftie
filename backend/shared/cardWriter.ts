@@ -179,8 +179,9 @@ async function writeVerse(req: ComposeCardRequest, system: string, generate: Gen
     .map((d) => ({ message: d.text, style: req.style, verseChecked: d.check.ok || undefined }))
 }
 
-// Lục bát from the couplet pipeline: poems that pass the rules and read naturally get the badge; valid but
-// awkward ones (score 3) fill the list without it; nothing valid → undefined, and the free-form writer runs.
+// Lục bát from the couplet pipeline: only poems that pass the rules, the word-pair check and the judge get the
+// badge; valid but awkward or unjudged ones fill the list without it; nothing valid → undefined, and the
+// free-form writer runs.
 async function lucBatOptions(
   req: ComposeCardRequest,
   ctx: WriterContext,
@@ -192,19 +193,19 @@ async function lucBatOptions(
     ctx,
     'Style: a lục bát poem (6/8 couplets). The task message says exactly which part to write and in what format.',
   )
-  const { poems, steps } = await writeLucBat(system, generate)
+  // Names may sit next to any word, so the word-pair check skips them
+  const keep = [ctx.recipient?.name, ctx.recipient?.kinshipTerm, ctx.senderName, ...(req.memories ?? [])]
+    .filter((x): x is string => !!x)
+    .flatMap((t) => t.split(/\s+/).filter((w, i) => i === 0 || /^\p{Lu}/u.test(w)))
+  const { poems, steps } = await writeLucBat(system, generate, { keep })
   trace?.push(...steps)
-  const ranked = poems.some((p) => p.score !== undefined)
+  // Natural first; then valid but unjudged or awkward (3) ones without the badge; nonsense (1–2) never shows
   const shown = [
-    ...poems.filter((p) => p.natural || !ranked),
-    ...poems.filter((p) => ranked && !p.natural && (p.score ?? 0) >= 3),
+    ...poems.filter((p) => p.natural),
+    ...poems.filter((p) => !p.natural && (p.score === undefined || p.score >= 3)),
   ].slice(0, 3)
   if (!shown.length) return undefined
-  return shown.map((p) => ({
-    message: p.text,
-    style: 'luc_bat' as const,
-    verseChecked: p.natural || !ranked || undefined,
-  }))
+  return shown.map((p) => ({ message: p.text, style: 'luc_bat' as const, verseChecked: p.natural || undefined }))
 }
 
 // `trace` collects plain-words steps (lục bát pipeline) for the agent's trace panel

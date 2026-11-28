@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { Generate } from './bedrock'
 import { composeCard } from './cardWriter'
 import {
+  CARD_COUPLETS,
   CARD_EXAMPLE,
   checkCouplet,
+  copiesExample,
   numbered,
   parseIdeas,
   parseNumbered,
-  parseScores,
+  parseVerdicts,
   rhymeCandidates,
   writeLucBat,
 } from './lucBat'
@@ -56,6 +58,16 @@ describe('helpers', () => {
     expect(checkCouplet(c('Sáng nay ấm chén trà thơm', 'Con xa vẫn nhớ chén thơm quê nhà')).ok).toBe(false)
   })
 
+  it('card examples in the prompt are valid and natural, and copying one is caught', () => {
+    for (const ex of CARD_COUPLETS) {
+      expect(checkVerse(ex, 'luc_bat').ok).toBe(true)
+      const [six, eight] = ex.split('\n')
+      expect(checkCouplet(c(six, eight)).ok).toBe(true)
+    }
+    expect(copiesExample(c('Chúc em mãi mãi xinh tươi', 'Con xa vẫn nhớ bữa cơm quê nhà'))).toBe(true)
+    expect(copiesExample(c('Hôm nay pha ấm trà thơm', 'Con đi xa vẫn nhớ cơm quê nhà'))).toBe(false)
+  })
+
   it('offers common thanh bằng rhyme words from the dictionary', () => {
     const words = rhymeCandidates('thơm', 18, ['cơm'])
     expect(words.length).toBeGreaterThan(3)
@@ -68,16 +80,19 @@ describe('helpers', () => {
   it('parses ideas and scores leniently', () => {
     expect(parseIdeas('```json\n{"ideas": ["Mẹ thích trà", "Chúc mẹ khỏe"]}\n```')).toEqual(['Mẹ thích trà', 'Chúc mẹ khỏe'])
     expect(parseIdeas('không có')).toBeUndefined()
-    expect(parseScores('Here: [{"i":2,"score":4.5},{"i":1,"score":"3"},{"i":9,"score":5}]', 2)).toEqual([3, 4.5])
-    expect(parseScores('oops', 2)).toEqual([undefined, undefined])
+    expect(parseVerdicts('Here: [{"i":2,"score":4.5,"bad":[]},{"i":1,"score":"3","bad":[2,"4"]},{"i":9,"score":5}]', 2)).toEqual([
+      { score: 3, bad: [2, 4] },
+      { score: 4.5, bad: [] },
+    ])
+    expect(parseVerdicts('oops', 2)).toEqual([undefined, undefined])
   })
 })
 
 // A scripted model keyed on which prompt it gets
-const C1_OK = '6: 1.Sáng 2.nay 3.ấm 4.chén 5.trà 6.thơm\n8: 1.Con 2.xa 3.vẫn 4.nhớ 5.bữa 6.cơm 7.quê 8.nhà'
-const C1_LONG = '6: 1.Sáng 2.nay 3.ấm 4.chén 5.trà 6.thơm\n8: 1.Con 2.xa 3.vẫn 4.nhớ 5.bữa 6.cơm 7.ở 8.quê 9.nhà'
-const C1_ALT = '6: 1.Chiều 2.nay 3.gió 4.thổi 5.hiên 6.nhà\n8: 1.Con 2.ngồi 3.nhớ 4.mẹ 5.pha 6.trà 7.năm 8.xưa'
-const C2_FOR_NHA = '6: 1.Mừng 2.mẹ 3.thêm 4.tuổi 5.chưa 6.già\n8: 1.Mắt 2.cười 3.vẫn 4.sáng 5.như 6.là 7.ngày 8.xưa'
+const C1_OK = '6: 1.Hôm 2.nay 3.pha 4.ấm 5.trà 6.thơm\n8: 1.Con 2.đi 3.xa 4.vẫn 5.nhớ 6.cơm 7.quê 8.nhà'
+const C1_LONG = '6: 1.Hôm 2.nay 3.pha 4.ấm 5.trà 6.thơm\n8: 1.Con 2.đi 3.xa 4.vẫn 5.nhớ 6.cơm 7.ở 8.quê 9.nhà'
+const C1_ALT = '6: 1.Chiều 2.nay 3.gió 4.thổi 5.hiên 6.nhà\n8: 1.Con 2.ngồi 3.nhớ 4.mẹ 5.pha 6.trà 7.mỗi 8.trưa'
+const C2_FOR_NHA = '6: 1.Chúc 2.mẹ 3.mạnh 4.khoẻ 5.chẳng 6.già\n8: 1.Mắt 2.cười 3.tươi 4.sáng 5.như 6.là 7.ngày 8.xưa'
 const C2_FOR_XUA = '6: 1.Mong 2.mẹ 3.vui 4.khỏe 5.nắng 6.mưa\n8: 1.Nụ 2.cười 3.ấm 4.áp 5.như 6.vừa 7.đôi 8.mươi'
 
 function scripted(opts: { rank?: string; never?: boolean } = {}) {
@@ -90,7 +105,7 @@ function scripted(opts: { rank?: string; never?: boolean } = {}) {
     if (prompt.startsWith('Write couplet 1')) return [C1_LONG, C1_OK, 'xin lỗi', C1_ALT, C1_OK, C1_LONG][c1++ % 6]
     if (prompt.startsWith('This is couplet 1')) return C1_OK
     if (prompt.startsWith('Write couplet 2')) return prompt.includes('MUST rhyme with "nhà"') ? C2_FOR_NHA : C2_FOR_XUA
-    if (prompt.startsWith('These are')) return opts.rank ?? '[{"i":1,"score":5},{"i":2,"score":3}]'
+    if (prompt.startsWith('You are a strict')) return opts.rank ?? '[{"i":1,"score":5},{"i":2,"score":3}]'
     return ''
   }
   return { generate, calls }
@@ -99,7 +114,7 @@ function scripted(opts: { rank?: string; never?: boolean } = {}) {
 describe('writeLucBat', () => {
   it('plans, drafts couplet 1, links couplet 2 to its rhyme, and ranks whole poems', async () => {
     const { generate, calls } = scripted()
-    const { poems, steps } = await writeLucBat('system', generate)
+    const { poems, steps } = await writeLucBat('system', generate, { drafts: 6 })
 
     // couplet 2 is told the rhyme of couplet 1's last word, with dictionary candidates
     const second = calls.find((p) => p.startsWith('Write couplet 2') && p.includes('MUST rhyme with "nhà"'))!
@@ -107,16 +122,20 @@ describe('writeLucBat', () => {
     expect(second).toContain('Chúc mẹ khỏe, con ở xa vẫn nhớ')
 
     expect(poems.map((p) => p.text)).toEqual([
-      'Sáng nay ấm chén trà thơm\nCon xa vẫn nhớ bữa cơm quê nhà\nMừng mẹ thêm tuổi chưa già\nMắt cười vẫn sáng như là ngày xưa',
-      'Chiều nay gió thổi hiên nhà\nCon ngồi nhớ mẹ pha trà năm xưa\nMong mẹ vui khỏe nắng mưa\nNụ cười ấm áp như vừa đôi mươi',
+      'Hôm nay pha ấm trà thơm\nCon đi xa vẫn nhớ cơm quê nhà\nChúc mẹ mạnh khoẻ chẳng già\nMắt cười tươi sáng như là ngày xưa',
+      'Chiều nay gió thổi hiên nhà\nCon ngồi nhớ mẹ pha trà mỗi trưa\nMong mẹ vui khỏe nắng mưa\nNụ cười ấm áp như vừa đôi mươi',
+      // fewer than 3 linked poems: the best first couplet alone fills the list
+      'Hôm nay pha ấm trà thơm\nCon đi xa vẫn nhớ cơm quê nhà',
     ])
     expect(poems.map((p) => [p.score, p.natural])).toEqual([
       [5, true],
       [3, false],
+      [undefined, false],
     ])
+    expect(steps).toContain('Thêm 1 bài 2 câu (một cặp lục bát)')
     expect(poems.every((p) => checkVerse(p.text, 'luc_bat').ok)).toBe(true)
     expect(steps[0]).toContain('Mẹ thích trà')
-    expect(steps[1]).toBe('Cặp 1: 6 bản → 3 đạt luật')
+    expect(steps[1]).toBe('Cặp 1: 6 bản → 3 đúng luật → 3 đúng luật và tự nhiên')
     expect(steps.some((s) => s.startsWith('Chấm độ tự nhiên: 5 · 3'))).toBe(true)
   })
 
@@ -127,11 +146,11 @@ describe('writeLucBat', () => {
       if (req.prompt.startsWith('Write couplet 1')) return n++ === 0 ? C1_OK : C1_LONG
       return generate(req)
     }
-    const { steps } = await writeLucBat('system', fewer)
+    const { steps } = await writeLucBat('system', fewer, { drafts: 6 })
     const repair = calls.find((p) => p.startsWith('This is couplet 1'))!
     expect(repair).toContain('Line 8 has 9 syllables; it needs exactly 8.')
     expect(repair).toContain('Keep line 6 exactly as it is.')
-    expect(steps[1]).toMatch(/^Cặp 1: 6 bản → 1 đạt luật · sửa 3 bản → \+3$/)
+    expect(steps[1]).toBe('Cặp 1: 6 bản → 1 đúng luật → 1 đúng luật và tự nhiên · sửa 3 bản → +3')
   })
 
   it('gives up within the time budget instead of hanging', async () => {
@@ -155,8 +174,8 @@ describe('composeCard lục bát', () => {
     const { generate } = scripted()
     const trace: string[] = []
     const options = await composeCard(req, ctx, generate, trace)
-    expect(options.map((o) => o.verseChecked)).toEqual([true, undefined])
-    expect(options[0].message).toMatch(/^Sáng nay ấm chén trà thơm/)
+    expect(options.map((o) => o.verseChecked)).toEqual([true, undefined, undefined])
+    expect(options[0].message).toMatch(/^Hôm nay pha ấm trà thơm/)
     expect(trace.length).toBeGreaterThan(3)
   })
 
@@ -167,10 +186,21 @@ describe('composeCard lục bát', () => {
     await expect(composeCard(req, ctx, failing)).rejects.toMatchObject({ name: 'ThrottlingException' })
   })
 
+  it('a poem with a flagged line never gets the badge, whatever its score', async () => {
+    const { generate } = scripted({ rank: '[{"i":1,"score":5,"bad":[2]},{"i":2,"score":4,"bad":[]}]' })
+    const { poems, steps } = await writeLucBat('system', generate, { drafts: 6 })
+    expect(poems.map((p) => [p.score, p.natural, p.badLines])).toEqual([
+      [4, true, undefined],
+      [3, false, [2]],
+      [undefined, false, undefined],
+    ])
+    expect(steps.find((s) => s.startsWith('Chấm'))).toContain('3 (câu 2 gượng)')
+  })
+
   it('drops poems scored as nonsense', async () => {
     const { generate } = scripted({ rank: '[{"i":1,"score":4},{"i":2,"score":2}]' })
     const options = await composeCard(req, ctx, generate)
-    expect(options).toHaveLength(1)
-    expect(options[0].verseChecked).toBe(true)
+    // the 2 is dropped; the unjudged 2-line poem stays, without the badge
+    expect(options.map((o) => o.verseChecked)).toEqual([true, undefined])
   })
 })

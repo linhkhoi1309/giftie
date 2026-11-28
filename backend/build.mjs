@@ -2,13 +2,15 @@
 // The AWS SDK v3 ships with the Node 22 Lambda runtime, so it stays external.
 import { build } from 'esbuild'
 import { execSync } from 'node:child_process'
-import { existsSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, rmSync } from 'node:fs'
 
 export const functions = ['api', 'agent']
 
 const only = process.argv[2]
 
 // CLIs run with node in CloudShell, not deployed: node build.mjs seed (infra/seed.sh), lucbat (infra/try-lucbat.sh)
+// Word-pair table read at runtime next to the bundle (shared/ngram.ts), so it isn't inlined into the JS
+const BIGRAMS = 'shared/bigrams.bin'
 const CLIS = { seed: 'seed/cli.ts', lucbat: 'scripts/lucBatCli.ts' }
 if (CLIS[only]) {
   await build({
@@ -20,6 +22,7 @@ if (CLIS[only]) {
     format: 'esm',
     external: ['@aws-sdk/*'],
   })
+  copyFileSync(BIGRAMS, 'dist/bigrams.bin')
   console.log(`built ${only}-cli`)
   process.exit(0)
 }
@@ -40,6 +43,7 @@ for (const name of functions.filter((f) => !only || f === only)) {
     minify: true,
     sourcemap: false,
   })
+  copyFileSync(BIGRAMS, `${outdir}/bigrams.bin`)
   if (existsSync('/usr/bin/zip')) execSync(`cd ${outdir} && zip -q -r ../${name}.zip .`)
   console.log(`built ${name}`)
 }
