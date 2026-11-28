@@ -96,7 +96,8 @@ for (const [i, c] of CASES.entries()) {
   for (const [k, o] of options.entries()) {
     shown++
     if (o.verseChecked) badged++
-    const rules = checkVerse(o.message, 'luc_bat').ok ? 'đúng luật' : 'SAI LUẬT'
+    // The poem is what comes before the blank line; a personal prose line may follow
+    const rules = checkVerse(o.message.split(/\n\s*\n/)[0], 'luc_bat').ok ? 'đúng luật' : 'SAI LUẬT'
     log(`   [${k + 1}] ${o.verseChecked ? '✓ badge' : '· no badge'} · ${rules}`)
     for (const line of o.message.split('\n')) log(`       ${line}`)
   }

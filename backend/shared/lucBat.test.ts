@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Generate } from './bedrock'
 import { composeCard } from './cardWriter'
 import {
@@ -162,7 +162,13 @@ describe('writeLucBat', () => {
   })
 })
 
-describe('composeCard lục bát', () => {
+describe('composeCard lục bát (LUCBAT_MODE=generate)', () => {
+  beforeAll(() => {
+    process.env.LUCBAT_MODE = 'generate'
+  })
+  afterAll(() => {
+    delete process.env.LUCBAT_MODE
+  })
   const ctx = {
     senderName: 'Khôi',
     recipient: { name: 'Mẹ', relationship: 'mother', kinshipTerm: 'mẹ' },
