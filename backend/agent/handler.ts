@@ -10,7 +10,7 @@ import * as repo from '../shared/repo'
 import * as v from '../shared/validate'
 import { appendUserText, runTurn, trimHistory, type Converse } from './loop'
 import { systemPrompt, type ChatContext } from './prompt'
-import { dropRepeatedOptions, tools } from './tools'
+import { SLOT_PICK, dropRepeatedOptions, tools } from './tools'
 
 // The agent Lambda (PLAN.md §4.1): a streaming Function URL that answers one chat turn as newline-delimited
 // AgentEvents (src/shared/contracts.ts). The Cognito token is checked in code, like the api Lambda.
@@ -68,6 +68,16 @@ const showSearchedGifts = ({ toolsUsed, blocks }: { toolsUsed: string[]; blocks:
 }
 
 type PriceBlock = Extract<UiBlock, { kind: 'price_breakdown' }>
+
+const nudgesFor =
+  (message: string) =>
+  (turn: { toolsUsed: string[]; blocks: UiBlock[] }): string | undefined => {
+    const first = showSearchedGifts(turn)
+    if (first) return first
+    if (SLOT_PICK.test(message.trim()) && !turn.toolsUsed.includes('request_approval'))
+      return '(Note from the Giftie app, not the user: the user just picked a delivery slot. Call request_approval now with the chosen productIds, recipientId, this slot and the cardId if a card was written.)'
+    return undefined
+  }
 
 interface ConversationLog {
   messages: Message[] // Bedrock history (trimmed), kept apart from the UI messages
@@ -160,7 +170,7 @@ export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionU
       messages: history,
       ctx: { userId, profile, lang: profile.language, conversationId: id, userMessage: message },
       emit,
-      nudge: showSearchedGifts,
+      nudge: nudgesFor(message),
       filterText: dropRepeatedOptions,
     })
 

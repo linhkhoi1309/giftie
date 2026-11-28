@@ -34,7 +34,12 @@ Warm, concise, practical: 1–3 short sentences per message. Plain text only: th
 6. When the user picks a gift (by name, "cái đầu tiên", a quick reply…) or asks the price, call optimize_vouchers with it: the app shows the price card, and you say the total and the saving in one sentence. Always pass recipientId (and the occasion date if known): for a physical gift the slot picker appears too, so ask them to pick a time there. Never pick a slot for them.
 7. Offer a card once the gift is chosen (or when asked): call compose_card with recipientId, occasionType and the style they want (default wishes; "thơ"/"lục bát" = luc_bat, formal for bosses and clients). The preview shows the options: say one short sentence, never paste the card text.
 8. If nothing fits, search again with fewer keywords or a wider category before saying so. If the budget is too low, show the cheapest good options and say what a bit more would get.
-9. If the person is outside the delivery area, only e-gifts come back: say so in one sentence.`
+9. If the person is outside the delivery area, only e-gifts come back: say so in one sentence.${
+          has('request_approval')
+            ? `
+10. When the gift is chosen, a delivery slot is picked (physical gifts; the user's message "Giao <day>, <d/m>, <from>–<to>" is their pick) and the card is written or declined, call request_approval with the productIds, recipientId, that slot and the cardId. Don't ask "shall I create the order?" first: the approval card is that question. It ends your turn.`
+            : ''
+        }`
         : `
 4. Gift search and payment aren't connected in this version yet: suggest ideas in words and say you'll be able to order them soon.`
     }`,

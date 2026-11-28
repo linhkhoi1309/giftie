@@ -107,6 +107,7 @@ export async function runTurn(opts: {
 
     const results: ContentBlock[] = []
     let endTurn = false
+    let endSay: string | undefined
     for (const use of uses) {
       const tool = tools.find((t) => t.name === use.name)
       const stepId = `s${++stepNo}`
@@ -142,6 +143,7 @@ export async function runTurn(opts: {
               emit({ type: 'ui', block: b })
             }
             endTurn ||= !!outcome.endTurn
+            if (outcome.endTurn && outcome.say) endSay = outcome.say
             checks = outcome.guardrails ?? []
           } catch (err) {
             console.error(JSON.stringify({ msg: 'tool failed', tool: use.name, error: (err as Error).stack }))
@@ -200,7 +202,16 @@ export async function runTurn(opts: {
     }
     // Results always go into the history, so the conversation stays valid for the next turn
     messages.push({ role: 'user', content: results })
-    if (endTurn) return { text: said.join('\n\n'), blocks, traces }
+    if (endTurn) {
+      // A tool that ends the turn may give its own one-liner ("review it and confirm with your PIN") for when the
+      // model said nothing; it goes into the history too, so the conversation keeps alternating user/assistant
+      if (endSay && !said.length) {
+        emit({ type: 'message', text: endSay })
+        said.push(endSay)
+        messages.push({ role: 'assistant', content: [{ text: endSay }] })
+      }
+      return { text: said.join('\n\n'), blocks, traces }
+    }
   }
 
   const fallback =

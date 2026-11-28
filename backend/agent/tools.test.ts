@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { UiBlock } from '../../src/shared/contracts'
-import { dropRepeatedOptions } from './tools'
+import { SLOT_PICK, dropRepeatedOptions, resolveSlot } from './tools'
 
 const shown: UiBlock[] = [
   {
@@ -49,5 +49,21 @@ describe('dropRepeatedOptions with a card', () => {
       'Thiệp đây nhé:\nBạn thích bài nào?',
     )
     expect(dropRepeatedOptions('Giá 500k nhé', card)).toBe('Giá 500k nhé') // prices only matter next to gift cards
+  })
+})
+
+describe('request_approval slot resolution', () => {
+  const TODAY = '2026-11-28'
+  it('accepts a slot id, the slot picker text as the id, or the user message', () => {
+    expect(resolveSlot('slot-2026-11-30-0900', '', TODAY)?.slotId).toBe('slot-2026-11-30-0900')
+    expect(resolveSlot('Giao T2, 30/11, 18:00–20:00', '', TODAY)).toMatchObject({ from: '18:00', fee: 15_000 })
+    expect(resolveSlot(undefined, 'Giao T2, 30/11, 14:00–16:00', TODAY)?.from).toBe('14:00')
+    expect(resolveSlot('slot-2026-11-28-0900', 'ok', TODAY)).toBeUndefined() // same-day isn't offered
+  })
+
+  it('recognises slot picks in both languages', () => {
+    expect(SLOT_PICK.test('Giao T2, 30/11, 09:00–11:00')).toBe(true)
+    expect(SLOT_PICK.test('Deliver Mon, 30/11, 09:00–11:00')).toBe(true)
+    expect(SLOT_PICK.test('giao hàng mấy giờ?')).toBe(false)
   })
 })

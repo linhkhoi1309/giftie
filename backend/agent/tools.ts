@@ -11,10 +11,10 @@ import type {
 } from '../../src/shared/contracts'
 import { generateText } from '../shared/bedrock'
 import { VERSE_STYLES, composeCard } from '../shared/cardWriter'
-import { newId } from '../shared/db'
+import { newId, updateItem } from '../shared/db'
 import * as repo from '../shared/repo'
-import { COURIER_AREAS, slotsFor } from '../shared/slots'
-import { cartFromCatalog } from '../shared/orders'
+import { COURIER_AREAS, findSlot, slotFromText, slotsFor } from '../shared/slots'
+import { buildPendingOrder, capCheck, cartFromCatalog, quoteOrder, type StoredOrder } from '../shared/orders'
 import { optimizeVouchers, type Cart } from '../shared/vouchers'
 import { CATEGORIES, loadCatalog, sanitizeText, searchProducts } from './catalog'
 import type { ObjectSchema } from './schema'
@@ -36,6 +36,7 @@ export interface ToolOutcome {
   summary: string // trace panel "output", e.g. "5 people"
   blocks?: UiBlock[]
   endTurn?: boolean
+  say?: string // with endTurn: the reply shown when the model said nothing before the tool ended the turn
   // Safety checks this call made, shown as their own steps under "Safety checks" in the trace panel
   guardrails?: { label: string; output: string }[]
 }
@@ -51,6 +52,7 @@ export interface Tool<I = Record<string, unknown>> {
 }
 
 const vi = (lang: Language, viText: string, enText: string) => (lang === 'en' ? enText : viText)
+const vnd = (n: number) => `${n.toLocaleString('vi-VN')}₫`
 const noInput: ObjectSchema = { type: 'object', properties: {} }
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -636,6 +638,176 @@ const composeCardTool: Tool<CardArgs> = {
   },
 }
 
+// ---------- approval ----------
+
+type ApprovalArgs = {
+  items: { productId: string; quantity?: number }[]
+  recipientId: string
+  slotId?: string
+  cardId?: string
+}
+
+const dm = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`
+
+// The slot picker sends "Giao <day>, <d/m>, <from>–<to>" ("Deliver …" in English): the go-ahead for approval
+export const SLOT_PICK = /^(?:giao|deliver)\b.*\d{1,2}\/\d{1,2}.*\d{1,2}:\d{2}\s*[–-]/i
+
+// The slot the user picked: an id from the slot picker, the picker's own text ("Giao Thứ 2, 30/11, 09:00–11:00")
+// passed as the id, or this turn's message. Always re-derived, so the fee comes from the server.
+export function resolveSlot(slotId: string | undefined, userMessage: string, today: string) {
+  return (
+    (slotId && (findSlot(slotId, today) ?? slotFromText(slotId, today))) || slotFromText(userMessage, today) || undefined
+  )
+}
+
+const requestApproval: Tool<ApprovalArgs> = {
+  name: 'request_approval',
+  description:
+    "Create the order as 'waiting for your approval' and show the approval card, where the user reviews it and pays with their PIN. Call it once the gift is chosen, a delivery slot is picked (physical gifts) and the card is written or skipped. Give productIds, quantities, recipientId, the slotId from the slot picker (or the slot text the user sent) and the cardId from compose_card. The server prices everything again and checks the limits; this ends your turn. Never say the order is paid.",
+  input: {
+    type: 'object',
+    properties: {
+      items: {
+        type: 'array',
+        maxItems: 5,
+        items: {
+          type: 'object',
+          properties: {
+            productId: { type: 'string' },
+            quantity: { type: 'integer', minimum: 1, maximum: 3 },
+          },
+          required: ['productId'],
+        },
+      },
+      recipientId: { type: 'string' },
+      slotId: { type: 'string', maxLength: 80, description: 'slot-YYYY-MM-DD-HHMM, or the slot text the user sent' },
+      cardId: { type: 'string', maxLength: 40 },
+    },
+    required: ['items', 'recipientId'],
+  },
+  label: (lang) => vi(lang, 'Tạo đơn chờ bạn duyệt', 'Preparing your order for approval'),
+  summarize: (i) => [i.items.map((x) => x.productId).join(', '), i.recipientId, i.slotId, i.cardId].filter(Boolean).join(' · '),
+  run: async ({ items, recipientId, slotId, cardId }, { userId, profile, userMessage, lang }) => {
+    const [recipient, catalog, vouchers, card, orders] = await Promise.all([
+      repo.getRecipient(userId, recipientId),
+      loadCatalog(),
+      repo.listVouchers(userId),
+      cardId ? repo.getCard(userId, cardId) : undefined,
+      repo.listOrders(userId),
+    ])
+    if (!recipient)
+      return {
+        result: { error: `No saved person ${recipientId}. Gifts only go to people saved in the profile.` },
+        summary: 'người nhận chưa lưu',
+        guardrails: [{ label: 'Chỉ giao cho người đã lưu', output: `Từ chối: ${recipientId} không có trong danh bạ` }],
+      }
+    const cart = cartFromCatalog(items, catalog)
+    if ('unknown' in cart)
+      return {
+        result: { error: `Unknown productIds: ${cart.unknown.join(', ') || 'none given'}. Use ids from search_catalog.` },
+        summary: 'unknown products',
+      }
+
+    // Delivery: physical items need a courier to the person's area and a slot the user picked
+    const physical = catalog.filter((p) => items.some((i) => i.productId === p.id) && p.deliveryAreas.length > 0)
+    let slot
+    if (physical.length) {
+      const area = recipient.deliveryArea ?? ''
+      if (!COURIER_AREAS.includes(area) || physical.some((p) => !p.deliveryAreas.includes(area)))
+        return {
+          result: { error: `No courier delivery to ${area || 'their address'} for these items. Suggest e-gifts instead.` },
+          summary: `không giao tới ${area || '?'}`,
+        }
+      slot = resolveSlot(slotId, userMessage, profile.today)
+      if (!slot)
+        return {
+          result: {
+            error:
+              'No valid delivery slot yet. Call get_delivery_slots (or optimize_vouchers with recipientId) so the user can pick one in the slot picker, then call request_approval with that slot.',
+          },
+          summary: 'chưa chọn giờ giao',
+        }
+    }
+
+    const quote = quoteOrder(cart, vouchers, slot, new Date())
+    const cap = capCheck(quote.total, profile)
+    const at = new Date().toISOString()
+    const usableCard = card && (!card.orderId || orders.some((o) => o.id === card.orderId && o.status === 'cancelled'))
+    const draft = buildPendingOrder({
+      id: newId('ord'),
+      cart,
+      quote,
+      recipientId,
+      slot,
+      cardId: usableCard ? card.id : undefined,
+      at,
+    })
+
+    // Idempotency (B4.11c): the same cart for the same person, slot and card returns the pending order already made
+    const same = (orders as StoredOrder[]).find(
+      (o) => o.status === 'pending_approval' && o.fingerprint === draft.fingerprint && o.total === draft.total,
+    )
+    const order = same ?? draft
+    if (!same) {
+      await repo.putOrder(userId, draft)
+      if (usableCard) await updateItem(repo.cardKey(userId, card.id), { orderId: draft.id })
+    }
+
+    const summary = [
+      `${order.items.map((i) => (i.quantity > 1 ? `${i.name} × ${i.quantity}` : i.name)).join(', ')} → ${recipient.name}`,
+      slot ? `giao ${dm(slot.date)}, ${slot.from}–${slot.to}` : 'e-gift gửi ngay sau khi thanh toán',
+      usableCard ? `kèm thiệp ${STYLE_LABEL[card.style] ?? ''}`.trim() : undefined,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    const limits = `${vnd(order.total)} so với hạn mức ${vnd(profile.txnCap)}/lần, còn ${vnd(Math.max(0, profile.monthlyCap - profile.monthSpent))} tháng này, số dư ${vnd(profile.walletBalance)}`
+    return {
+      result: {
+        orderId: order.id,
+        status: 'pending_approval',
+        total: order.total,
+        withinCap: cap.withinCap,
+        capReason: cap.withinCap ? undefined : cap.capReason,
+        reusedExistingOrder: Boolean(same) || undefined,
+        note: cap.withinCap
+          ? 'The approval card is on screen. In one short sentence, ask the user to review it and confirm with their PIN. Nothing is paid yet.'
+          : 'The approval card shows the order is over a limit, so it cannot be paid. In one short sentence, say which limit and offer a cheaper gift or changing the limit in Settings.',
+      },
+      summary: `Đơn ${order.id} · ${vnd(order.total)} · chờ PIN`,
+      endTurn: true,
+      say: cap.withinCap
+        ? vi(lang, 'Mọi thứ đã sẵn sàng. Bạn xem lại rồi xác nhận bằng PIN nhé.', 'All set. Review it and confirm with your PIN.')
+        : vi(
+            lang,
+            `Đơn này chưa thanh toán được: ${cap.capReason.toLowerCase()}. Bạn chọn món rẻ hơn hoặc đổi hạn mức trong Cài đặt nhé.`,
+            `This order can't be paid yet: ${cap.capReason}. Pick a cheaper gift or change the limit in Settings.`,
+          ),
+      blocks: [
+        {
+          blockId: newId('b'),
+          kind: 'approval',
+          orderId: order.id,
+          summary,
+          total: order.total,
+          withinCap: cap.withinCap,
+          capReason: cap.withinCap ? undefined : cap.capReason,
+        },
+      ],
+      guardrails: [
+        {
+          label: 'Tính lại giá ở máy chủ',
+          output: `${vnd(quote.subtotal)} hàng${quote.discount ? ` − ${vnd(quote.discount)} voucher` : ''}${quote.shipping ? ` + ${vnd(quote.shipping)} giao` : ''} = ${vnd(quote.total)}`,
+        },
+        {
+          label: 'Kiểm tra hạn mức và số dư',
+          output: `${limits} → ${cap.withinCap ? 'Đạt: cho phép thanh toán bằng PIN' : `${cap.capReason}: chặn thanh toán`}`,
+        },
+        ...(same ? [{ label: 'Không tạo đơn trùng', output: `Dùng lại đơn chờ duyệt ${same.id}` }] : []),
+      ],
+    }
+  },
+}
+
 export const tools: AnyTool[] = [
   getUserContext,
   listRecipients,
@@ -645,4 +817,5 @@ export const tools: AnyTool[] = [
   optimizeVouchersTool,
   getDeliverySlots,
   composeCardTool,
+  requestApproval,
 ]

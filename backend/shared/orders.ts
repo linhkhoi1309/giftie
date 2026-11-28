@@ -6,6 +6,7 @@ import type {
   PriceLine,
   Product,
   StatusChange,
+  UserProfile,
   Voucher,
 } from '../../src/shared/contracts'
 import { addDays } from '../../src/lib/dates'
@@ -87,6 +88,83 @@ export function verifyQuote(order: Order, catalog: Product[], vouchers: Voucher[
   const q = quoteOrder(cart, chosen, order.deliverySlot, now)
   const sameVouchers = q.voucherIds.length === order.voucherIds.length
   if (!sameVouchers || q.total !== order.total || q.subtotal !== order.subtotal) throw priceChanged()
+}
+
+// ---------- pending order (request_approval, B2.4) ----------
+
+const vnd = (n: number) => `${n.toLocaleString('vi-VN')}₫`
+
+export type CapCode = 'over_txn_cap' | 'over_monthly_cap' | 'insufficient_funds'
+
+// The same checks, in the same order, as approveOrder and the ConfirmSheet, so the approval card never says
+// "within your limits" for an order the payment would refuse
+export function capCheck(
+  total: number,
+  p: Pick<UserProfile, 'txnCap' | 'monthlyCap' | 'monthSpent' | 'walletBalance'>,
+): { withinCap: true } | { withinCap: false; code: CapCode; capReason: string } {
+  if (total > p.txnCap)
+    return { withinCap: false, code: 'over_txn_cap', capReason: `Vượt hạn mức mỗi lần thanh toán (${vnd(p.txnCap)})` }
+  if (p.monthSpent + total > p.monthlyCap)
+    return {
+      withinCap: false,
+      code: 'over_monthly_cap',
+      capReason: `Vượt hạn mức tháng (còn ${vnd(Math.max(0, p.monthlyCap - p.monthSpent))} / ${vnd(p.monthlyCap)})`,
+    }
+  if (total > p.walletBalance)
+    return { withinCap: false, code: 'insufficient_funds', capReason: `Số dư ví không đủ (${vnd(p.walletBalance)})` }
+  return { withinCap: true }
+}
+
+// What makes two approval requests "the same order": items, recipient, slot and card. The model sometimes calls
+// request_approval twice (or the user re-sends the slot); the second call returns the first pending order.
+export function orderFingerprint(f: {
+  items: QuoteItem[]
+  recipientId?: string
+  slotId?: string
+  cardId?: string
+  type?: string
+  transferAmount?: number
+}): string {
+  const items = [...f.items]
+    .map((i) => `${i.productId}x${i.quantity ?? 1}`)
+    .sort()
+    .join(',')
+  return [f.type ?? 'gift', items, f.recipientId ?? '', f.slotId ?? '', f.cardId ?? '', f.transferAmount ?? ''].join('|')
+}
+
+export type StoredOrder = Order & { fingerprint?: string }
+
+export function buildPendingOrder(f: {
+  id: string
+  cart: Cart
+  quote: Quote
+  recipientId?: string
+  slot?: DeliverySlot
+  cardId?: string
+  at: string
+}): StoredOrder {
+  return {
+    id: f.id,
+    type: 'gift',
+    recipientId: f.recipientId,
+    items: f.cart.items.map(({ productId, name, price, quantity }) => ({ productId, name, price, quantity })),
+    voucherIds: f.quote.voucherIds,
+    subtotal: f.quote.subtotal,
+    discount: f.quote.discount,
+    shipping: f.quote.shipping,
+    total: f.quote.total,
+    status: 'pending_approval',
+    statusHistory: [{ status: 'pending_approval', at: f.at }],
+    deliverySlot: f.slot,
+    cardId: f.cardId,
+    createdAt: f.at,
+    fingerprint: orderFingerprint({
+      items: f.cart.items,
+      recipientId: f.recipientId,
+      slotId: f.slot?.slotId,
+      cardId: f.cardId,
+    }),
+  }
 }
 
 // ---------- state machine ----------
@@ -253,10 +331,8 @@ export async function approveOrder(
     if (order.status !== 'pending_approval') throw notPending()
     if (order.type !== 'gift')
       throw new HttpError(400, 'unsupported_order', `${order.type} orders are paid through their own flow`)
-    if (order.total > profile.txnCap) throw new HttpError(409, 'over_txn_cap', 'Over the per-payment cap')
-    if (profile.monthSpent + order.total > profile.monthlyCap)
-      throw new HttpError(409, 'over_monthly_cap', 'Over the monthly cap')
-    if (order.total > profile.walletBalance) throw new HttpError(409, 'insufficient_funds', 'Not enough money')
+    const cap = capCheck(order.total, profile)
+    if (!cap.withinCap) throw new HttpError(409, cap.code, cap.capReason)
     verifyQuote(order, catalog, vouchers, profile.today, now)
 
     const at = now.toISOString()
