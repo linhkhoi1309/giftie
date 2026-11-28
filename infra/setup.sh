@@ -46,7 +46,7 @@ fi
 (cd backend && npm install --no-audit --no-fund --silent && node build.mjs)
 ENV_VARS="Variables={TABLE_NAME=$TABLE_NAME,USER_POOL_ID=$USER_POOL_ID,USER_POOL_CLIENT_ID=$USER_POOL_CLIENT_ID}"
 
-ensure_function() { # name in build.mjs, invoke mode, timeout (s)
+ensure_function() { # name in build.mjs, invoke mode (NONE: no Function URL), timeout (s)
   local name=$1 mode=$2 timeout=${3:-30} fn
   fn=$(fn_name "$name")
   if aws lambda get-function --function-name "$fn" >/dev/null 2>&1; then
@@ -61,6 +61,7 @@ ensure_function() { # name in build.mjs, invoke mode, timeout (s)
   aws lambda wait function-active-v2 --function-name "$fn"
   aws lambda wait function-updated-v2 --function-name "$fn"
 
+  [ "$mode" = NONE ] && return
   if ! aws lambda get-function-url-config --function-name "$fn" >/dev/null 2>&1; then
     say "creating Function URL for $fn ($mode)"
     aws lambda create-function-url-config --function-name "$fn" --auth-type NONE --invoke-mode "$mode" \
@@ -80,6 +81,21 @@ ensure_function agent RESPONSE_STREAM 90
 AGENT_URL=$(aws lambda get-function-url-config --function-name "$(fn_name agent)" --query FunctionUrl --output text)
 # The web app keeps the scripted mock agent until the real one has the full toolset: USE_REAL_AGENT=true bash infra/setup.sh
 [ "${USE_REAL_AGENT:-false}" = true ] && WEB_AGENT_URL=$AGENT_URL || WEB_AGENT_URL=
+
+# ---------- Worker: runs due Jobs every minute (PLAN.md §4.4). An EventBridge rule, not EventBridge Scheduler:
+# a rule invoking Lambda only needs a resource permission on the function, no IAM role ----------
+ensure_function worker NONE 60
+WORKER_ARN=$(aws lambda get-function --function-name "$(fn_name worker)" --query Configuration.FunctionArn --output text)
+RULE_NAME=$(fn_name worker)-every-minute
+RULE_ARN=$(aws events put-rule --name "$RULE_NAME" --schedule-expression 'rate(1 minute)' --state ENABLED \
+  --description 'Runs due Giftie jobs (infra/setup.sh)' --query RuleArn --output text)
+if ! aws lambda get-policy --function-name "$(fn_name worker)" 2>/dev/null | grep -q events-every-minute; then
+  say "letting $RULE_NAME invoke the worker"
+  aws lambda add-permission --function-name "$(fn_name worker)" --statement-id events-every-minute \
+    --action lambda:InvokeFunction --principal events.amazonaws.com --source-arn "$RULE_ARN" >/dev/null
+fi
+aws events put-targets --rule "$RULE_NAME" --targets "Id=worker,Arn=$WORKER_ARN" >/dev/null
+say "rule $RULE_NAME → $(fn_name worker)"
 
 # ---------- Amplify Hosting app (frontend only, manual deploys via infra/deploy-web.sh) ----------
 AMPLIFY_APP_ID=$(aws amplify list-apps --query "apps[?name=='$AMPLIFY_APP_NAME'].appId | [0]" --output text)

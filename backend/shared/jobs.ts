@@ -1,0 +1,38 @@
+import { TABLE_NAME, gsi, item, pk, sk, type TransactItem } from './db'
+
+// Jobs (PLAN.md §4.4, B2.7): work that must happen later even if nobody opens the app. A Job lives in its owner's
+// partition (so "Reset demo data" removes it) and, while pending, in GSI1 under JOB#pending sorted by runAt. The
+// `worker` Lambda (backend/worker) runs every minute from an EventBridge rule and runs the due ones.
+//
+// runAt is on the **user's shifted clock** (PLAN.md §4.4): a job is due when runAt <= now + timeOffsetDays. Offsets
+// differ per user, so the worker reads every pending job (a demo has a handful) and checks each against its owner's
+// offset; after a time-machine jump, one worker run for that user catches up.
+
+export type JobKind = 'delivery_step' // B4.1/B3.6/B4.3 add reminder, fund_deadline, nightly_reset
+export type JobStatus = 'pending' | 'done' | 'failed'
+
+export interface Job {
+  id: string
+  kind: JobKind
+  runAt: string // ISO instant on the owner's shifted clock
+  payload: { orderId: string }
+  status: JobStatus
+  attempts: number
+  lastError?: string
+  createdAt: string
+}
+
+export const MAX_ATTEMPTS = 3
+const DAY_MS = 86_400_000
+
+export const jobKey = (userId: string, id: string) => ({ pk: pk.user(userId), sk: sk('JOB', id) })
+
+// The write for a new pending job, for use inside a transaction (e.g. with the payment that books a parcel)
+export function jobPut(userId: string, job: Job): TransactItem {
+  const key = { ...jobKey(userId, job.id), gsi1pk: gsi.pendingJobs, gsi1sk: job.runAt }
+  return { Put: { TableName: TABLE_NAME, Item: item(key, 'JOB', job, userId) } }
+}
+
+export function isDue(job: Pick<Job, 'runAt'>, now: Date, timeOffsetDays: number): boolean {
+  return job.runAt <= new Date(now.getTime() + timeOffsetDays * DAY_MS).toISOString()
+}

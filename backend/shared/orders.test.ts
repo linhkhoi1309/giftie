@@ -5,12 +5,15 @@ import {
   InvalidTransition,
   afterPayment,
   cartFromCatalog,
+  deliveryJob,
   deliverySchedule,
   dueChanges,
+  nextDeliveryRun,
   quoteOrder,
   transition,
   verifyQuote,
 } from './orders'
+import { isDue, jobPut } from './jobs'
 
 const NOW = new Date('2026-11-28T03:00:00Z') // 10:00 in Vietnam
 const TODAY = '2026-11-28'
@@ -122,5 +125,30 @@ describe('order state machine', () => {
       'delivered',
     ])
     expect(transition(o, dueChanges(o, new Date('2026-12-01T00:00:00Z'), 0)).status).toBe('delivered')
+  })
+})
+
+describe('delivery jobs (worker, B2.7)', () => {
+  const booked = { ...pendingOrder(), ...afterPayment(pendingOrder(), NOW.toISOString()) }
+
+  it('books one job per parcel, due when the courier leaves, and none for an e-gift', () => {
+    const job = deliveryJob(booked, NOW.toISOString())!
+    expect(job).toMatchObject({ id: 'j-deliv-ord-t', runAt: '2026-11-30T01:10:00.000Z', status: 'pending' })
+    expect(jobPut('khoi', job).Put?.Item).toMatchObject({ gsi1pk: 'JOB#pending', gsi1sk: job.runAt, owner: 'khoi' })
+    expect(deliveryJob(pendingOrder({ deliverySlot: undefined }), 'T')).toBeUndefined()
+  })
+
+  it('is due on the owner’s shifted clock', () => {
+    const job = deliveryJob(booked, NOW.toISOString())!
+    expect(isDue(job, NOW, 0)).toBe(false)
+    expect(isDue(job, NOW, 2)).toBe(true) // two days ahead in the time machine
+    expect(isDue(job, new Date('2026-11-30T01:10:00Z'), 0)).toBe(true)
+  })
+
+  it('runs again at arrival, then finishes', () => {
+    expect(nextDeliveryRun(booked)).toEqual({ runAt: '2026-11-30T03:25:00.000Z' })
+    expect(nextDeliveryRun({ ...booked, status: 'out_for_delivery' })).toEqual({ runAt: '2026-11-30T03:25:00.000Z' })
+    expect(nextDeliveryRun({ ...booked, status: 'delivered' })).toEqual({ done: true })
+    expect(nextDeliveryRun(undefined)).toEqual({ done: true })
   })
 })

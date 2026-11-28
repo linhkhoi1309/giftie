@@ -58,6 +58,24 @@ put_order() {
   aws dynamodb put-item --table-name "$TABLE_NAME" --item "$item"
 }
 
+# put_delivery_job <order id> <runAt>  → the worker's pending job for a booked parcel
+put_delivery_job() {
+  local item
+  item=$(node -e '
+    const [user, orderId, runAt] = process.argv.slice(1), id = `j-deliv-${orderId}`
+    const S = (s) => ({ S: s })
+    console.log(JSON.stringify({ pk: S(`USER#${user}`), sk: S(`JOB#${id}`), gsi1pk: S("JOB#pending"), gsi1sk: S(runAt),
+      model: S("JOB"), owner: S(user), id: S(id), kind: S("delivery_step"), runAt: S(runAt),
+      payload: { M: { orderId: S(orderId) } }, status: S("pending"), attempts: { N: "0" }, createdAt: S(new Date().toISOString()) }))
+  ' "$USERNAME" "$@")
+  aws dynamodb put-item --table-name "$TABLE_NAME" --item "$item"
+}
+# raw <sk> <attribute>  → read straight from DynamoDB, bypassing the API (whose reads advance orders themselves)
+raw() {
+  aws dynamodb get-item --table-name "$TABLE_NAME" --key "{\"pk\":{\"S\":\"USER#$USERNAME\"},\"sk\":{\"S\":\"$1\"}}" \
+    --query "Item.$2.S" --output text
+}
+
 echo "▸ $API as $USERNAME (balance $BALANCE, spent this month $SPENT, today $TODAY)"
 put_order ord-smoke-tea pending_approval p-tea-set 420000 1 440000 "$TOMORROW"
 put_order ord-smoke-race pending_approval p-egift-books 300000 1 300000
@@ -66,6 +84,8 @@ put_order ord-smoke-tampered pending_approval p-tea-set 420000 1 1000 "$TOMORROW
 put_order ord-smoke-big pending_approval p-tea-premium 1100000 2 2220000 "$TOMORROW"
 put_order ord-smoke-today pending_approval p-tea-set 420000 1 440000 "$TODAY"
 put_order ord-smoke-past scheduled p-tea-set 420000 1 440000 "$YESTERDAY"
+put_order ord-smoke-due scheduled p-tea-set 420000 1 440000 "$YESTERDAY"
+put_delivery_job ord-smoke-due "$(node -p "new Date(Date.parse('${YESTERDAY}T09:00:00+07:00') - 50 * 60e3).toISOString()")"
 
 echo "1) payment"
 check 403 POST /orders/ord-smoke-tea/approve '{"pin":"000000"}'
@@ -73,6 +93,7 @@ if [ "$USERNAME" = hung ]; then
   check 409 POST /orders/ord-smoke-tea/approve "{\"pin\":\"$PIN\"}"; expect "$(field .error)" over_monthly_cap "near the monthly cap"
 else
   check 200 POST /orders/ord-smoke-tea/approve "{\"pin\":\"$PIN\"}"; expect "$(field .status)" scheduled "parcel booked"
+  expect "$(raw JOB#j-deliv-ord-smoke-tea gsi1pk)" JOB#pending "delivery job queued for the worker"
   check 409 POST /orders/ord-smoke-tea/approve "{\"pin\":\"$PIN\"}"; expect "$(field .error)" not_pending "second tap"
   check 200 POST /orders/ord-smoke-egift/approve "{\"pin\":\"$PIN\"}"; expect "$(field .status)" delivered "e-gift sent"
   echo "  double tap: two approvals at once"
@@ -101,7 +122,22 @@ expect "$(field ".statusHistory.map((h) => h.status).join(' → ')")" "pending_a
 check 200 POST /orders/ord-smoke-big/cancel
 check 409 POST /orders/ord-smoke-big/cancel
 
-echo "3) back to the demo state"
+echo "3) worker (B2.7)"
+aws lambda invoke --function-name "$(fn_name worker)" --cli-binary-format raw-in-base64-out \
+  --payload "{\"userId\":\"$USERNAME\"}" /tmp/worker.out >/dev/null
+echo "  worker run: $(cat /tmp/worker.out)"
+expect "$(raw ORDER#ord-smoke-due status)" delivered "due parcel delivered without any read"
+expect "$(raw JOB#j-deliv-ord-smoke-due status)" done "its job is done"
+expect "$(raw JOB#j-deliv-ord-smoke-due gsi1pk)" None "and off the pending list"
+[ "$USERNAME" = hung ] || expect "$(raw JOB#j-deliv-ord-smoke-tea status)" pending "tomorrow's parcel still waits"
+
+echo "4) PIN attempt limit"
+for i in 1 2 3 4; do check 403 POST /orders/ord-smoke-today/approve '{"pin":"000000"}'; done
+check 429 POST /orders/ord-smoke-today/approve '{"pin":"000000"}'; expect "$(field .error)" pin_locked "fifth wrong PIN locks"
+check 429 POST /orders/ord-smoke-today/approve "{\"pin\":\"$PIN\"}"; expect "$(field .error)" pin_locked "right PIN while locked"
+check 429 PATCH /me '{"txnCap":9000000,"pin":"000000"}'
+
+echo "5) back to the demo state"
 bash infra/seed.sh "$USERNAME" >/dev/null && echo "  ✓ re-seeded $USERNAME"
 
 echo

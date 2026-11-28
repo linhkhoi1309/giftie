@@ -1,4 +1,3 @@
-import demo from '../../src/shared/demo-accounts.json'
 import type {
   DeliverySlot,
   Notification,
@@ -12,7 +11,9 @@ import type {
 import { addDays } from '../../src/lib/dates'
 import { ConditionFailed, TABLE_NAME, item, pk, sk, updateItem, type TransactItem } from './db'
 import { HttpError, notFound } from './http'
+import { jobPut, type Job } from './jobs'
 import { payments } from './payment'
+import { checkPin } from './pin'
 import * as repo from './repo'
 import { findSlot } from './slots'
 import { BASE_SHIPPING, optimizeVouchers, type Cart } from './vouchers'
@@ -164,15 +165,36 @@ export async function advanceOrders(userId: string, orders: Order[], timeOffsetD
   )
 }
 
+// The worker's job for a booked parcel (B2.7), first due when the courier leaves. The id is fixed per order, so
+// it can't be created twice.
+export function deliveryJob(order: Order, at: string): Job | undefined {
+  if (!order.deliverySlot) return undefined
+  return {
+    id: `j-deliv-${order.id}`,
+    kind: 'delivery_step',
+    runAt: deliverySchedule(order.deliverySlot, 0).out,
+    payload: { orderId: order.id },
+    status: 'pending',
+    attempts: 0,
+    createdAt: at,
+  }
+}
+
+// After the worker advanced a parcel: finished, or due again when it arrives
+export function nextDeliveryRun(order: Order | undefined): { done: true } | { runAt: string } {
+  if (order?.deliverySlot && (order.status === 'scheduled' || order.status === 'out_for_delivery'))
+    return { runAt: deliverySchedule(order.deliverySlot, 0).delivered }
+  return { done: true }
+}
+
 // ---------- approval + payment ----------
 
-export const wrongPin = () => new HttpError(403, 'wrong_pin', 'Wrong PIN')
 const notPending = () => new HttpError(409, 'not_pending', 'Order is no longer pending')
 
 const ddmm = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`
 
 // The writes that commit together with the debit: the order (only if still pending) and, for a parcel, the
-// "delivery booked" inbox item
+// "delivery booked" inbox item and the worker's delivery job
 function paymentWrites(userId: string, order: Order, next: StatusFields, who: string | undefined, at: string) {
   const writes: TransactItem[] = [
     {
@@ -200,9 +222,10 @@ function paymentWrites(userId: string, order: Order, next: StatusFields, who: st
       read: false,
       createdAt: at,
     }
-    writes.push({
-      Put: { TableName: TABLE_NAME, Item: item({ pk: pk.user(userId), sk: sk('NOTIF', n.id) }, 'NOTIF', n, userId) },
-    })
+    writes.push(
+      { Put: { TableName: TABLE_NAME, Item: item({ pk: pk.user(userId), sk: sk('NOTIF', n.id) }, 'NOTIF', n, userId) } },
+      jobPut(userId, deliveryJob(order, at)!),
+    )
   }
   return writes
 }
@@ -218,7 +241,7 @@ export async function approveOrder(
   loadCatalog: () => Promise<Product[]>,
   now = new Date(),
 ): Promise<Order> {
-  if (pin !== demo.pin) throw wrongPin()
+  await checkPin(userId, pin, now)
   for (let attempt = 0; attempt < 3; attempt++) {
     const [order, profile, vouchers, catalog] = await Promise.all([
       repo.getOrder(userId, orderId),

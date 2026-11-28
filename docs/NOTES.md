@@ -268,25 +268,36 @@ Khi sửa prompt: thay đổi nhỏ từng lần, chạy `smoke-agent.sh` với 
 Tool tạo đơn chờ duyệt và dừng lượt.
 
 - Input từ model: `items` (productId + quantity), `recipientId`, `slotId` (hoặc text khung giờ), `cardId`.
-- Server **tự tính lại**: giỏ hàng bằng `cartFor`, voucher bằng `optimizeVouchers`, khung giờ bằng `findSlot` / `slotFromText`, thiệp bằng `repo.getCard`.
+- Server **tự tính lại**: giỏ hàng bằng `cartFor` (gọi `cartFromCatalog`), giá bằng **`quoteOrder`** trong `backend/shared/orders.ts`, khung giờ bằng `findSlot` / `slotFromText`, thiệp bằng `repo.getCard`. Bắt buộc dùng `quoteOrder`: lúc thanh toán, `verifyQuote` tính lại đúng hàm này; nếu tổng tiền khác là đơn bị từ chối `price_changed`.
+- Lưu trên Order đúng các field `quoteOrder` trả về: `voucherIds`, `subtotal`, `discount`, `shipping` (đã gồm phụ phí khung giờ), `total`, cùng `deliverySlot`.
 - Kiểm tra: người nhận có trong hồ sơ, vùng giao hàng hợp lệ, hạn mức (`txnCap`, phần còn lại của `monthlyCap`), số dư. Vượt hạn mức thì vẫn tạo block nhưng `withinCap: false` + `capReason`, và trả `guardrails[]`.
 - Ghi `Order` trạng thái `pending_approval`.
 - Trả block `approval { orderId, summary, total, withinCap, capReason? }` và `endTurn: true`.
 - Seed thêm một Card có slug `demo` cho trang `/c/demo`.
 
-### B2.5 Thanh toán: `POST /orders/:id/approve` (trong `api`, không phải tool)
+### ✅ B2.5 + B2.6 đã xong (Khôi, 28/11, `27b53fd`)
 
-- Body `{ pin }`. Kiểm tra PIN → trạng thái vẫn `pending_approval` → hạn mức → số dư.
-- Trừ tiền bằng `payments.debit` (`backend/shared/payment.ts`), **cùng một transaction** đổi order sang `paid` (để không bao giờ trừ tiền mà đơn không đổi trạng thái, hoặc ngược lại).
-- Trả `Order & { card? }`.
-- Mã lỗi frontend đang xử lý: `wrong_pin` 403; `not_pending`, `over_txn_cap`, `over_monthly_cap`, `insufficient_funds` 409.
+Tham khảo khi làm B2.4 và B2.7:
+
+- `POST /orders/:id/approve` (`approveOrder` trong `backend/shared/orders.ts`): PIN → còn `pending_approval` → hạn mức → số dư → `verifyQuote` (giá catalog, voucher còn hạn, khung giờ vẫn còn). Trừ tiền + ledger + đổi trạng thái + thông báo inbox trong **một transaction**. Bấm 2 lần cùng lúc chỉ trừ tiền 1 lần (đã test live).
+- Mã lỗi: `wrong_pin` 403; `not_pending`, `over_txn_cap`, `over_monthly_cap`, `insufficient_funds`, `price_changed`, `slot_unavailable` 409; `busy` 503.
+- Sau thanh toán: quà giao tận nơi → `scheduled`; e-gift → `delivered` luôn.
+- Trạng thái chỉ đổi qua `transition()` (bước sai thì throw). Lịch giao: xuất kho lúc `from − 50 phút`, giao lúc `from + 85 phút`, theo đồng hồ đã dịch của user.
+- Hiện đơn được đẩy trạng thái khi đọc (`GET /orders…`). B2.7 chỉ cần gọi lại `advanceOrders` trong worker.
+- Kiểm tra live: `bash infra/smoke-pay.sh [khoi|hung]`.
+
+### ✅ B2.7 đã xong (Khôi, 28/11, `951f883`): Job + worker
+
+- Lambda `giftie-worker` (không có Function URL), EventBridge rule `giftie-worker-every-minute` gọi mỗi phút. `infra/setup.sh` tạo cả hai.
+- `Job` (`backend/shared/jobs.ts`): nằm trong partition của user; khi còn chờ thì nằm trong GSI1 `JOB#pending` (sort theo `runAt`). `runAt` theo **đồng hồ đã dịch** của user.
+- Thanh toán quà giao tận nơi sẽ tạo job `delivery_step` trong cùng transaction. Worker đẩy trạng thái đơn, hẹn lại lúc giao tới, rồi đánh dấu `done`.
+- Thêm loại job mới (nhắc dịp B4.1, hạn quỹ nhóm B3.6, reset đêm B4.3): thêm vào `JobKind` + một handler trong `backend/worker/run.ts`. Handler phải chạy lại được nhiều lần mà không gây trùng.
+- Sau khi nhảy time machine (B4.3): gọi worker với `{ "userId": "..." }` để chạy ngay các job đã tới hạn của user đó.
 
 ### Các task sau
 
 | Task | Việc | Ghi chú |
 |---|---|---|
-| B2.6 | Trạng thái đơn | `pending_approval → paid → scheduled → out_for_delivery → delivered` (+ `cancelled`), ghi `statusHistory` |
-| B2.7 | Job + worker | EventBridge `rate(1 minute)` → Lambda `worker`, query GSI1 `JOB#pending`; chạy lại không gây trùng (idempotent); dùng đồng hồ đã dịch của user |
 | B2.8 | Guardrail input + nội dung thiệp | `ApplyGuardrail` (account có quyền tạo guardrail), nếu không được thì denylist + Nova Micro; emit bước `guardrail` |
 | B1.8 | Trace guardrail cho hạn mức | Phần còn lại sau B2.4 |
 | B3.1 | Bộ eval 20+ prompt | Thư mục `evals/`, có case injection và vượt hạn mức |
