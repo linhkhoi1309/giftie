@@ -1,6 +1,6 @@
 # Hướng dẫn làm phần agent của Giftie
 
-Cập nhật 28/11/2026. Tài liệu này dành cho Bảo hoặc bất kỳ ai mới vào phần backend agent. Đọc từ trên xuống: phần 1–2 giải thích khái niệm nền tảng, phần 3–6 giải thích code hiện có, phần 7–8 là việc cần làm, phần 9 là cách test và deploy.
+Cập nhật tối 28/11/2026. Tài liệu này dành cho Bảo hoặc bất kỳ ai mới vào phần backend agent. Đọc từ trên xuống: phần 1–2 giải thích khái niệm nền tảng, phần 3–6 giải thích code hiện có, phần 7–8 là việc cần làm, phần 9 là cách test và deploy.
 
 Tài liệu liên quan: `PLAN.md` (kế hoạch, task, thiết kế §4 và §6), `src/shared/contracts.ts` (mọi kiểu dữ liệu dùng chung giữa frontend và backend).
 
@@ -150,13 +150,21 @@ Vì `pk` luôn được tạo từ `userId` trong token đã xác thực, **user
 
 | File | Nội dung |
 |---|---|
-| `backend/agent/handler.ts` | Điểm vào của Lambda agent: xác thực, đọc dữ liệu, gọi `runTurn`, lưu hội thoại và trace. Chứa nudge `showSearchedGifts`. |
-| `backend/agent/loop.ts` | Vòng lặp agent `runTurn`: gọi model, chạy tool, gửi sự kiện, dừng khi model trả lời xong / tool đặt `endTurn` / hết 8 lần gọi. Có `plainText` (bỏ markdown, thẻ `<thinking>`). |
+| `backend/agent/handler.ts` | Điểm vào của Lambda agent: xác thực, rate limit + khoá hội thoại, preflight, gọi `runTurn` (giới hạn 60 s), lưu hội thoại và trace (TTL 30 ngày), một dòng log mỗi lượt. |
+| `backend/agent/loop.ts` | Vòng lặp agent `runTurn`: gọi model, chạy tool, gửi sự kiện, dừng khi model trả lời xong / tool đặt `endTurn` / hết 8 lần gọi / hết thời gian. Có `plainText` (bỏ markdown, thẻ `<thinking>`). |
+| `backend/agent/converse.ts` | Gọi Bedrock: timeout 20 s, retry khi bị throttle, chuyển sang Nova Pro khi bị từ chối, prompt caching (`PROMPT_CACHE=on`). |
+| `backend/agent/preflight.ts` | Kiểm tra trước khi model thấy tin nhắn: ẩn OTP / số thẻ / mật khẩu, Bedrock Guardrails, tự kiểm tra link. |
+| `backend/agent/guards.ts` | Rate limit theo user, khoá một lượt mỗi hội thoại, TTL. |
+| `backend/agent/nudges.ts` | Nhắc model một lần khi quên bước (hiện thẻ quà, chọn giờ giao, tạo đơn sau khi chọn giờ). |
 | `backend/agent/tools.ts` | Tất cả tool và danh sách `tools`. |
-| `backend/agent/prompt.ts` | System prompt: vai trò, quy trình 1–9, quy tắc cứng. |
+| `backend/agent/prompt.ts` | System prompt hai phần: phần cố định (vai trò, quy trình, quy tắc cứng, cache được) và phần theo user (tên, hôm nay, hạn mức, chat context). |
+| `backend/agent/context.ts` | Đọc chat context (người, dịp, quỹ) khi mở chat từ deep link. |
 | `backend/agent/schema.ts` | Validate và ép kiểu input của tool theo JSON Schema. |
 | `backend/agent/catalog.ts` | Đọc catalog (cache 5 phút), tìm kiếm sản phẩm, lọc injection. |
-| `backend/shared/` | Dùng chung với `api`: `db.ts`, `repo.ts`, `payment.ts` (ví demo), `vouchers.ts` (tối ưu voucher), `slots.ts` (khung giờ giao), `cardWriter.ts` + `poem.ts` (viết thiệp, kiểm tra thơ), `bedrock.ts`, `clock.ts` (giờ Việt Nam + "time machine"). |
+| `backend/shared/` | Dùng chung với `api`: `db.ts`, `repo.ts`, `payment.ts` (ví demo), `orders.ts` (giá, hạn mức, trạng thái, thanh toán), `funds.ts` (quỹ nhóm), `reminders.ts`, `timeMachine.ts`, `insights.ts`, `moderation.ts`, `linkSafety.ts`, `moneyCheck.ts`, `vouchers.ts`, `slots.ts`, `cardWriter.ts` + `poem.ts`, `bedrock.ts`, `clock.ts`. |
+| `backend/worker/` | Lambda chạy job mỗi phút (giao hàng, hạn quỹ, nhắc nhở) + reset demo lúc 3 giờ sáng. |
+| `backend/share/` | Lambda trả index.html có thẻ Open Graph cho link `/c/*` và `/g/*`. |
+| `backend/evals/`, `evals/cases.json` | Bộ eval agent và hàm chấm điểm. |
 | `backend/seed/` | Dữ liệu demo: 82 sản phẩm, 15 voucher, 3 persona (`khoi`, `lan`, `hung`). |
 | `src/shared/contracts.ts` | Kiểu dữ liệu chung: `UiBlock`, `AgentEvent`, `Order`, các endpoint API. **Sửa ở đây thì frontend và backend cùng thấy.** |
 | `src/mocks/agentMock.ts` | Agent giả mà frontend đang dùng. Xem nó để biết frontend mong đợi block nào, theo thứ tự nào. |
@@ -251,65 +259,57 @@ Nova kém tuân thủ hơn Claude. Các vấn đề đã gặp và cách xử l�
 |---|---|
 | Bịa giá, kể lại tên/giá sản phẩm bằng chữ | Giá chỉ đến từ tool; `dropRepeatedOptions` xoá câu lặp lại tên, giá, lời thiệp |
 | Dùng markdown, in thẻ `<thinking>` | `plainText` bỏ đi |
-| Quên hiện thẻ quà / quên chọn giờ giao | Nudge một lần trong `handler.ts`; `optimize_vouchers` tự kèm `slot_picker` |
+| Quên hiện thẻ quà / quên chọn giờ giao / quên tạo đơn sau khi chọn giờ | Nudge một lần (`nudges.ts`); `optimize_vouchers` tự kèm `slot_picker` |
 | Lọc quá tay (`excludeCategories`) làm mất sản phẩm user nhắc tên | Sản phẩm có tên trong tin nhắn user được ưu tiên và bỏ qua bộ lọc |
 | Trả về quá ít kết quả | `search_catalog` luôn trả ít nhất 6 món |
 | Tự nói về PIN, "đã thanh toán" | Quy tắc cứng trong prompt; chỉ `request_approval` mới nói về thanh toán |
-| Không viết được lục bát đúng luật | Chưa giải quyết. Hướng đề xuất: thư viện thơ có sẵn (ca dao, thơ trước 1900 từ corpus phamson02), lọc bằng `checkVerse`, để Nova chọn bài thay vì tự viết. Xem B2.2 trong PLAN |
+| Không viết được lục bát đúng luật | Đã xử lý (B2.2): Nova chọn 3 bài từ kho khổ thơ đã kiểm tra (`verseBank.ts`) và viết một câu riêng; chế độ tự viết còn giữ để thử (`LUCBAT_MODE=generate`) |
 
 Khi sửa prompt: thay đổi nhỏ từng lần, chạy `smoke-agent.sh` với cả 3 persona, so sánh trace.
 
 ---
 
-## 8. Việc cần làm (theo thứ tự ưu tiên)
+## 8. Trạng thái và việc cần làm (cập nhật tối 28/11)
 
-### B2.4 `request_approval` (việc tiếp theo trên critical path)
+Toàn bộ phần backend agent trong PLAN đã có code + unit test (237 test, `npx vitest run`), nhưng **chưa deploy và chưa kiểm tra live** từ B2.4 trở đi: laptop không gọi được AWS, chỉ CloudShell gọi được. Vì vậy trong PLAN các task này đánh dấu 🟡.
 
-Tool tạo đơn chờ duyệt và dừng lượt.
+### 8.1 Đã làm (28/11, Bảo)
 
-- Input từ model: `items` (productId + quantity), `recipientId`, `slotId` (hoặc text khung giờ), `cardId`.
-- Server **tự tính lại**: giỏ hàng bằng `cartFor` (gọi `cartFromCatalog`), giá bằng **`quoteOrder`** trong `backend/shared/orders.ts`, khung giờ bằng `findSlot` / `slotFromText`, thiệp bằng `repo.getCard`. Bắt buộc dùng `quoteOrder`: lúc thanh toán, `verifyQuote` tính lại đúng hàm này; nếu tổng tiền khác là đơn bị từ chối `price_changed`.
-- Lưu trên Order đúng các field `quoteOrder` trả về: `voucherIds`, `subtotal`, `discount`, `shipping` (đã gồm phụ phí khung giờ), `total`, cùng `deliverySlot`.
-- Kiểm tra: người nhận có trong hồ sơ, vùng giao hàng hợp lệ, hạn mức (`txnCap`, phần còn lại của `monthlyCap`), số dư. Vượt hạn mức thì vẫn tạo block nhưng `withinCap: false` + `capReason`, và trả `guardrails[]`.
-- Ghi `Order` trạng thái `pending_approval`.
-- Trả block `approval { orderId, summary, total, withinCap, capReason? }` và `endTurn: true`.
-- Seed thêm một Card có slug `demo` cho trang `/c/demo`.
+| Task | Ở đâu |
+|---|---|
+| B2.4 `request_approval` | `agent/tools.ts`: giá tính lại bằng `quoteOrder`, hạn mức bằng `capCheck` (dùng chung với `approveOrder`), chống tạo đơn trùng bằng fingerprint giỏ hàng (B4.11c); nudge khi user chọn giờ giao mà Nova không tạo đơn |
+| B2.8 Guardrail | `agent/preflight.ts` (ẩn số thẻ, OTP, mật khẩu; Bedrock Guardrails cho input nếu có `GUARDRAIL_ID`; tự kiểm tra link), `shared/moderation.ts` (kiểm duyệt lời thiệp) |
+| B3.1 Eval | `evals/cases.json` (25 case), `backend/evals/grade.ts`, `bash infra/run-evals.sh` |
+| B3.2–B3.7, B4.8 Quỹ nhóm | `shared/funds.ts`, các route `/funds/*` và `/public/funds/*`, tool `create_group_fund` / `get_group_fund`, job `fund_deadline` |
+| B4.1–B4.4 Dịp, nhắc nhở, time machine, ngân sách | `shared/reminders.ts`, `shared/timeMachine.ts`, `shared/insights.ts`, job `reminder`, reset đêm trong `worker/handler.ts` |
+| B4.5 Link lừa đảo | `src/lib/linkCheck.ts` (luật dùng chung với mock) + `shared/linkSafety.ts` (Nova Micro chỉ nâng mức cảnh báo), không bao giờ mở link |
+| B4.6 Thiệp + chuyển tiền | tool `request_transfer_approval`, `approveOrder` nhận đơn `transfer` |
+| B4.7 Preview link | Lambda `backend/share` + rule proxy Amplify trong `setup.sh` |
+| B4.9 Nền thiệp AI | `scripts/gen-backgrounds.mjs` (chưa chạy, ~3 USD), `src/lib/backgrounds.ts` |
+| B4.10 B2B | nhân viên của Lan trong seed, `GET /team/employees`, tool `list_employees` / `bulk_order` |
+| B4.11, b, c, d, e | `agent/guards.ts` (rate limit, khoá một lượt mỗi hội thoại, TTL), `agent/converse.ts` (timeout, retry, prompt caching tuỳ chọn), deadline 60 s trong `runTurn`, một dòng log mỗi lượt |
+| B4.12 Kiểm tra tiền | `shared/moneyCheck.ts`, `bash infra/check-money.sh` |
 
-### ✅ B2.5 + B2.6 đã xong (Khôi, 28/11, `27b53fd`)
+### 8.2 Kiểm tra live trên CloudShell (theo thứ tự)
 
-Tham khảo khi làm B2.4 và B2.7:
+1. `bash infra/setup.sh`: tạo guardrail, bật TTL, tạo Lambda `share` và rule proxy. Rồi `bash infra/deploy.sh` và `bash infra/seed.sh` (seed giờ có job nhắc nhở, hạn quỹ, giao hàng).
+2. `bash infra/smoke-api.sh`, `bash infra/smoke-pay.sh`, `bash infra/smoke-funds.sh` (mới: quỹ, hoàn tiền, time machine, nhắc nhở).
+3. `bash infra/run-evals.sh`: chạy cả 25 case trên Nova thật. Case nào trượt thì đọc transcript trong `/tmp/giftie-evals-*.json` và sửa prompt từng chút một.
+4. `bash infra/check-money.sh` sau khi chạy các bước trên.
+5. Prompt caching: `PROMPT_CACHE=on bash infra/setup.sh`, chat vài lượt, tìm dòng log `agent turn` có `cacheReadInputTokens` > 0. Nếu luôn bằng 0 thì để `off`.
+6. Bật agent thật cho web: `USE_REAL_AGENT=true bash infra/setup.sh`, rồi `bash infra/deploy-web.sh`.
 
-- `POST /orders/:id/approve` (`approveOrder` trong `backend/shared/orders.ts`): PIN → còn `pending_approval` → hạn mức → số dư → `verifyQuote` (giá catalog, voucher còn hạn, khung giờ vẫn còn). Trừ tiền + ledger + đổi trạng thái + thông báo inbox trong **một transaction**. Bấm 2 lần cùng lúc chỉ trừ tiền 1 lần (đã test live).
-- Mã lỗi: `wrong_pin` 403; `not_pending`, `over_txn_cap`, `over_monthly_cap`, `insufficient_funds`, `price_changed`, `slot_unavailable` 409; `busy` 503.
-- Sau thanh toán: quà giao tận nơi → `scheduled`; e-gift → `delivered` luôn.
-- Trạng thái chỉ đổi qua `transition()` (bước sai thì throw). Lịch giao: xuất kho lúc `from − 50 phút`, giao lúc `from + 85 phút`, theo đồng hồ đã dịch của user.
-- Hiện đơn được đẩy trạng thái khi đọc (`GET /orders…`). B2.7 chỉ cần gọi lại `advanceOrders` trong worker.
-- Kiểm tra live: `bash infra/smoke-pay.sh [khoi|hung]`.
+### 8.3 Còn lại
 
-### ✅ B2.7 đã xong (Khôi, 28/11, `951f883`): Job + worker
+| Việc | Ghi chú |
+|---|---|
+| Ảnh preview link | `npm i --no-save @resvg/resvg-js && node scripts/gen-og-images.mjs`, commit `public/og/*.png`. Chưa có ảnh thì link vẫn mở bình thường, chỉ thiếu hình preview |
+| Thư viện nền AI | `node scripts/gen-backgrounds.mjs` trên CloudShell (tốn ~3 USD) |
+| Warm-up + CloudWatch dashboard (B4.11) | Chưa làm |
+| Load test 8 chat (B4.13) | Sau khi deploy |
+| Frontend (Khôi) | K4.7 giao diện chuyển tiền, K4.12 nút "✨ Generate" (dùng `pickBackground`), K4.13 dashboard `/team`. Contract mới: `Contribution.refundedAmount`, `Order.employeeIds`, lỗi `card_rejected` (422) của `/cards/compose`, lỗi stream `rate_limited` / `throttled` khi gửi tin nhắn thứ hai giữa lượt |
 
-- Lambda `giftie-worker` (không có Function URL), EventBridge rule `giftie-worker-every-minute` gọi mỗi phút. `infra/setup.sh` tạo cả hai.
-- `Job` (`backend/shared/jobs.ts`): nằm trong partition của user; khi còn chờ thì nằm trong GSI1 `JOB#pending` (sort theo `runAt`). `runAt` theo **đồng hồ đã dịch** của user.
-- Thanh toán quà giao tận nơi sẽ tạo job `delivery_step` trong cùng transaction. Worker đẩy trạng thái đơn, hẹn lại lúc giao tới, rồi đánh dấu `done`.
-- Thêm loại job mới (nhắc dịp B4.1, hạn quỹ nhóm B3.6, reset đêm B4.3): thêm vào `JobKind` + một handler trong `backend/worker/run.ts`. Handler phải chạy lại được nhiều lần mà không gây trùng.
-- Sau khi nhảy time machine (B4.3): gọi worker với `{ "userId": "..." }` để chạy ngay các job đã tới hạn của user đó.
-
-### Các task sau
-
-| Task | Việc | Ghi chú |
-|---|---|---|
-| B2.8 | Guardrail input + nội dung thiệp | `ApplyGuardrail` (account có quyền tạo guardrail), nếu không được thì denylist + Nova Micro; emit bước `guardrail` |
-| B1.8 | Trace guardrail cho hạn mức | Phần còn lại sau B2.4 |
-| B3.1 | Bộ eval 20+ prompt | Thư mục `evals/`, có case injection và vượt hạn mức |
-| B3.7 | `create_group_fund` / `get_group_fund` | Block `group_fund`; tạo quỹ cần duyệt trước bằng PIN (`approvedMaxPrice`) |
-| B4.11 / B4.11b | Rate limit + warm-up; **prompt caching** cho Bedrock (xem 1.7) | Mỗi lượt gửi lại system prompt + danh sách tool (~3–4k token) tới 8 lần. Tách `systemPrompt` thành phần cố định (quy tắc, quy trình) và phần theo user (profile, ngày, context); đặt `cachePoint` sau phần cố định và sau danh sách tool trong request Converse (`handler.ts`, `loop.ts`). Test live trước: `usage.cacheReadInputTokens` > 0 là chạy; nếu Nova 2 Lite hoặc role không hỗ trợ thì bỏ qua. Làm sau B2.4/B2.5 |
-| B4.1 / B4.4 | `create_occasion`, `list_upcoming_occasions`, `get_budget_insight` | Insight dùng chung hàm với `GET /insights/budget` |
-| B4.11c | Chống tạo đơn / trừ tiền hai lần (idempotency) | Xem 8.1 mục 2 |
-| B4.11d | Mỗi hội thoại chỉ chạy một lượt một lúc | Xem 8.1 mục 3 |
-| B4.11e | Giới hạn thời gian + log + TTL | Xem 8.1 mục 4, 6, 7 |
-| B4.5 / B4.6 / B4.10 | `check_link_safety`, `request_transfer_approval`, `bulk_order` (P2) | Link check tự chạy khi tin nhắn có URL. **Không bao giờ fetch URL user dán vào** (xem 8.1) |
-
-### 8.1 Độ tin cậy và chuẩn production
+### 8.4 Độ tin cậy và chuẩn production
 
 Rủi ro chính của agent: model không ổn định, bấm hai lần ra hai đơn, lượt chat bị cắt giữa chừng, một người spam làm nghẽn cả hệ thống.
 
