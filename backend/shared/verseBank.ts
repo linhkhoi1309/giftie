@@ -79,6 +79,18 @@ export const STANZAS: Stanza[] = [
     text: 'Hôm nay kỷ niệm ngày đầu\nCảm ơn {k} đã cùng nhau đi về\nDù cho bão tố, bộn bề\nVẫn luôn tay nắm, vai kề bên {k}',
   },
   {
+    id: 'partner-anni-first',
+    occasions: ['anniversary'],
+    audiences: ['partner'],
+    text: 'Một năm mình đã có nhau\nVẫn như ngày ấy, ban đầu ngẩn ngơ\nBao nhiêu kỷ niệm như mơ\nCòn bao năm nữa đợi chờ phía sau',
+  },
+  {
+    id: 'partner-love-1',
+    occasions: ['anniversary', 'other', 'women_day'],
+    audiences: ['partner'],
+    text: 'Giữa bao nhiêu kẻ bao người\n{S} thương nhất mỗi nụ cười {k} thôi\nTừ ngày tay nắm không rời\nYêu {k} nhất ở trên đời, {k} ơi',
+  },
+  {
     id: 'partner-bd-1',
     occasions: ['birthday'],
     audiences: ['partner'],

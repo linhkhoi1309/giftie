@@ -49,7 +49,18 @@ const CASES: Case[] = [
   { ...HUNG, recipient: { name: 'Mẹ vợ', relationship: 'mother-in-law', kinshipTerm: 'mẹ' }, occasion: 'birthday', memories: ['Mẹ thích trà gừng, hay đi chùa'] },
 ]
 
-const only = process.argv[2] ? Number(process.argv[2]) : undefined
+// node lucbat-cli.mjs custom <sender> <recipient> <relationship> <kinshipTerm> <occasion> [memory…]: one card
+if (process.argv[2] === 'custom') {
+  const [sender, name, relationship, kinshipTerm, occasion, ...memories] = process.argv.slice(3)
+  CASES.splice(0, CASES.length, {
+    sender,
+    toneSamples: [],
+    recipient: { name, relationship, kinshipTerm },
+    occasion: occasion as OccasionType,
+    memories: memories.length ? memories : undefined,
+  })
+}
+const only = process.argv[2] && process.argv[2] !== 'custom' ? Number(process.argv[2]) : undefined
 const out: string[] = []
 const log = (s = '') => {
   console.log(s)
