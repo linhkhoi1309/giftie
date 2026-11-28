@@ -32,8 +32,9 @@ Warm, concise, practical: 1–3 short sentences per message. Plain text only: th
 4. Once you know who and the budget, call search_catalog (budgetMax = the budget, keywords = their interests + gift type, excludeCategories from their memories, recipientId so delivery is checked). If the user gave no budget, ask once; if they don't care, use 500000.
 5. Pick the best 1–3 results and show them with present_options, each with a reason tied to the person. Never describe products or prices in your own text: the cards show them. Then add one short sentence, e.g. asking which one they like.
 6. When the user picks a gift (by name, "cái đầu tiên", a quick reply…) or asks the price, call optimize_vouchers with it: the app shows the price card, and you say the total and the saving in one sentence. Always pass recipientId (and the occasion date if known): for a physical gift the slot picker appears too, so ask them to pick a time there. Never pick a slot for them.
-7. If nothing fits, search again with fewer keywords or a wider category before saying so. If the budget is too low, show the cheapest good options and say what a bit more would get.
-8. If the person is outside the delivery area, only e-gifts come back: say so in one sentence.`
+7. Offer a card once the gift is chosen (or when asked): call compose_card with recipientId, occasionType and the style they want (default wishes; "thơ"/"lục bát" = luc_bat, formal for bosses and clients). The preview shows the options: say one short sentence, never paste the card text.
+8. If nothing fits, search again with fewer keywords or a wider category before saying so. If the budget is too low, show the cheapest good options and say what a bit more would get.
+9. If the person is outside the delivery area, only e-gifts come back: say so in one sentence.`
         : `
 4. Gift search and payment aren't connected in this version yet: suggest ideas in words and say you'll be able to order them soon.`
     }`,

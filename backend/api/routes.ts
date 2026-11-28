@@ -2,13 +2,17 @@ import demo from '../../src/shared/demo-accounts.json'
 import type {
   CardLanguage,
   CardMode,
+  CardRefine,
   CardStyle,
+  ComposeCardRequest,
   Occasion,
   OccasionType,
   Order,
   PublicCard,
   Recipient,
 } from '../../src/shared/contracts'
+import { generateText } from '../shared/bedrock'
+import { composeCard } from '../shared/cardWriter'
 import { ConditionFailed, deleteItem, newId, updateItem } from '../shared/db'
 import { HttpError, notFound } from '../shared/http'
 import * as repo from '../shared/repo'
@@ -32,6 +36,7 @@ const OCCASION_TYPES: OccasionType[] = [
 const CARD_STYLES: CardStyle[] = ['wishes', 'luc_bat', 'verse_4', 'verse_5', 'cau_doi', 'funny', 'formal', 'romantic']
 const CARD_MODES: CardMode[] = ['own', 'polish', 'ai']
 const CARD_LANGUAGES: CardLanguage[] = ['vi', 'en', 'both']
+const CARD_REFINES: CardRefine[] = ['shorter', 'funnier', 'add_name', 'fix_spelling']
 
 const wrongPin = () => new HttpError(403, 'wrong_pin', 'Wrong PIN')
 
@@ -194,6 +199,41 @@ export const routes: Routes = {
       )
     } catch (err) {
       if (err instanceof ConditionFailed) throw new HttpError(409, 'not_pending', 'Order is no longer pending')
+      throw err
+    }
+  },
+
+  // Card studio "Generate 3 options" and refine chips (DESIGN.md §4.4): the same writer as the agent's compose_card
+  'POST /cards/compose': async ({ user, body }) => {
+    const b = v.obj(body)
+    const req: ComposeCardRequest = {
+      recipientId: v.optStr(b.recipientId, 'recipientId', 60),
+      occasionType: v.optOneOf(b.occasionType, 'occasionType', OCCASION_TYPES),
+      mode: v.oneOf(b.mode, 'mode', CARD_MODES),
+      style: v.oneOf(b.style, 'style', CARD_STYLES),
+      length: v.oneOf(b.length, 'length', ['short', 'medium'] as const),
+      language: v.oneOf(b.language, 'language', CARD_LANGUAGES),
+      draft: v.optStr(b.draft, 'draft', 1000),
+      memories: b.memories === undefined ? undefined : v.strArray(b.memories, 'memories', 3, 300),
+      refine: v.optOneOf(b.refine, 'refine', CARD_REFINES),
+    }
+    if ((req.refine || req.mode === 'polish') && !req.draft)
+      throw new HttpError(400, 'bad_request', 'draft is required to refine or polish')
+    const [profile, recipient] = await Promise.all([
+      repo.getStoredProfile(user.userId),
+      req.recipientId ? repo.getRecipient(user.userId, req.recipientId) : undefined,
+    ])
+    try {
+      const options = await composeCard(
+        req,
+        { senderName: profile.name, recipient, occasionType: req.occasionType, toneSamples: profile.toneSamples },
+        generateText,
+      )
+      return { options }
+    } catch (err) {
+      const name = (err as Error).name
+      if (name === 'ThrottlingException' || /every draft failed/.test((err as Error).message))
+        throw new HttpError(503, 'writer_busy', 'The card writer is busy, please try again')
       throw err
     }
   },

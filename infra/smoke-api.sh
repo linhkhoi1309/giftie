@@ -57,6 +57,8 @@ check 404 DELETE "/occasions/$OID"
 check 400 POST /occasions '{"type":"party","title":"x","date":"2026-12-24"}'
 check 200 GET /orders
 check 404 GET /orders/does-not-exist
+check 200 POST /cards/compose '{"mode":"ai","style":"wishes","length":"short","language":"vi","occasionType":"birthday"}'   # card writer (Nova)
+check 400 POST /cards/compose '{"mode":"polish","style":"wishes","length":"short","language":"vi"}'
 check 404 PATCH /cards/does-not-exist '{"message":"hi"}'
 check 200 GET /notifications
 check 404 POST /notifications/does-not-exist/read

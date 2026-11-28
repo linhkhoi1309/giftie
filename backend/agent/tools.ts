@@ -1,5 +1,16 @@
 import { daysBetween, nextOccurrence } from '../../src/lib/dates'
-import type { GiftOption, Language, ProductCategory, UiBlock, UserProfile } from '../../src/shared/contracts'
+import type {
+  CardLanguage,
+  CardStyle,
+  GiftOption,
+  Language,
+  OccasionType,
+  ProductCategory,
+  UiBlock,
+  UserProfile,
+} from '../../src/shared/contracts'
+import { generateText } from '../shared/bedrock'
+import { VERSE_STYLES, composeCard } from '../shared/cardWriter'
 import { newId } from '../shared/db'
 import * as repo from '../shared/repo'
 import { COURIER_AREAS, slotsFor } from '../shared/slots'
@@ -149,10 +160,19 @@ const getRecipient: Tool<RecipientInput> = {
 const PRICE = /\d{1,3}(?:[.,]\d{3})+\s*(?:₫|đ|vnd|vnđ)|\d+\s*(?:k|nghìn|ngàn|triệu)\b/i
 export function dropRepeatedOptions(text: string, blocks: UiBlock[]): string {
   const names = blocks.flatMap((b) => (b.kind === 'gift_options' ? b.options.map((o) => o.name.toLowerCase()) : []))
-  if (!names.length) return text
+  const cardLines = new Set(
+    blocks
+      .flatMap((b) => (b.kind === 'card_preview' ? (b.options ?? []).flatMap((o) => o.message.split('\n')) : []))
+      .map((l) => l.trim().toLowerCase()),
+  )
+  if (!names.length && !cardLines.size) return text
   return text
     .split('\n')
-    .filter((line) => !PRICE.test(line) && !names.some((n) => line.toLowerCase().includes(n)))
+    .filter(
+      (line) =>
+        !cardLines.has(line.trim().toLowerCase()) &&
+        !(names.length && (PRICE.test(line) || names.some((n) => line.toLowerCase().includes(n)))),
+    )
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
@@ -480,6 +500,155 @@ const optimizeVouchersTool: Tool<PriceArgs> = {
   },
 }
 
+// ---------- card ----------
+
+const OCCASION_TYPES: OccasionType[] = [
+  'birthday',
+  'anniversary',
+  'women_day',
+  'teacher_day',
+  'tet',
+  'wedding',
+  'farewell',
+  'thank_you',
+  'other',
+]
+const CARD_STYLES: CardStyle[] = ['wishes', 'luc_bat', 'verse_4', 'verse_5', 'cau_doi', 'funny', 'formal', 'romantic']
+
+// Template set per occasion (same mapping as src/lib/cardTemplates.ts); "-corners" is each set's first layout
+const TEMPLATE_SET: Record<OccasionType, string> = {
+  birthday: 'birthday',
+  anniversary: 'wedding',
+  wedding: 'wedding',
+  women_day: 'women',
+  teacher_day: 'teacher',
+  tet: 'tet',
+  farewell: 'thanks',
+  thank_you: 'thanks',
+  other: 'birthday',
+}
+const OCCASION_TITLE: Record<OccasionType, string> = {
+  birthday: 'Sinh nhật',
+  anniversary: 'Kỷ niệm',
+  wedding: 'Mừng cưới',
+  women_day: 'Ngày Phụ nữ',
+  teacher_day: 'Ngày Nhà giáo',
+  tet: 'Tết',
+  farewell: 'Chia tay',
+  thank_you: 'Cảm ơn',
+  other: 'Lời chúc',
+}
+const STYLE_LABEL: Partial<Record<CardStyle, string>> = {
+  luc_bat: 'thơ lục bát',
+  verse_4: 'thơ 4 chữ',
+  verse_5: 'thơ 5 chữ',
+  cau_doi: 'câu đối',
+}
+
+type CardArgs = {
+  recipientId?: string
+  occasionType: OccasionType
+  style: CardStyle
+  language?: CardLanguage
+  length?: 'short' | 'medium'
+  memories?: string[]
+}
+
+const composeCardTool: Tool<CardArgs> = {
+  name: 'compose_card',
+  description:
+    "Write the greeting card that goes with the gift: 3 options in the chosen style (wishes, formal, funny, romantic, luc_bat, verse_4, verse_5, cau_doi). Poems are checked for syllables and rhyme; only passing ones get the 'verse checked' badge. The app shows a card preview where the user picks an option, edits it or changes the background. Don't paste the card text into your message.",
+  input: {
+    type: 'object',
+    properties: {
+      recipientId: { type: 'string' },
+      occasionType: { type: 'string', enum: OCCASION_TYPES },
+      style: { type: 'string', enum: CARD_STYLES, description: 'lục bát = luc_bat' },
+      language: { type: 'string', enum: ['vi', 'en', 'both'], description: 'default vi' },
+      length: { type: 'string', enum: ['short', 'medium'] },
+      memories: {
+        type: 'array',
+        items: { type: 'string', maxLength: 200 },
+        maxItems: 2,
+        description: 'one memory to weave in, from get_recipient',
+      },
+    },
+    required: ['occasionType', 'style'],
+  },
+  label: (lang, i) =>
+    vi(
+      lang,
+      `Viết thiệp ${STYLE_LABEL[i.style] ?? ''}`.trim(),
+      `Writing the card${i.style === 'luc_bat' ? ' (lục bát)' : ''}`,
+    ),
+  summarize: (i) => [i.style, i.occasionType, i.recipientId].filter(Boolean).join(' · '),
+  run: async (input, { userId, profile }) => {
+    const recipient = input.recipientId ? await repo.getRecipient(userId, input.recipientId) : undefined
+    const req = {
+      recipientId: recipient?.id,
+      occasionType: input.occasionType,
+      mode: 'ai' as const,
+      style: input.style,
+      length: input.length ?? 'medium',
+      language: input.language ?? 'vi',
+      memories: input.memories,
+    }
+    const options = await composeCard(
+      req,
+      { senderName: profile.name, recipient, occasionType: input.occasionType, toneSamples: profile.toneSamples },
+      generateText,
+    )
+    // A Card record from the start: the studio saves edits to it (PATCH /cards/:id) and request_approval attaches it
+    const card = {
+      id: newId('card'),
+      templateId: `${TEMPLATE_SET[input.occasionType]}-corners`,
+      message: options[0].message,
+      style: options[0].style,
+      mode: 'ai' as const,
+      language: req.language,
+      fromNames: [profile.name],
+      publicSlug: newId('c').slice(2),
+      recipientId: recipient?.id,
+      occasionType: input.occasionType,
+    }
+    await repo.putCard(userId, card)
+    const verse = VERSE_STYLES.includes(input.style)
+    const passed = options.filter((o) => o.verseChecked).length
+    return {
+      result: {
+        cardId: card.id,
+        options: options.length,
+        verseChecked: verse ? passed : undefined,
+        note: 'The card preview is on screen. Say one short sentence; do not repeat the card text.',
+      },
+      summary: verse ? `${options.length} bài, ${passed} đạt luật` : `${options.length} lựa chọn`,
+      blocks: [
+        {
+          blockId: newId('b'),
+          kind: 'card_preview',
+          cardId: card.id,
+          templateId: card.templateId,
+          message: card.message,
+          style: card.style,
+          options,
+          recipientId: recipient?.id,
+          occasionType: input.occasionType,
+          title: `Thiệp ${recipient ? `cho ${recipient.name} · ` : ''}${OCCASION_TITLE[input.occasionType]}`,
+        },
+      ],
+      guardrails:
+        verse && passed < options.length
+          ? [
+              {
+                label: 'Kiểm tra luật thơ',
+                output: `${options.length - passed}/${options.length} bài chưa đạt luật, không gắn nhãn`,
+              },
+            ]
+          : undefined,
+    }
+  },
+}
+
 export const tools: AnyTool[] = [
   getUserContext,
   listRecipients,
@@ -488,4 +657,5 @@ export const tools: AnyTool[] = [
   presentOptions,
   optimizeVouchersTool,
   getDeliverySlots,
+  composeCardTool,
 ]

@@ -31,3 +31,23 @@ describe('dropRepeatedOptions', () => {
     expect(dropRepeatedOptions('Tầm 500k được không?', [])).toBe('Tầm 500k được không?')
   })
 })
+
+describe('dropRepeatedOptions with a card', () => {
+  it('drops lines that repeat the card shown this turn', () => {
+    const card: UiBlock[] = [
+      {
+        blockId: 'c',
+        kind: 'card_preview',
+        cardId: 'card-1',
+        templateId: 'birthday-corners',
+        message: 'Hôm nay tuổi mới sang trang\nGửi mẹ lời chúc rộn ràng yêu thương',
+        style: 'luc_bat',
+        options: [{ message: 'Hôm nay tuổi mới sang trang\nGửi mẹ lời chúc rộn ràng yêu thương', style: 'luc_bat' }],
+      },
+    ]
+    expect(dropRepeatedOptions('Thiệp đây nhé:\nHôm nay tuổi mới sang trang\nBạn thích bài nào?', card)).toBe(
+      'Thiệp đây nhé:\nBạn thích bài nào?',
+    )
+    expect(dropRepeatedOptions('Giá 500k nhé', card)).toBe('Giá 500k nhé') // prices only matter next to gift cards
+  })
+})
