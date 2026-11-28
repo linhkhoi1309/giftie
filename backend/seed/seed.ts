@@ -1,0 +1,75 @@
+import type { LedgerEntry } from '../../src/shared/contracts'
+import { userToday } from '../shared/clock'
+import { batchWrite, gsi, item, pk, queryModel, queryPartition, sk, type Keys } from '../shared/db'
+import { catalog } from './catalog'
+import { buildPersona, type Persona } from './personas'
+
+// Writes seed data (PLAN.md §7). Idempotent: seeding a user deletes their partition (and their funds'
+// partitions) and writes the persona again, so it doubles as "Reset demo data" (B4.3) and the nightly reset.
+
+type Item = ReturnType<typeof item>
+
+// Ledger rows in time order with a running balanceAfter; throws if they don't add up to the persona's balance
+export function ledgerWithBalances(p: Persona): LedgerEntry[] {
+  let balance = p.startingBalance
+  const rows = [...p.ledger]
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map((r) => ({ ...r, balanceAfter: (balance += r.amount) }))
+  if (balance !== p.profile.walletBalance)
+    throw new Error(`seed: ${p.profile.id} ledger ends at ${balance}, profile says ${p.profile.walletBalance}`)
+  return rows
+}
+
+// Every item for one user: their partition plus FUND#<id> partitions for funds they organise
+export function personaItems(p: Persona): Item[] {
+  const u = p.profile.id
+  const own = (model: Parameters<typeof sk>[0], id: string, data: object, extra: Partial<Keys> = {}) =>
+    item({ pk: pk.user(u), sk: sk(model, id), ...extra }, model, data, u)
+
+  return [
+    item({ pk: pk.user(u), sk: sk('PROFILE') }, 'PROFILE', p.profile, u),
+    ...p.recipients.map((r) => own('RECIPIENT', r.id, r)),
+    ...p.occasions.map((o) => own('OCCASION', o.id, o)),
+    ...p.orders.map((o) => own('ORDER', o.id, o)),
+    ...p.cards.map((c) => own('CARD', c.id, c, { gsi1pk: gsi.slug(c.publicSlug), gsi1sk: 'CARD' })),
+    ...ledgerWithBalances(p).map((l) => own('LEDGER', l.id, l)),
+    ...p.vouchers.map((v) => own('VOUCHER', v.id, v)),
+    ...p.notifications.map((n) => own('NOTIF', n.id, n)),
+    ...p.funds.flatMap(({ fund, contributions, feed }) => [
+      own('FUND', fund.id, fund, { gsi1pk: gsi.slug(fund.publicSlug), gsi1sk: 'FUND' }),
+      ...contributions.map((c) => item({ pk: pk.fund(fund.id), sk: sk('CONTRIB', c.id) }, 'CONTRIB', c, u)),
+      // FEED#<createdAt>#<id>: the key order is the feed order
+      ...feed.map((f) => item({ pk: pk.fund(fund.id), sk: sk('FEED', `${f.createdAt}#${f.id}`) }, 'FEED', f, u)),
+    ]),
+  ]
+}
+
+// Restores one demo user to their seeded state, keeping only their time-machine offset at 0
+export async function resetUser(userId: string, now = new Date()): Promise<{ deleted: number; written: number }> {
+  const persona = buildPersona(userId, userToday(0, now), now)
+  const puts = personaItems(persona)
+
+  const existing = await queryPartition(pk.user(userId))
+  const fundIds = new Set([
+    ...(await queryModel<{ id: string }>(pk.user(userId), 'FUND')).map((f) => f.id),
+    ...persona.funds.map((f) => f.fund.id),
+  ])
+  const fundItems = (await Promise.all([...fundIds].map((id) => queryPartition(pk.fund(id))))).flat()
+
+  // Don't delete what we're about to rewrite: a delete and a put of one key can't share a batch
+  const keep = new Set(puts.map((i) => `${i.pk}|${i.sk}`))
+  const deletes = [...existing, ...fundItems].filter((i) => !keep.has(`${i.pk}|${i.sk}`))
+  await batchWrite([], deletes)
+  await batchWrite(puts)
+  return { deleted: deletes.length, written: puts.length }
+}
+
+// The shared catalog under pk CATALOG; products no longer in the seed are removed
+export async function seedCatalog(): Promise<{ deleted: number; written: number }> {
+  const puts = catalog.map((p) => item({ pk: pk.catalog, sk: sk('PRODUCT', p.id) }, 'PRODUCT', p))
+  const keep = new Set(puts.map((i) => i.sk))
+  const stale = (await queryPartition(pk.catalog)).filter((i) => !keep.has(i.sk))
+  await batchWrite([], stale)
+  await batchWrite(puts)
+  return { deleted: stale.length, written: puts.length }
+}

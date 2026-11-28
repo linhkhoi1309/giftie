@@ -65,6 +65,7 @@ check 200 GET /funds
 check 404 GET /funds/does-not-exist
 check 404 GET /no/such/route
 check 404 GET /public/cards/no-such-slug
+check 200 GET /public/cards/demo                                # seeded by infra/seed.sh
 TOKEN=bad check 401 GET /me
 TOKEN= check 401 GET /me
 
