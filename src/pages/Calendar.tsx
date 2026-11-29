@@ -199,7 +199,9 @@ export default function CalendarPage() {
                   day: 'numeric',
                   month: 'numeric',
                 })
-              : t('calendar.thisMonth', { count: items.length })}
+              : offset === 0
+                ? t('calendar.thisMonth', { count: items.length })
+                : t('calendar.monthCount', { month: month + 1, count: items.length })}
           </h2>
           {selected && (
             <button type="button" onClick={() => setSelected(null)} className="text-sm font-semibold text-brand">

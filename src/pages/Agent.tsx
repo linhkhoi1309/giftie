@@ -121,7 +121,7 @@ function latestSuggestions(items: ChatItem[], t: (key: string) => string): strin
   const shown = (kind: string) => last.parts.some((p) => p.type === 'block' && p.block.kind === kind)
   if (BUDGET_QUESTION.test(text) && !shown('gift_options'))
     return [t('agent.budgetChip1'), t('agent.budgetChip2'), t('agent.budgetChip3'), t('agent.budgetChip4')]
-  if (CARD_QUESTION.test(text) && !shown('card_preview') && !shown('approval'))
+  if (CARD_QUESTION.test(text) && !shown('card_preview') && !shown('approval') && !shown('slot_picker'))
     return [t('agent.cardChip1'), t('agent.cardChip2'), t('agent.cardChip3')]
   return []
 }

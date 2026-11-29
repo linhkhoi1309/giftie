@@ -515,7 +515,8 @@
     "remind": "Nhắc trước",
     "daysBefore": "{{count}} ngày",
     "save": "Lưu dịp",
-    "saveError": "Chưa lưu được. Thử lại nhé."
+    "saveError": "Chưa lưu được. Thử lại nhé.",
+    "monthCount": "Tháng {{month}} · {{count}} dịp"
   },
   "occasionType": {
     "birthday": "Sinh nhật",

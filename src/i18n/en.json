@@ -515,7 +515,8 @@
     "remind": "Remind me",
     "daysBefore": "{{count}} days",
     "save": "Save occasion",
-    "saveError": "Couldn't save. Please try again."
+    "saveError": "Couldn't save. Please try again.",
+    "monthCount": "Month {{month}} · {{count}} occasions"
   },
   "occasionType": {
     "birthday": "Birthday",
