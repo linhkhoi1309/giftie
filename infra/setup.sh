@@ -73,8 +73,8 @@ fi
 
 # ---------- Lambdas + public Function URLs ----------
 (cd backend && npm install --no-audit --no-fund --silent && node build.mjs)
-# Prompt caching is opt-in until checked live (cacheReadInputTokens > 0 in the agent turn log): PROMPT_CACHE=on bash infra/setup.sh
-ENV_VARS="Variables={TABLE_NAME=$TABLE_NAME,USER_POOL_ID=$USER_POOL_ID,USER_POOL_CLIENT_ID=$USER_POOL_CLIENT_ID${GUARDRAIL_ID:+,GUARDRAIL_ID=$GUARDRAIL_ID},PROMPT_CACHE=${PROMPT_CACHE:-off}}"
+# Prompt caching (a cache point after the fixed system prompt): on since 29/11, checked live (cacheReadInputTokens 5–18k per turn). PROMPT_CACHE=off bash infra/setup.sh turns it off
+ENV_VARS="Variables={TABLE_NAME=$TABLE_NAME,USER_POOL_ID=$USER_POOL_ID,USER_POOL_CLIENT_ID=$USER_POOL_CLIENT_ID${GUARDRAIL_ID:+,GUARDRAIL_ID=$GUARDRAIL_ID},PROMPT_CACHE=${PROMPT_CACHE:-on}}"
 
 ensure_function() { # name in build.mjs, invoke mode (NONE: no Function URL), timeout (s)
   local name=$1 mode=$2 timeout=${3:-30} fn
