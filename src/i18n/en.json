@@ -210,9 +210,32 @@
       "niece": "Niece",
       "teacher": "Teacher",
       "client": "Client",
-      "mother-in-law": "Mother-in-law"
+      "mother-in-law": "Mother-in-law",
+      "other": "Other"
     },
-    "emptyAction": "Tell Giftie about someone"
+    "emptyAction": "Tell Giftie about someone",
+    "addButton": "Add",
+    "addTitle": "Add family or a friend",
+    "name": "Name",
+    "namePlaceholder": "e.g. Hoa, Anh Tuấn",
+    "relationship": "Relationship",
+    "kinship": "You call them",
+    "kinshipPlaceholder": "mẹ, em, chị, bạn, sếp…",
+    "kinshipHelp": "Giftie uses this in cards and chat.",
+    "birthdayHelp": "Giftie reminds you 7 days before, every year. Any year is fine if you don’t know it.",
+    "interests": "Interests",
+    "interestsPlaceholder": "books, coffee, running",
+    "area": "Deliver to",
+    "areas": {
+      "HCM": "Ho Chi Minh City",
+      "HN": "Hanoi",
+      "DN": "Da Nang",
+      "other": "Elsewhere"
+    },
+    "areaOtherHelp": "Outside the delivery area: Giftie suggests e-gifts.",
+    "optional": "optional",
+    "save": "Save",
+    "saveError": "Couldn’t save. Please try again."
   },
   "states": {
     "errorTitle": "Couldn't load this",

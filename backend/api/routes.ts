@@ -23,6 +23,7 @@ import { CardRejected, writeCheckedCard } from '../shared/moderation'
 import { jobKey } from '../shared/jobs'
 import { advanceOrders, approveOrder } from '../shared/orders'
 import { checkPin } from '../shared/pin'
+import { addPerson, type NewPerson } from '../shared/people'
 import { createOccasion, reminderJobId } from '../shared/reminders'
 import * as repo from '../shared/repo'
 import { moveTime } from '../shared/timeMachine'
@@ -111,17 +112,14 @@ export const routes: Routes = {
   'GET /recipients': async ({ user }) =>
     (await repo.listRecipients(user.userId)).sort((a, b) => a.name.localeCompare(b.name, 'vi')),
 
+  // A new person; with a birthday, its yearly occasion and reminder too (shared/people.ts, same as save_recipient)
   'POST /recipients': async ({ user, body }) => {
     const b = v.obj(body)
-    const now = new Date().toISOString()
-    const recipient = {
-      ...(recipientFields(b, false) as Omit<Recipient, 'id' | 'memories'>),
-      id: newId('r'),
-      memories: v
-        .strArray(b.memories, 'memories', 20, 300)
-        .map((text) => ({ id: newId('m'), text, source: 'user' as const, createdAt: now })),
-    }
-    await repo.putRecipient(user.userId, recipient)
+    const { recipient } = await addPerson(
+      user.userId,
+      recipientFields(b, false) as NewPerson,
+      v.strArray(b.memories, 'memories', 20, 300),
+    )
     return recipient
   },
 

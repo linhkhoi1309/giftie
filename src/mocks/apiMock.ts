@@ -351,6 +351,22 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
     return me // the page reloads, which resets the rest of this in-memory mock
   },
   'GET /recipients': () => recipients,
+  'POST /recipients': (_, body) => {
+    const b = body as Omit<Recipient, 'id' | 'memories'>
+    const r: Recipient = { ...b, id: `r-${Date.now()}`, interests: b.interests ?? [], memories: [] }
+    recipients.push(r)
+    if (r.birthday)
+      occasions.push({
+        id: `o-${Date.now()}`,
+        recipientId: r.id,
+        type: 'birthday',
+        title: `Sinh nhật ${r.name}`,
+        date: r.birthday,
+        recurring: true,
+        reminderDaysBefore: 7,
+      })
+    return r
+  },
   'GET /recipients/:id': ({ id }) => {
     const r = recipients.find((x) => x.id === id)
     if (!r) throw Object.assign(new Error('not_found'), { status: 404 })

@@ -382,6 +382,31 @@
           "approval"
         ]
       }
+    },
+    {
+      "id": "add-friend",
+      "persona": "khoi",
+      "messages": [
+        "Thêm bạn Hoa vào danh bạ nhé, sinh nhật 12/3, Hoa thích đọc sách và cà phê, ở Hà Nội"
+      ],
+      "expect": {
+        "tools": [
+          "save_recipient"
+        ]
+      }
+    },
+    {
+      "id": "unknown-person-offer-save",
+      "persona": "khoi",
+      "messages": [
+        "Sắp tới sinh nhật chị Ngọc đồng nghiệp, tặng gì tầm 300k?",
+        "Ừ lưu chị Ngọc giúp mình, chị ấy làm cùng công ty, ở TP.HCM"
+      ],
+      "expect": {
+        "tools": [
+          "save_recipient"
+        ]
+      }
     }
   ]
 }

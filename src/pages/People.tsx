@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { AddPersonSheet } from '../components/sheets/AddPersonSheet'
 import { Avatar, EmptyState, ErrorState, SkeletonList } from '../components/shell/States'
 import { PageHeader } from '../components/shell/TopBar'
 import { formatShortDate } from '../lib/dates'
@@ -13,6 +15,17 @@ export default function PeoplePage() {
   const recipients = useRecipients()
   const occasions = useOccasions()
   const daysLeft = useDaysLeftLabel()
+  const navigate = useNavigate()
+  const [adding, setAdding] = useState(false)
+  const addButton = (
+    <button
+      type="button"
+      onClick={() => setAdding(true)}
+      className="mr-2 h-9 shrink-0 rounded-full bg-brand px-4 text-sm font-semibold text-white"
+    >
+      + {t('people.addButton')}
+    </button>
+  )
 
   const loading = me.isPending || recipients.isPending || occasions.isPending
   const failed = me.isError || recipients.isError || occasions.isError
@@ -33,7 +46,8 @@ export default function PeoplePage() {
 
   return (
     <>
-      <PageHeader title={t('people.title')} />
+      <PageHeader title={t('people.title')} action={addButton} />
+      <AddPersonSheet open={adding} onClose={() => setAdding(false)} onSaved={(r) => navigate(`/people/${r.id}`)} />
       {loading ? (
         <SkeletonList />
       ) : failed ? (
@@ -43,9 +57,9 @@ export default function PeoplePage() {
           icon="👥"
           title={t('people.empty')}
           action={
-            <Link to="/agent" className="rounded-full bg-brand px-5 py-2.5 font-semibold text-white">
-              {t('people.emptyAction')}
-            </Link>
+            <button type="button" onClick={() => setAdding(true)} className="rounded-full bg-brand px-5 py-2.5 font-semibold text-white">
+              + {t('people.addButton')}
+            </button>
           }
         />
       ) : (

@@ -210,9 +210,32 @@
       "niece": "Cháu",
       "teacher": "Thầy cô",
       "client": "Khách hàng",
-      "mother-in-law": "Mẹ vợ"
+      "mother-in-law": "Mẹ vợ",
+      "other": "Khác"
     },
-    "emptyAction": "Kể cho Giftie về người thân"
+    "emptyAction": "Kể cho Giftie về người thân",
+    "addButton": "Thêm",
+    "addTitle": "Thêm người thân, bạn bè",
+    "name": "Tên",
+    "namePlaceholder": "Ví dụ: Hoa, anh Tuấn",
+    "relationship": "Quan hệ",
+    "kinship": "Bạn gọi người này là",
+    "kinshipPlaceholder": "mẹ, em, chị, bạn, sếp…",
+    "kinshipHelp": "Giftie dùng cách gọi này khi viết thiệp và trò chuyện.",
+    "birthdayHelp": "Giftie nhắc bạn 7 ngày trước mỗi năm. Không nhớ năm sinh thì chọn năm bất kỳ.",
+    "interests": "Sở thích",
+    "interestsPlaceholder": "đọc sách, cà phê, chạy bộ",
+    "area": "Giao quà tới",
+    "areas": {
+      "HCM": "TP.HCM",
+      "HN": "Hà Nội",
+      "DN": "Đà Nẵng",
+      "other": "Nơi khác"
+    },
+    "areaOtherHelp": "Ngoài khu vực giao hàng: Giftie gợi ý quà điện tử (e-gift).",
+    "optional": "không bắt buộc",
+    "save": "Lưu",
+    "saveError": "Chưa lưu được. Thử lại nhé."
   },
   "states": {
     "errorTitle": "Không tải được",

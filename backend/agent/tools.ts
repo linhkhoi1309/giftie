@@ -21,6 +21,7 @@ import { HttpError } from '../shared/http'
 import { budgetInsight } from '../shared/insights'
 import { CardRejected, writeCheckedCard } from '../shared/moderation'
 import { checkLinkSafety, extractUrl } from '../shared/linkSafety'
+import { addPerson, RELATIONSHIPS } from '../shared/people'
 import { createOccasion, nextReminder } from '../shared/reminders'
 import * as repo from '../shared/repo'
 import { COURIER_AREAS, findSlot, slotFromText, slotsFor } from '../shared/slots'
@@ -1060,6 +1061,86 @@ const createOccasionTool: Tool<OccasionArgs> = {
   },
 }
 
+type PersonArgs = {
+  name: string
+  relationship: string
+  kinshipTerm: string
+  birthday?: string
+  interests?: string[]
+  deliveryArea?: string
+  address?: string
+  notes?: string
+}
+
+const saveRecipient: Tool<PersonArgs> = {
+  name: 'save_recipient',
+  description:
+    "Save a new person (family, friend, colleague…) so Giftie remembers them: name, relationship, how the user calls them (kinship term: mẹ, em, chị, sếp, bạn…), and optionally their birthday (also adds a yearly reminder), interests, delivery area and address. Call it when the user asks to add or remember someone. If a new person only comes up while planning a gift, first ask in one short question whether to save them, and call it after they agree. Gifts are only delivered to saved people. Returns the recipientId to use next.",
+  input: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', maxLength: 60, description: 'as the user calls them, e.g. "Hoa", "Anh Tuấn"' },
+      relationship: { type: 'string', enum: [...RELATIONSHIPS] },
+      kinshipTerm: { type: 'string', maxLength: 20, description: 'how the user addresses them: mẹ, ba, em, chị, anh, bạn, sếp, cô…' },
+      birthday: { type: 'string', maxLength: 10, description: 'YYYY-MM-DD; if the year is unknown use 2000' },
+      interests: { type: 'array', items: { type: 'string', maxLength: 40 }, maxItems: 10 },
+      deliveryArea: { type: 'string', enum: ['HCM', 'HN', 'DN'] },
+      address: { type: 'string', maxLength: 200 },
+      notes: { type: 'string', maxLength: 300, description: 'allergies, dislikes, rules (no alcohol…)' },
+    },
+    required: ['name', 'relationship', 'kinshipTerm'],
+  },
+  label: (lang) => vi(lang, 'Lưu người thân mới', 'Saving a new person'),
+  summarize: (i) => [i.name, i.relationship, i.birthday].filter(Boolean).join(' · '),
+  run: async (input, { userId, profile, lang }) => {
+    if (input.birthday && !/^\d{4}-\d{2}-\d{2}$/.test(input.birthday))
+      return { result: { error: 'birthday must be YYYY-MM-DD (use 2000 if the year is unknown)' }, summary: 'invalid date' }
+    // Already saved under that name: use them instead of a duplicate
+    const existing = (await repo.listRecipients(userId)).find((r) => fold(r.name) === fold(input.name.trim()))
+    if (existing)
+      return {
+        result: { alreadySaved: true, recipientId: existing.id, name: existing.name, note: 'This person was already saved; use this recipientId.' },
+        summary: `đã có: ${existing.name}`,
+      }
+    const { recipient, occasion } = await addPerson(userId, {
+      name: input.name.trim(),
+      relationship: input.relationship,
+      kinshipTerm: input.kinshipTerm.trim(),
+      birthday: input.birthday,
+      interests: input.interests ?? [],
+      deliveryArea: input.deliveryArea,
+      address: input.address,
+      notes: input.notes,
+    })
+    const reminder = occasion && nextReminder(occasion, profile.today)
+    const detail = [
+      vi(lang, `Quan hệ: ${input.kinshipTerm}`, `Relationship: ${input.relationship}`),
+      occasion && vi(lang, `sinh nhật ${dm(occasion.date)}, nhắc trước 7 ngày`, `birthday ${dm(occasion.date)}, reminder 7 days before`),
+      input.interests?.length && vi(lang, `thích ${input.interests.join(', ')}`, `likes ${input.interests.join(', ')}`),
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    return {
+      result: {
+        recipientId: recipient.id,
+        birthdayOccasionId: occasion?.id,
+        nextReminder: reminder?.date,
+        note: 'Saved. Confirm in one short sentence and offer the next step (e.g. plan a gift); the app shows a card.',
+      },
+      summary: `${recipient.name}${occasion ? ` · sinh nhật ${dm(occasion.date)}` : ''}`,
+      blocks: [
+        {
+          blockId: newId('b'),
+          kind: 'warning',
+          level: 'info',
+          title: vi(lang, `Đã lưu ${recipient.name} vào Người thân`, `Saved ${recipient.name} to your people`),
+          detail,
+        },
+      ],
+    }
+  },
+}
+
 const listUpcomingOccasions: Tool<{ days?: number }> = {
   name: 'list_upcoming_occasions',
   description:
@@ -1369,6 +1450,7 @@ export const tools: AnyTool[] = [
   requestApproval,
   requestTransferApproval,
   createOccasionTool,
+  saveRecipient,
   listUpcomingOccasions,
   getBudgetInsight,
   createGroupFund,
