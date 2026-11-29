@@ -28,6 +28,33 @@ export const RELATIONSHIPS = [
   'other',
 ] as const
 
+// How the user most likely addresses someone when they didn't say: the title in the name ("chị Ngọc" → chị), else
+// the relationship's usual term. Evals 29/11: with the term required, Nova asked for it instead of saving.
+const KINSHIP: Record<string, string> = {
+  mother: 'mẹ',
+  father: 'ba',
+  partner: 'em',
+  wife: 'em',
+  husband: 'anh',
+  son: 'con',
+  daughter: 'con',
+  friend: 'bạn',
+  colleague: 'bạn',
+  boss: 'sếp',
+  mentor: 'chị',
+  teacher: 'cô',
+  client: 'anh',
+  niece: 'cháu',
+  'mother-in-law': 'mẹ',
+}
+const TITLES = ['anh', 'chị', 'em', 'cô', 'chú', 'bác', 'bà', 'ông', 'dì', 'cậu', 'mợ', 'thím', 'sếp', 'thầy']
+
+export function kinshipFor(name: string, relationship: string): string {
+  const first = name.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
+  if (TITLES.includes(first) && name.trim().includes(' ')) return first
+  return KINSHIP[relationship] ?? 'bạn'
+}
+
 export const birthdayOccasion = (r: Pick<Recipient, 'id' | 'name' | 'birthday'>): Occasion | undefined =>
   r.birthday
     ? {

@@ -115,6 +115,15 @@ describe('nudges', () => {
     expect(nudgesFor('Giao T2, 30/11, 09:00–11:00')({ toolsUsed: ['request_approval'], blocks: [] })).toBeUndefined()
   })
 
+  it('saves a person the user asks to add, and leaves other "thêm/lưu" messages alone', () => {
+    expect(forced(nudgesFor('Thêm bạn Hoa vào danh bạ nhé, sinh nhật 12/3')({ toolsUsed: [], blocks: [] }))).toBe('save_recipient')
+    expect(forced(nudgesFor('Ừ lưu chị Ngọc giúp mình')({ toolsUsed: ['list_recipients'], blocks: [] }))).toBe('save_recipient')
+    expect(forced(nudgesFor('Add Hoa to my people')({ toolsUsed: [], blocks: [] }))).toBe('save_recipient')
+    expect(nudgesFor('Thêm bạn Hoa nhé')({ toolsUsed: ['save_recipient'], blocks: [] })).toBeUndefined()
+    expect(nudgesFor('Thêm thiệp cho mẹ nhé')({ toolsUsed: [], blocks: [] })).toBeUndefined()
+    expect(nudgesFor('Lưu ý mẹ dị ứng phấn hoa')({ toolsUsed: [], blocks: [] })).toBeUndefined()
+  })
+
   it('turns the card’s "send money with it" message into the transfer approval', () => {
     expect(forced(nudgesFor('Gửi thiệp này kèm 500.000₫ cho Mẹ')({ toolsUsed: [], blocks: [] }))).toBe('request_transfer_approval')
     expect(forced(nudgesFor('Send this card with 500.000₫ to Mom')({ toolsUsed: ['list_recipients'], blocks: [] }))).toBe(

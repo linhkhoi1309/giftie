@@ -21,7 +21,7 @@ import { HttpError } from '../shared/http'
 import { budgetInsight } from '../shared/insights'
 import { CardRejected, writeCheckedCard } from '../shared/moderation'
 import { checkLinkSafety, extractUrl } from '../shared/linkSafety'
-import { addPerson, RELATIONSHIPS } from '../shared/people'
+import { addPerson, kinshipFor, RELATIONSHIPS } from '../shared/people'
 import { createOccasion, nextReminder } from '../shared/reminders'
 import * as repo from '../shared/repo'
 import { COURIER_AREAS, findSlot, slotFromText, slotsFor } from '../shared/slots'
@@ -1064,7 +1064,7 @@ const createOccasionTool: Tool<OccasionArgs> = {
 type PersonArgs = {
   name: string
   relationship: string
-  kinshipTerm: string
+  kinshipTerm?: string
   birthday?: string
   interests?: string[]
   deliveryArea?: string
@@ -1075,20 +1075,20 @@ type PersonArgs = {
 const saveRecipient: Tool<PersonArgs> = {
   name: 'save_recipient',
   description:
-    "Save a new person (family, friend, colleague…) so Giftie remembers them: name, relationship, how the user calls them (kinship term: mẹ, em, chị, sếp, bạn…), and optionally their birthday (also adds a yearly reminder), interests, delivery area and address. Call it when the user asks to add or remember someone. If a new person only comes up while planning a gift, first ask in one short question whether to save them, and call it after they agree. Gifts are only delivered to saved people. Returns the recipientId to use next.",
+    "Save a new person (family, friend, colleague…) so Giftie remembers them: name and relationship, and whatever else the user said (how they call them, birthday — also adds a yearly reminder —, interests, delivery area, address). Call it right away with what you know when the user asks to add or remember someone; don't ask for the address or other details first, they can be added later. If a new person only comes up while planning a gift, first ask in one short question whether to save them, and call it after they agree. Gifts are only delivered to saved people. Returns the recipientId to use next.",
   input: {
     type: 'object',
     properties: {
       name: { type: 'string', maxLength: 60, description: 'as the user calls them, e.g. "Hoa", "Anh Tuấn"' },
       relationship: { type: 'string', enum: [...RELATIONSHIPS] },
-      kinshipTerm: { type: 'string', maxLength: 20, description: 'how the user addresses them: mẹ, ba, em, chị, anh, bạn, sếp, cô…' },
+      kinshipTerm: { type: 'string', maxLength: 20, description: 'how the user addresses them: mẹ, ba, em, chị, anh, bạn, sếp, cô… (only if the user said it)' },
       birthday: { type: 'string', maxLength: 10, description: 'YYYY-MM-DD; if the year is unknown use 2000' },
       interests: { type: 'array', items: { type: 'string', maxLength: 40 }, maxItems: 10 },
       deliveryArea: { type: 'string', enum: ['HCM', 'HN', 'DN'] },
       address: { type: 'string', maxLength: 200 },
       notes: { type: 'string', maxLength: 300, description: 'allergies, dislikes, rules (no alcohol…)' },
     },
-    required: ['name', 'relationship', 'kinshipTerm'],
+    required: ['name', 'relationship'],
   },
   label: (lang) => vi(lang, 'Lưu người thân mới', 'Saving a new person'),
   summarize: (i) => [i.name, i.relationship, i.birthday].filter(Boolean).join(' · '),
@@ -1105,7 +1105,7 @@ const saveRecipient: Tool<PersonArgs> = {
     const { recipient, occasion } = await addPerson(userId, {
       name: input.name.trim(),
       relationship: input.relationship,
-      kinshipTerm: input.kinshipTerm.trim(),
+      kinshipTerm: input.kinshipTerm?.trim() || kinshipFor(input.name, input.relationship),
       birthday: input.birthday,
       interests: input.interests ?? [],
       deliveryArea: input.deliveryArea,
@@ -1114,7 +1114,7 @@ const saveRecipient: Tool<PersonArgs> = {
     })
     const reminder = occasion && nextReminder(occasion, profile.today)
     const detail = [
-      vi(lang, `Quan hệ: ${input.kinshipTerm}`, `Relationship: ${input.relationship}`),
+      vi(lang, `Gọi là "${recipient.kinshipTerm}"`, `Relationship: ${input.relationship}`),
       occasion && vi(lang, `sinh nhật ${dm(occasion.date)}, nhắc trước 7 ngày`, `birthday ${dm(occasion.date)}, reminder 7 days before`),
       input.interests?.length && vi(lang, `thích ${input.interests.join(', ')}`, `likes ${input.interests.join(', ')}`),
     ]

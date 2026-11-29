@@ -41,7 +41,12 @@ export const GIFT_PICK = /^(lay|chon|minh chon|toi chon|em chon|minh lay|toi lay
 // The message the card's "💸 Send money with it" button sends (src/i18n transfer.message, both languages)
 export const TRANSFER_ASK = /^(gui thiep nay kem|send this card with)\b/
 
-const FUND_TOOLS =['create_group_fund', 'get_group_fund']
+// "Thêm bạn Hoa…", "lưu chị Ngọc giúp mình", "… vào danh bạ", "add Hoa to my people": save the person now (evals
+// add-friend / unknown-person-offer-save: Nova asked for the address and the kinship term instead)
+export const ADD_PERSON =
+  /\b(them|luu)\s+(ban|chi|anh|em|co|chu|bac|me|ba|bo|ong|sep|thay|dong nghiep|nguoi than|nguoi yeu)\b|\bvao (danh ba|nguoi than)\b|\b(add|save)\b.{0,40}\b(contacts?|my people|friend|people)\b/
+
+const FUND_TOOLS = ['create_group_fund', 'get_group_fund']
 const SOLO_CHECKOUT = ['optimize_vouchers', 'get_delivery_slots', 'request_approval']
 
 export const nudgesFor =
@@ -74,6 +79,11 @@ export const nudgesFor =
       return {
         text: `${NOTE} the user just picked a delivery slot. Call request_approval now with the chosen productIds, recipientId, this slot and the cardId if a card was written.)`,
         tool: 'request_approval',
+      }
+    if (ADD_PERSON.test(text) && !turn.toolsUsed.includes('save_recipient'))
+      return {
+        text: `${NOTE} the user asked to save this person. Call save_recipient now with the name, relationship and whatever else they said; don't ask for more first.)`,
+        tool: 'save_recipient',
       }
     // "💸 Send money with it" on a card (K4.7) sends this exact phrase: it always means a card + money transfer
     if (TRANSFER_ASK.test(text) && !turn.toolsUsed.includes('request_transfer_approval'))
