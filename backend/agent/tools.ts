@@ -1203,13 +1203,21 @@ const createGroupFund: Tool<FundArgs> = {
   },
   label: (lang) => vi(lang, 'Tạo quỹ góp chung', 'Creating the group fund'),
   summarize: (i) => `${i.title} · ${i.members.length} người · ${i.items.map((x) => x.productId).join(', ')}`,
-  run: async (input, { userId, lang }) => {
+  run: async (input, { userId, lang, userMessage }) => {
+    // Nova sometimes skips list_recipients and guesses the id ("r-hai", "Hải"; eval new-group-fund): resolve a
+    // saved person by that name, or by the one the message names, before turning the user away
+    const recipientId = (await repo.getRecipient(userId, input.recipientId))
+      ? input.recipientId
+      : await (async () => {
+          const people = await repo.listRecipients(userId)
+          return (namedRecipient(people, input.recipientId) ?? namedRecipient(people, userMessage))?.id ?? input.recipientId
+        })()
     try {
       const { fund, contributions, planTotal, recipient } = await funds.createFund(
         userId,
         {
           title: input.title,
-          recipientId: input.recipientId,
+          recipientId,
           items: input.items,
           members: input.members,
           perPerson: input.perPerson,
