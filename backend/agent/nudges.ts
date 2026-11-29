@@ -10,7 +10,7 @@ import { SLOT_PICK } from './tools'
 // reminder with text again, so a nudge that names a tool also forces the next call to use it.
 
 type PriceBlock = Extract<UiBlock, { kind: 'price_breakdown' }>
-export type Turn = { toolsUsed: string[]; blocks: UiBlock[] }
+export type Turn = { toolsUsed: string[]; blocks: UiBlock[]; text?: string }
 
 const NOTE = '(Note from the Giftie app, not the user:'
 
@@ -45,6 +45,12 @@ export const TRANSFER_ASK = /^(gui thiep nay kem|send this card with)\b/
 // add-friend / unknown-person-offer-save: Nova asked for the address and the kinship term instead)
 export const ADD_PERSON =
   /\b(them|luu)\s+(ban|chi|anh|em|co|chu|bac|me|ba|bo|ong|sep|thay|dong nghiep|nguoi than|nguoi yeu)\b|\bvao (danh ba|nguoi than)\b|\b(add|save)\b.{0,40}\b(contacts?|my people|friend|people)\b/
+
+// "Mình sẽ tìm kiếm ngay cho bạn.", "I'll check your list": Nova announces a step, then ends the turn without it
+// (evals danang-egift-only / over-cap-blocked 29/11)
+export const PROMISE =
+  /\b(minh|em|toi) (se|dang|can) (tim|kiem tra|xem|tra cuu|goi y|de xuat)|\bde minh (tim|xem|kiem tra)|\bi'?ll (search|look|check|find|suggest)|\blet me (search|look|check|find)/
+const GIFT_TALK = /\b(qua|tang|mua|gift|present|buy)\b/
 
 const FUND_TOOLS = ['create_group_fund', 'get_group_fund']
 const SOLO_CHECKOUT = ['optimize_vouchers', 'get_delivery_slots', 'request_approval']
@@ -103,5 +109,12 @@ export const nudgesFor =
         text: `${NOTE} the user picked a gift. Call optimize_vouchers with it and the recipientId now, even if it is over their caps: the approval card shows the cap and the app blocks that payment.)`,
         tool: 'optimize_vouchers',
       }
+    if (!turn.blocks.length && PROMISE.test(fold(turn.text ?? ''))) {
+      const gift = GIFT_TALK.test(text) && !turn.toolsUsed.includes('search_catalog')
+      return {
+        text: `${NOTE} you said you would look something up but ended without doing it. Do it now with your tools${gift ? ': call search_catalog for this gift, then present_options' : ''}; ask a question only if it truly can't be done without the answer.)`,
+        tool: gift ? 'search_catalog' : undefined,
+      }
+    }
     return undefined
   }

@@ -90,7 +90,7 @@ export async function runTurn(opts: {
   // Checked when the model wants to stop; a returned reminder is sent back once (as a user note) and its reply
   // replaces the held-back text. Used to make sure recommended products are shown as cards. A nudge that names a
   // tool also forces the next call to use it (toolChoice): evals showed Nova answering a plain reminder with text again.
-  nudge?: (turn: { toolsUsed: string[]; blocks: UiBlock[] }) => Nudge | undefined
+  nudge?: (turn: { toolsUsed: string[]; blocks: UiBlock[]; text?: string }) => Nudge | undefined
   // Last edit of each text before it's shown, given the UI blocks already shown this turn
   filterText?: (text: string, blocks: UiBlock[]) => string
   // Epoch ms after which no new model call starts (B4.11e): the turn ends with a friendly message and is still saved
@@ -153,7 +153,7 @@ export async function runTurn(opts: {
     const uses = (message.content ?? []).flatMap((b) => (b.toolUse ? [b.toolUse] : []))
     const stopping = stopReason !== 'tool_use' || !uses.length
 
-    const reminder = stopping && nudgesSent.length < 2 && call < MAX_MODEL_CALLS - 1 ? nudge?.({ toolsUsed, blocks }) : undefined
+    const reminder = stopping && nudgesSent.length < 2 && call < MAX_MODEL_CALLS - 1 ? nudge?.({ toolsUsed, blocks, text: texts.join('\n') }) : undefined
     const { text, tool } = typeof reminder === 'string' ? { text: reminder, tool: undefined } : (reminder ?? {})
     if (text && !nudgesSent.includes(text)) {
       nudgesSent.push(text)

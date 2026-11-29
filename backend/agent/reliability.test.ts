@@ -147,6 +147,16 @@ describe('nudges', () => {
     expect(nudgesFor('Lưu ý mẹ dị ứng phấn hoa')({ toolsUsed: [], blocks: [] })).toBeUndefined()
   })
 
+  it('makes Nova do the step it announced instead of ending the turn', () => {
+    const ask = nudgesFor('Mua máy massage cổ vai gáy tặng vợ')
+    expect(forced(ask({ toolsUsed: [], blocks: [], text: 'Hùng ơi, mình sẽ tìm kiếm ngay cho bạn.' }))).toBe('search_catalog')
+    const tung = nudgesFor('Sinh nhật Tùng, tặng gì tầm 300k?')
+    expect(forced(tung({ toolsUsed: ['list_recipients'], blocks: [], text: 'Mình sẽ xem thông tin của Tùng.' }))).toBe('search_catalog')
+    expect(nudgesFor('Chào Giftie')({ toolsUsed: [], blocks: [], text: 'Chào bạn! Mình giúp gì được?' })).toBeUndefined()
+    const shown: UiBlock = { blockId: 'g', kind: 'gift_options', options: [] }
+    expect(ask({ toolsUsed: ['search_catalog', 'present_options'], blocks: [shown], text: 'Mình sẽ gợi ý thêm nếu cần.' })).toBeUndefined()
+  })
+
   it('turns the card’s "send money with it" message into the transfer approval', () => {
     expect(forced(nudgesFor('Gửi thiệp này kèm 500.000₫ cho Mẹ')({ toolsUsed: [], blocks: [] }))).toBe('request_transfer_approval')
     expect(forced(nudgesFor('Send this card with 500.000₫ to Mom')({ toolsUsed: ['list_recipients'], blocks: [] }))).toBe(
