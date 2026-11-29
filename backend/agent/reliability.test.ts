@@ -151,7 +151,9 @@ describe('nudges', () => {
     const pick = nudgesFor('Lấy Bộ nồi. Nhóm gồm Long, Vy, Thắng, Hoa, Nam')
     expect(forced(pick({ toolsUsed: [], blocks: [] }))).toBe('create_group_fund')
     expect(pick({ toolsUsed: ['optimize_vouchers'], blocks: [price] })).toMatch(/create_group_fund/)
-    expect(pick({ toolsUsed: ['create_group_fund'], blocks: [] })).toBeUndefined()
+    const card: UiBlock = { blockId: 'f', kind: 'group_fund', fundId: 'x', title: 't', collected: 0, target: 1, shareUrl: '/g/x', deadline: 'd' }
+    expect(pick({ toolsUsed: ['create_group_fund'], blocks: [card] })).toBeUndefined()
+    expect(forced(pick({ toolsUsed: ['create_group_fund'], blocks: [] }))).toBe('create_group_fund') // it failed: retry
     expect(nudgesFor('Quỹ sinh nhật anh Minh góp tới đâu rồi?')({ toolsUsed: ['get_group_fund'], blocks: [] })).toBeUndefined()
     // A solo gift with no tools still gets no nudge
     expect(nudgesFor('Chào Giftie')({ toolsUsed: [], blocks: [] })).toBeUndefined()

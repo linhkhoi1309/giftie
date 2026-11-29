@@ -1287,12 +1287,13 @@ const createGroupFund: Tool<FundArgs> = {
   summarize: (i) => `${i.title} · ${i.members.length} người · ${i.items.map((x) => x.productId).join(', ')}`,
   run: async (input, { userId, lang, userMessage }) => {
     // Nova sometimes skips list_recipients and guesses the id ("r-hai", "Hải"; eval new-group-fund): resolve a
-    // saved person by that name, or by the one the message names, before turning the user away
+    // saved person by that name, the fund's title ("Mừng cưới Hải") or the message, before turning the user away
     const recipientId = (await repo.getRecipient(userId, input.recipientId))
       ? input.recipientId
       : await (async () => {
           const people = await repo.listRecipients(userId)
-          return (namedRecipient(people, input.recipientId) ?? namedRecipient(people, userMessage))?.id ?? input.recipientId
+          const named = [input.recipientId, input.title, userMessage].map((s) => namedRecipient(people, s ?? ''))
+          return named.find(Boolean)?.id ?? input.recipientId
         })()
     try {
       const { fund, contributions, planTotal, recipient } = await funds.createFund(
@@ -1335,8 +1336,16 @@ const createGroupFund: Tool<FundArgs> = {
         ],
       }
     } catch (err) {
-      if (err instanceof HttpError && err.status === 400)
-        return { result: { error: err.message }, summary: err.code }
+      if (err instanceof HttpError && err.status === 400) {
+        // Eval new-group-fund 29/11: a guessed id ended the turn with no fund card. Give Nova what it needs to retry.
+        const fix =
+          err.code === 'unknown_recipient'
+            ? { savedPeople: (await repo.listRecipients(userId)).map((p) => ({ recipientId: p.id, name: p.name })) }
+            : err.code === 'unknown_products'
+              ? { hint: 'Use the productIds from search_catalog or present_options in this conversation.' }
+              : {}
+        return { result: { error: err.message, ...fix, next: 'Fix this and call create_group_fund again.' }, summary: err.code }
+      }
       throw err
     }
   },

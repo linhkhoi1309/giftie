@@ -55,6 +55,12 @@ export const nudgesFor =
     const text = fold(message.trim())
     const picked = GIFT_PICK.test(text)
     if (GROUP_GIFT.test(text)) {
+      // Eval new-group-fund 29/11: create_group_fund failed on a guessed id and Nova ended the turn without the card
+      if (turn.toolsUsed.includes('create_group_fund') && !turn.blocks.some((b) => b.kind === 'group_fund'))
+        return {
+          text: `${NOTE} the group fund wasn't created. Fix what create_group_fund's error says (the savedPeople and productIds it lists) and call it again.)`,
+          tool: 'create_group_fund',
+        }
       if (turn.toolsUsed.some((t) => FUND_TOOLS.includes(t))) return undefined
       // Eval new-group-fund: after the pick and the names, Nova answered in text instead of creating the fund
       if (picked && !turn.toolsUsed.length)
