@@ -217,7 +217,9 @@
       "out_for_delivery": "Out for delivery",
       "delivered": "Delivered",
       "cancelled": "Cancelled"
-    }
+    },
+    "transferTitle": "Card + {{amount}}",
+    "bulkTitle": "{{names}} × {{count}} people"
   },
   "sheet": {
     "close": "Close"
@@ -593,5 +595,36 @@
     "sent": "The group card went out with the gift.",
     "open": "View card",
     "fallback": "Warmest wishes from the whole team!"
+  },
+  "transfer": {
+    "button": "Send money with it",
+    "title": "Send money with the card to {{name}}",
+    "hint": "They open the card from a link and see the amount. You confirm with your PIN like any payment.",
+    "other": "Other amount (₫)",
+    "range": "Between {{min}} and {{max}}",
+    "send": "Send {{amount}} with the card",
+    "message": "Send this card with {{amount}} to {{name}}"
+  },
+  "team": {
+    "title": "Employee gifts",
+    "empty": "This account has no employee list.",
+    "people": "employees",
+    "soon": "birthdays in {{days}} days",
+    "policy": "per person (policy)",
+    "upcoming": "Next {{days}} days",
+    "all": "Everyone ({{count}})",
+    "noneSoon": "No birthdays in the next {{days}} days.",
+    "today": "today",
+    "daysLeft": "in {{count}} days",
+    "status": {
+      "gifted": "Gifted",
+      "pending": "Awaiting approval"
+    },
+    "how": "Giftie picks one e-gift within the policy for everyone, and each person gets their own code. You approve once with your PIN for the whole group.",
+    "plan": "Plan gifts for {{count}} people",
+    "pickSomeone": "Pick people to plan gifts",
+    "prompt": "Birthday gifts for employees: {{names}}. One e-gift each, up to {{budget}} per the policy.",
+    "settingsRow": "Company workspace",
+    "settingsRowHelp": "Birthday gifts for employees, one approval for the group"
   }
 }

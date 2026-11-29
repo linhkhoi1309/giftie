@@ -17,6 +17,8 @@ export const useOrder = (id: string) =>
 export const useOrders = () => useQuery({ queryKey: ['orders'], queryFn: () => api('GET /orders') })
 export const useLedger = () => useQuery({ queryKey: ['ledger'], queryFn: () => api('GET /ledger') })
 export const useVouchers = () => useQuery({ queryKey: ['vouchers'], queryFn: () => api('GET /vouchers') })
+export const useEmployees = (enabled = true) =>
+  useQuery({ queryKey: ['team', 'employees'], queryFn: () => api('GET /team/employees'), enabled })
 export const useFunds = () => useQuery({ queryKey: ['funds'], queryFn: () => api('GET /funds') })
 // While a fund is collecting (teammates paying, simulate running, auto-buy pending) the detail polls, so the
 // progress bar and feed move live without websockets.

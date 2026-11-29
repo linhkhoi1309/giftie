@@ -4,6 +4,7 @@ import { OrderStatusChip } from '../components/orders/OrderStatusChip'
 import { SparklesIcon } from '../components/shell/icons'
 import { features } from '../features'
 import { formatVnd, formatVndShort, lowerFirst } from '../lib/format'
+import { orderTitle } from '../lib/orders'
 import { upcomingHolidays } from '../lib/holidays'
 import { occasionIcon, upcoming, useBudgetInsight, useMe, useOccasions, useOrders, useRecipients } from '../lib/queries'
 import { askLink, planGiftLink } from '../lib/links'
@@ -249,7 +250,7 @@ function Recent() {
             <li key={o.id}>
               <Link to={`/orders/${o.id}`} className="flex items-center justify-between gap-3 py-3 text-sm">
                 <span className="min-w-0 truncate">
-                  {o.items.map((i) => i.name).join(', ')}
+                  {orderTitle(o, t)}
                   {who && <span className="text-muted"> → {who}</span>}
                 </span>
                 <OrderStatusChip status={o.status} />

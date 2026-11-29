@@ -115,6 +115,14 @@ describe('nudges', () => {
     expect(nudgesFor('Giao T2, 30/11, 09:00–11:00')({ toolsUsed: ['request_approval'], blocks: [] })).toBeUndefined()
   })
 
+  it('turns the card’s "send money with it" message into the transfer approval', () => {
+    expect(forced(nudgesFor('Gửi thiệp này kèm 500.000₫ cho Mẹ')({ toolsUsed: [], blocks: [] }))).toBe('request_transfer_approval')
+    expect(forced(nudgesFor('Send this card with 500.000₫ to Mom')({ toolsUsed: ['list_recipients'], blocks: [] }))).toBe(
+      'request_transfer_approval',
+    )
+    expect(nudgesFor('Gửi thiệp này kèm 500.000₫ cho Mẹ')({ toolsUsed: ['request_transfer_approval'], blocks: [] })).toBeUndefined()
+  })
+
   it('prices a picked gift, even one over the caps, instead of a text reply', () => {
     expect(forced(nudgesFor('Lấy máy massage đó')({ toolsUsed: [], blocks: [] }))).toBe('optimize_vouchers')
     expect(forced(nudgesFor("I'll take the tea set")({ toolsUsed: [], blocks: [] }))).toBe('optimize_vouchers')

@@ -403,6 +403,27 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
     return undefined
   },
   'GET /funds': () => funds.listFunds(),
+  // B2B dashboard (K4.13): same people and policy as Lan's seed (backend/seed/personas.ts)
+  'GET /team/employees': () =>
+    (
+      [
+        ['e-1', 'Nguyễn Quang', 'Kỹ thuật', 1994, 4],
+        ['e-2', 'Trần Mai', 'Marketing', 1997, 9],
+        ['e-3', 'Lê Đức', 'Kỹ thuật', 1992, 15],
+        ['e-4', 'Phạm Trang', 'Nhân sự', 1996, 21],
+        ['e-5', 'Võ Phong', 'Kinh doanh', 1990, 27],
+        ['e-6', 'Đặng Hiếu', 'Kỹ thuật', 1998, 48],
+        ['e-7', 'Bùi Ngọc', 'Tài chính', 1993, 75],
+        ['e-8', 'Hồ Bình', 'Kinh doanh', 1991, 120],
+      ] as const
+    ).map(([id, name, department, year, days]) => ({
+      id,
+      name,
+      department,
+      birthday: birthday(year, days),
+      address: 'Văn phòng Hà Nội, 18 Láng Hạ',
+      policyBudget: 400_000,
+    })),
   'GET /funds/:id': ({ id }) => funds.getFund(id),
   'POST /funds/:id/remind': ({ id }) => funds.remindUnpaid(id),
   'POST /funds/:id/simulate': ({ id }) => funds.simulateTeammates(id),

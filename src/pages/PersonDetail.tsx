@@ -7,6 +7,7 @@ import { PageHeader } from '../components/shell/TopBar'
 import { ApiFailure } from '../lib/api'
 import { formatShortDate, parseDate } from '../lib/dates'
 import { formatVnd, lowerFirst } from '../lib/format'
+import { orderTitle } from '../lib/orders'
 import { planGiftLink } from '../lib/links'
 import { occasionIcon, upcoming, useMe, useRecipient } from '../lib/queries'
 import { useDaysLeftLabel } from '../lib/useDaysLeftLabel'
@@ -157,7 +158,7 @@ export default function PersonDetailPage() {
                 <li key={o.id} className="py-2.5 text-sm first:pt-0 last:pb-0">
                   <Link to={`/orders/${o.id}`} className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate font-medium">{o.items.map((i) => i.name).join(', ')}</p>
+                      <p className="truncate font-medium">{orderTitle(o, t)}</p>
                       <p className="text-xs text-muted">
                         {new Date(o.createdAt).toLocaleDateString(i18n.language === 'en' ? 'en-GB' : 'vi-VN')}
                       </p>

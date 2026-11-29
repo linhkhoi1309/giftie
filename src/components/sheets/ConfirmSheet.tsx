@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { ApiFailure, api } from '../../lib/api'
 import { formatShortDate } from '../../lib/dates'
 import { formatVnd } from '../../lib/format'
+import { orderIcon, orderTitle } from '../../lib/orders'
 import { useMe, useOrder, useRecipient } from '../../lib/queries'
 import type { ApiResponse } from '../../shared/contracts'
 import { ErrorState, SkeletonList } from '../shell/States'
@@ -103,8 +104,8 @@ function Confirm({ onClose, orderId, onPaid }: ConfirmSheetProps) {
       ) : (
         <form id="confirm-pay" onSubmit={submit} className="flex flex-col gap-4">
           <ul className="flex flex-col gap-2 text-sm">
-            <Row icon="🎁">
-              <span className="font-medium">{o.items.map((i) => i.name).join(', ')}</span>
+            <Row icon={orderIcon(o)}>
+              <span className="font-medium">{orderTitle(o, t)}</span>
               {recipient.data && <span className="text-muted"> → {recipient.data.name}</span>}
             </Row>
             {o.deliverySlot && (

@@ -217,7 +217,9 @@
       "out_for_delivery": "Đang giao",
       "delivered": "Đã giao",
       "cancelled": "Đã huỷ"
-    }
+    },
+    "transferTitle": "Thiệp + {{amount}}",
+    "bulkTitle": "{{names}} × {{count}} người"
   },
   "sheet": {
     "close": "Đóng"
@@ -593,5 +595,36 @@
     "sent": "Thiệp chung đã được gửi kèm quà.",
     "open": "Xem thiệp",
     "fallback": "Cả team gửi những lời chúc tốt đẹp nhất!"
+  },
+  "transfer": {
+    "button": "Gửi kèm tiền",
+    "title": "Gửi tiền kèm thiệp cho {{name}}",
+    "hint": "Người nhận mở thiệp bằng link và thấy số tiền. Bạn xác nhận bằng PIN như mọi khoản thanh toán.",
+    "other": "Số khác (₫)",
+    "range": "Từ {{min}} đến {{max}}",
+    "send": "Gửi {{amount}} kèm thiệp",
+    "message": "Gửi thiệp này kèm {{amount}} cho {{name}}"
+  },
+  "team": {
+    "title": "Quà cho nhân viên",
+    "empty": "Tài khoản này chưa có danh sách nhân viên.",
+    "people": "nhân viên",
+    "soon": "sinh nhật trong {{days}} ngày",
+    "policy": "mỗi người (chính sách)",
+    "upcoming": "{{days}} ngày tới",
+    "all": "Tất cả ({{count}})",
+    "noneSoon": "Không có ai sinh nhật trong {{days}} ngày tới.",
+    "today": "hôm nay",
+    "daysLeft": "còn {{count}} ngày",
+    "status": {
+      "gifted": "Đã tặng",
+      "pending": "Chờ duyệt"
+    },
+    "how": "Giftie chọn một e-gift trong mức chính sách cho mọi người, mỗi người nhận mã riêng. Bạn duyệt một lần bằng PIN cho cả nhóm.",
+    "plan": "Lên quà cho {{count}} người",
+    "pickSomeone": "Chọn người để lên quà",
+    "prompt": "Tặng quà sinh nhật cho nhân viên: {{names}}. Mỗi người một e-gift, tối đa {{budget}} theo chính sách.",
+    "settingsRow": "Không gian công ty",
+    "settingsRowHelp": "Quà sinh nhật cho nhân viên, một lần duyệt cho cả nhóm"
   }
 }

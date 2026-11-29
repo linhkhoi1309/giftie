@@ -12,7 +12,7 @@ import { api } from '../lib/api'
 import { authEnabled, signOutUser, useAuth } from '../lib/auth'
 import { parseDate } from '../lib/dates'
 import { formatVnd } from '../lib/format'
-import { useMe } from '../lib/queries'
+import { useEmployees, useMe } from '../lib/queries'
 
 function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
@@ -31,6 +31,7 @@ export default function SettingsPage() {
   const { t, i18n } = useTranslation()
   const auth = useAuth()
   const me = useMe()
+  const employees = useEmployees(features.teamDashboard)
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
@@ -147,6 +148,24 @@ export default function SettingsPage() {
           {limitRow('monthlyGiftBudget')}
           <p className="py-2.5 text-xs text-muted">🔐 {t('settings.limitsNote')}</p>
         </Section>
+
+        {features.teamDashboard && !!employees.data?.length && (
+          <Section title={t('team.title')}>
+            <button
+              type="button"
+              onClick={() => navigate('/team')}
+              className="flex items-center justify-between gap-3 py-3 text-left"
+            >
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">🏢 {t('team.settingsRow')}</span>
+                <span className="block text-xs text-muted">{t('team.settingsRowHelp')}</span>
+              </span>
+              <span className="text-muted" aria-hidden>
+                ›
+              </span>
+            </button>
+          </Section>
+        )}
 
         {features.privacyScreen && (
           <Section title={t('privacy.title')}>

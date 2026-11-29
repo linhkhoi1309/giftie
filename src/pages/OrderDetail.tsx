@@ -11,6 +11,7 @@ import { PageHeader } from '../components/shell/TopBar'
 import { ApiFailure } from '../lib/api'
 import { formatShortDate } from '../lib/dates'
 import { formatVnd } from '../lib/format'
+import { orderTitle } from '../lib/orders'
 import { useMe, useOrder, useRecipient } from '../lib/queries'
 import { publicCardUrl, shareLink } from '../lib/share'
 import type { ApiResponse, OrderStatus } from '../shared/contracts'
@@ -87,7 +88,7 @@ export default function OrderDetailPage() {
       <div className="flex flex-col gap-5 p-4">
         <section className="flex flex-col gap-1 rounded-[var(--radius-card)] bg-surface p-4 shadow-card">
           <div className="flex items-start justify-between gap-3">
-            <h1 className="text-lg font-bold">{o.items.map((i) => i.name).join(', ')}</h1>
+            <h1 className="text-lg font-bold">{orderTitle(o, t)}</h1>
             <OrderStatusChip status={o.status} />
           </div>
           {recipient.data && <p className="text-sm text-muted">→ {recipient.data.name}</p>}

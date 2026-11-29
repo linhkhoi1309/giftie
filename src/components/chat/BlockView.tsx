@@ -20,7 +20,7 @@ export function BlockView({ block, disabled, onSend }: { block: UiBlock; disable
     case 'price_breakdown':
       return <PriceBreakdown lines={block.lines} total={block.total} saved={block.saved} />
     case 'card_preview':
-      return <CardPreview block={block} />
+      return <CardPreview block={block} onSend={disabled ? undefined : onSend} />
     case 'slot_picker':
       return <SlotPicker slots={block.slots} disabled={disabled} onSend={onSend} />
     case 'approval':

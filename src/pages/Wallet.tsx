@@ -5,6 +5,7 @@ import { OrderStatusChip } from '../components/orders/OrderStatusChip'
 import { EmptyState, ErrorState, SkeletonList } from '../components/shell/States'
 import { daysBetween } from '../lib/dates'
 import { formatVnd } from '../lib/format'
+import { orderIcon, orderTitle } from '../lib/orders'
 import { useLedger, useMe, useOrders, useRecipients, useVouchers } from '../lib/queries'
 import type { LedgerKind, Voucher } from '../shared/contracts'
 
@@ -123,10 +124,10 @@ function OrdersList() {
               className="flex items-center gap-3 rounded-[var(--radius-card)] bg-surface px-4 py-3 shadow-card"
             >
               <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-lg" aria-hidden>
-                {o.type === 'transfer' ? '🧧' : o.type === 'group' ? '👥' : '🎁'}
+                {orderIcon(o)}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{o.items.map((i) => i.name).join(', ')}</span>
+                <span className="block truncate font-medium">{orderTitle(o, t)}</span>
                 <span className="block text-xs text-muted">
                   {who ? `${who} · ` : ''}
                   {dateLabel(o.createdAt, i18n.language)}

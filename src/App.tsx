@@ -18,6 +18,7 @@ import PersonDetailPage from './pages/PersonDetail'
 import PrivacyPage from './pages/Privacy'
 import PublicCardPage from './pages/PublicCard'
 import SettingsPage from './pages/Settings'
+import TeamPage from './pages/Team'
 import WalletPage from './pages/Wallet'
 import WelcomePage from './pages/Welcome'
 import NotFoundPage from './pages/NotFound'
@@ -51,6 +52,7 @@ export default function App() {
           <Route path="orders/:id" element={<OrderDetailPage />} />
           {features.linkChecker && <Route path="check-link" element={<CheckLinkPage />} />}
           {features.groupGifting && <Route path="groups/:id" element={<GroupFundDetailPage />} />}
+          {features.teamDashboard && <Route path="team" element={<TeamPage />} />}
         </Route>
       </Route>
       <Route element={<BareShell />}>

@@ -38,7 +38,10 @@ export const GROUP_GIFT = /\b(gop|gop tien|gop quy|ca nhom|ca team|nhom gom|chip
 // "Lấy máy massage đó", "Chọn cái đầu tiên", "I'll take the tea set": the user picks a gift that was shown
 export const GIFT_PICK = /^(lay|chon|minh chon|toi chon|em chon|minh lay|toi lay|take|i'?ll take|i pick|i choose)\b/
 
-const FUND_TOOLS = ['create_group_fund', 'get_group_fund']
+// The message the card's "💸 Send money with it" button sends (src/i18n transfer.message, both languages)
+export const TRANSFER_ASK = /^(gui thiep nay kem|send this card with)\b/
+
+const FUND_TOOLS =['create_group_fund', 'get_group_fund']
 const SOLO_CHECKOUT = ['optimize_vouchers', 'get_delivery_slots', 'request_approval']
 
 export const nudgesFor =
@@ -71,6 +74,12 @@ export const nudgesFor =
       return {
         text: `${NOTE} the user just picked a delivery slot. Call request_approval now with the chosen productIds, recipientId, this slot and the cardId if a card was written.)`,
         tool: 'request_approval',
+      }
+    // "💸 Send money with it" on a card (K4.7) sends this exact phrase: it always means a card + money transfer
+    if (TRANSFER_ASK.test(text) && !turn.toolsUsed.includes('request_transfer_approval'))
+      return {
+        text: `${NOTE} the user wants to send this card with money. Call request_transfer_approval now with the amount, the recipientId and the cardId of the card just written.)`,
+        tool: 'request_transfer_approval',
       }
     // Eval over-cap-blocked: Nova refused a picked gift over the monthly cap instead of pricing it
     if (picked && !turn.toolsUsed.length)

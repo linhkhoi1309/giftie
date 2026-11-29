@@ -1,18 +1,26 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../lib/api'
-import { useMe } from '../../lib/queries'
+import { features } from '../../features'
+import { formatVnd } from '../../lib/format'
+import { useMe, useRecipients } from '../../lib/queries'
 import type { CardStyle, UiBlock } from '../../shared/contracts'
 import { CardRenderer } from '../card/CardRenderer'
 import { CardStudio } from '../sheets/CardStudio'
+import { TransferSheet } from '../sheets/TransferSheet'
 
 type CardPreviewBlock = Extract<UiBlock, { kind: 'card_preview' }>
 
 // Small card in the chat (DESIGN.md §4.3): Edit opens the Card studio, "Pick another" cycles the agent's options.
 // Changes are saved to the card (PATCH /cards/:id), so the approval and the public link use the latest version.
-export function CardPreview({ block }: { block: CardPreviewBlock }) {
+// "💸 Send money with it" (K4.7) asks the agent for a card + money transfer to the card's recipient.
+export function CardPreview({ block, onSend }: { block: CardPreviewBlock; onSend?: (text: string) => void }) {
   const { t } = useTranslation()
   const me = useMe()
+  const recipients = useRecipients()
+  const recipientName = recipients.data?.find((r) => r.id === block.recipientId)?.name
+  const [transferOpen, setTransferOpen] = useState(false)
+  const canTransfer = features.cardTransfer && !!onSend && !!recipientName
   const [card, setCard] = useState<{ templateId: string; message: string; style: CardStyle }>({
     templateId: block.templateId,
     message: block.message,
@@ -62,6 +70,23 @@ export function CardPreview({ block }: { block: CardPreviewBlock }) {
           </button>
         )}
       </div>
+      {canTransfer && (
+        <button
+          type="button"
+          onClick={() => setTransferOpen(true)}
+          className="min-h-9 rounded-full border border-brand/30 bg-surface px-3 text-sm font-semibold text-brand"
+        >
+          💸 {t('transfer.button')}
+        </button>
+      )}
+      {canTransfer && (
+        <TransferSheet
+          open={transferOpen}
+          onClose={() => setTransferOpen(false)}
+          recipientName={recipientName ?? ''}
+          onSend={(amount) => onSend?.(t('transfer.message', { amount: formatVnd(amount), name: recipientName }))}
+        />
+      )}
       <CardStudio
         open={studioOpen}
         onClose={() => setStudioOpen(false)}
