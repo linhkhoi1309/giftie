@@ -32,6 +32,10 @@ export default defineConfig({
         navigateFallback: '/index.html',
         // Fonts and card templates too, so the app and its cards render offline
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+        // vite-plugin-pwa 2 only skips waiting when a page asks, so a new deploy sat "waiting" until every tab
+        // closed: take over at once instead
+        skipWaiting: true,
+        clientsClaim: true,
       },
     }),
   ],
