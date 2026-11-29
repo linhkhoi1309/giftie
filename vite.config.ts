@@ -11,6 +11,9 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Registered in main.tsx (virtual:pwa-register), which reloads into a new deploy; the injected script didn't,
+      // so visitors kept the old build for several loads after each deploy (usability test 29/11)
+      injectRegister: false,
       includeAssets: ['favicon.svg'],
       manifest: {
         name: 'Giftie',
