@@ -109,8 +109,10 @@ API_URL=${API_URL%/}
 # The agent streams NDJSON; up to 8 model calls per turn, so a longer timeout
 ensure_function agent RESPONSE_STREAM 90
 AGENT_URL=$(aws lambda get-function-url-config --function-name "$(fn_name agent)" --query FunctionUrl --output text)
-# The web app keeps the scripted mock agent until the real one has the full toolset: USE_REAL_AGENT=true bash infra/setup.sh
-[ "${USE_REAL_AGENT:-false}" = true ] && WEB_AGENT_URL=$AGENT_URL || WEB_AGENT_URL=
+# The web app talks to the real API and agent. To fall back to the in-browser mocks (and the scripted agent),
+# e.g. if the backend breaks during judging: USE_MOCKS=true bash infra/setup.sh && bash infra/deploy-web.sh
+USE_MOCKS=${USE_MOCKS:-false}
+[ "$USE_MOCKS" = true ] && WEB_AGENT_URL= || WEB_AGENT_URL=$AGENT_URL
 
 # ---------- Worker: runs due Jobs every minute (PLAN.md §4.4). An EventBridge rule, not EventBridge Scheduler:
 # a rule invoking Lambda only needs a resource permission on the function, no IAM role ----------
@@ -161,7 +163,7 @@ VITE_USER_POOL_ID=$USER_POOL_ID
 VITE_USER_POOL_CLIENT_ID=$USER_POOL_CLIENT_ID
 VITE_API_URL=$API_URL
 VITE_AGENT_URL=$WEB_AGENT_URL
-VITE_MOCK_API=true
+VITE_MOCK_API=$USE_MOCKS
 EOF
 echo
 echo "Done. Values for .env.local (also written to .env.production.local for infra/deploy-web.sh):"

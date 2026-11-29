@@ -297,7 +297,7 @@ Toàn bộ phần backend agent trong PLAN đã có code + unit test (237 test, 
 3. `bash infra/run-evals.sh`: chạy cả 25 case trên Nova thật. Case nào trượt thì đọc transcript trong `/tmp/giftie-evals-*.json` và sửa prompt từng chút một.
 4. `bash infra/check-money.sh` sau khi chạy các bước trên.
 5. Prompt caching: `PROMPT_CACHE=on bash infra/setup.sh`, chat vài lượt, tìm dòng log `agent turn` có `cacheReadInputTokens` > 0. Nếu luôn bằng 0 thì để `off`.
-6. Bật agent thật cho web: `USE_REAL_AGENT=true bash infra/setup.sh`, rồi `bash infra/deploy-web.sh`.
+6. Web mặc định dùng API và agent thật (`bash infra/setup.sh` rồi `bash infra/deploy-web.sh`). Muốn quay về mock (ví dụ backend lỗi lúc chấm): `USE_MOCKS=true bash infra/setup.sh && bash infra/deploy-web.sh`.
 
 ### 8.3 Còn lại
 
