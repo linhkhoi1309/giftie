@@ -275,7 +275,9 @@
     "use": "Dùng thiệp này",
     "saving": "Đang lưu…",
     "composeError": "Chưa viết được lời chúc. Thử lại nhé.",
-    "saveError": "Chưa lưu được thiệp. Thử lại nhé."
+    "saveError": "Chưa lưu được thiệp. Thử lại nhé.",
+    "themeBackground": "Nền hợp chủ đề",
+    "themePicked": "Theo chủ đề: {{theme}} · bấm lại để đổi mẫu khác"
   },
   "slots": {
     "title": "Chọn giờ giao",

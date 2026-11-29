@@ -1,3 +1,4 @@
+import { pickThemeBackground, themeFor } from '../../src/lib/cardTheme'
 import { daysBetween, nextOccurrence } from '../../src/lib/dates'
 import type {
   CardLanguage,
@@ -512,18 +513,6 @@ const OCCASION_TYPES: OccasionType[] = [
 ]
 const CARD_STYLES: CardStyle[] = ['wishes', 'luc_bat', 'verse_4', 'verse_5', 'cau_doi', 'funny', 'formal', 'romantic']
 
-// Template set per occasion (same mapping as src/lib/cardTemplates.ts); "-corners" is each set's first layout
-const TEMPLATE_SET: Record<OccasionType, string> = {
-  birthday: 'birthday',
-  anniversary: 'wedding',
-  wedding: 'wedding',
-  women_day: 'women',
-  teacher_day: 'teacher',
-  tet: 'tet',
-  farewell: 'thanks',
-  thank_you: 'thanks',
-  other: 'birthday',
-}
 const OCCASION_TITLE: Record<OccasionType, string> = {
   birthday: 'Sinh nhật',
   anniversary: 'Kỷ niệm',
@@ -579,7 +568,7 @@ const composeCardTool: Tool<CardArgs> = {
       `Writing the card${i.style === 'luc_bat' ? ' (lục bát)' : ''}`,
     ),
   summarize: (i) => [i.style, i.occasionType, i.recipientId].filter(Boolean).join(' · '),
-  run: async (input, { userId, profile }) => {
+  run: async (input, { userId, profile, userMessage }) => {
     const recipient = input.recipientId ? await repo.getRecipient(userId, input.recipientId) : undefined
     const req = {
       recipientId: recipient?.id,
@@ -613,7 +602,8 @@ const composeCardTool: Tool<CardArgs> = {
     // A Card record from the start: the studio saves edits to it (PATCH /cards/:id) and request_approval attaches it
     const card = {
       id: newId('card'),
-      templateId: `${TEMPLATE_SET[input.occasionType]}-corners`,
+      // The theme the user's words point to ("lì xì" → Tết), else the occasion's; a random one of its 4 layouts
+      templateId: pickThemeBackground(themeFor(userMessage, input.occasionType)),
       message: options[0].message,
       style: options[0].style,
       mode: 'ai' as const,

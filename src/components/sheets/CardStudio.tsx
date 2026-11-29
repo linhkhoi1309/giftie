@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { features } from '../../features'
 import { api } from '../../lib/api'
 import { cardTemplates, findTemplate, templatesFor } from '../../lib/cardTemplates'
+import { pickThemeBackground, themeFor, type CardTheme } from '../../lib/cardTheme'
 import { useMe, useRecipient } from '../../lib/queries'
 import type {
   CardLanguage,
@@ -53,7 +55,7 @@ export function CardStudio(props: CardStudioProps) {
 }
 
 function Studio({ onClose, title, initial, cardId, recipientId, occasionType, onUse }: CardStudioProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const me = useMe()
   const recipient = useRecipient(recipientId ?? '')
 
@@ -69,10 +71,19 @@ function Studio({ onClose, title, initial, cardId, recipientId, occasionType, on
   const [options, setOptions] = useState<CardOption[]>(initial.options ?? [])
   const [picked, setPicked] = useState(() => (initial.options ?? []).findIndex((o) => o.message === initial.message))
   const [allBackgrounds, setAllBackgrounds] = useState(false)
+  const [themed, setThemed] = useState<string | null>(null) // the theme "✨" last matched, shown under the grid
 
   const memories = recipient.data?.memories ?? []
   const occasion = findTemplate(templateId).occasion
   const backgrounds = allBackgrounds ? cardTemplates : templatesFor(occasion)
+
+  // "✨" (K4.12): another pre-made background in the theme the card's words point to ("lì xì" → Tết)
+  function matchTheme() {
+    const id = pickThemeBackground(themeFor(`${message} ${draft} ${title}`, occasionType ?? (occasion as CardTheme)), templateId)
+    setTemplateId(id)
+    setAllBackgrounds(false)
+    setThemed(findTemplate(id).label[i18n.language === 'en' ? 'en' : 'vi'])
+  }
 
   const compose = useMutation({ mutationFn: (body: ComposeCardRequest) => api('POST /cards/compose', { body }) })
   const save = useMutation({
@@ -379,13 +390,25 @@ function Studio({ onClose, title, initial, cardId, recipientId, occasionType, on
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => setAllBackgrounds(!allBackgrounds)}
-            className="mt-2 text-sm font-semibold text-brand"
-          >
-            {allBackgrounds ? t('studio.fewerBackgrounds') : t('studio.moreBackgrounds')}
-          </button>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+            {features.aiBackgrounds && (
+              <button
+                type="button"
+                onClick={matchTheme}
+                className="min-h-9 rounded-full border border-brand/30 bg-brand-soft px-3 text-sm font-semibold text-brand"
+              >
+                ✨ {t('studio.themeBackground')}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setAllBackgrounds(!allBackgrounds)}
+              className="text-sm font-semibold text-brand"
+            >
+              {allBackgrounds ? t('studio.fewerBackgrounds') : t('studio.moreBackgrounds')}
+            </button>
+          </div>
+          {themed && <p className="mt-1 text-xs text-muted">{t('studio.themePicked', { theme: themed })}</p>}
         </Field>
       </div>
     </Sheet>

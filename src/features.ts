@@ -15,7 +15,7 @@ export const features = {
   privacyScreen: true,
   onboarding: true,
   combinedGroupCard: true,
-  aiBackgrounds: true,
+  aiBackgrounds: true, // K4.12: theme-matched pre-made backgrounds (src/lib/cardTheme.ts), not generated images
   teamDashboard: true,
 } as const
 

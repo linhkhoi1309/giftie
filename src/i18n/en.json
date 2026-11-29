@@ -275,7 +275,9 @@
     "use": "Use this card",
     "saving": "Saving…",
     "composeError": "Couldn't write options. Please try again.",
-    "saveError": "Couldn't save the card. Please try again."
+    "saveError": "Couldn't save the card. Please try again.",
+    "themeBackground": "Match the theme",
+    "themePicked": "Theme: {{theme}} · tap again for another layout"
   },
   "slots": {
     "title": "Pick a delivery time",
