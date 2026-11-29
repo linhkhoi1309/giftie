@@ -1,5 +1,6 @@
 import type { Product, ProductCategory } from '../../src/shared/contracts'
 import { pk, queryModel } from '../shared/db'
+import { COURIER_AREAS } from '../shared/slots'
 
 // Catalog search for the agent (PLAN.md §6 search_catalog). Pure functions + a per-container cache of the
 // CATALOG partition (~80 items: one Query on a cold start, then memory).
@@ -96,7 +97,10 @@ export function searchProducts(products: Product[], input: SearchInput): { hits:
     if (input.excludeCategories?.includes(p.category) && !named) return false
     const eGift = p.deliveryAreas.length === 0
     if (input.eGiftOnly && !eGift) return false
-    if (input.deliveryArea && !eGift && !p.deliveryAreas.includes(input.deliveryArea.toUpperCase())) return false
+    // Only the courier's areas get parcels, whatever the merchant lists (eval danang-egift-only: Tùng in Đà Nẵng
+    // was shown a puzzle and a phin set the slot step then couldn't deliver)
+    const area = input.deliveryArea?.toUpperCase()
+    if (area && !eGift && !(COURIER_AREAS.includes(area) && p.deliveryAreas.includes(area))) return false
     return true
   })
 

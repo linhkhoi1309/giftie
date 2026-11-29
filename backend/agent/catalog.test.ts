@@ -92,6 +92,15 @@ describe('named products', () => {
   })
 })
 
+describe('delivery area', () => {
+  it('gives Đà Nẵng e-gifts only: the courier serves HCM and HN', () => {
+    const r = searchProducts(catalog, { budgetMax: 300_000, deliveryArea: 'DN' })
+    expect(r.hits.length).toBeGreaterThan(0)
+    expect(r.hits.every((h) => h.product.deliveryAreas.length === 0)).toBe(true)
+    expect(searchProducts(catalog, { budgetMax: 300_000, deliveryArea: 'HN' }).hits.some((h) => h.product.deliveryAreas.length)).toBe(true)
+  })
+})
+
 describe('namedProducts', () => {
   it('finds the product the user names, with or without accents, and nothing for a vague ask', () => {
     expect(namedProducts(catalog, 'Mua máy massage cổ vai gáy tặng vợ').map((p) => p.id)).toEqual(['p-massager'])

@@ -242,11 +242,14 @@ const searchCatalog: Tool<SearchArgs> = {
       .filter(Boolean)
       .join(' · '),
   run: async (input, { userId, userMessage }) => {
-    // Nova sometimes drops recipientId (eval danang-egift-only showed parcels to Đà Nẵng): fall back to the one
-    // saved person the message names, so the delivery-area filter still applies
-    const recipient = input.recipientId
-      ? await repo.getRecipient(userId, input.recipientId)
-      : namedRecipient(await repo.listRecipients(userId), userMessage)
+    // Nova sometimes drops or guesses recipientId (eval danang-egift-only showed parcels to Đà Nẵng): fall back to
+    // the one saved person the id or the message names, so the delivery-area filter still applies
+    const recipient =
+      (input.recipientId ? await repo.getRecipient(userId, input.recipientId) : undefined) ??
+      (await (async () => {
+        const people = await repo.listRecipients(userId)
+        return namedRecipient(people, input.recipientId ?? '') ?? namedRecipient(people, userMessage)
+      })())
     const deliveryArea = input.deliveryArea ?? recipient?.deliveryArea
     const { hits, matched } = searchProducts(await loadCatalog(), { ...input, deliveryArea, query: userMessage })
     const flagged: string[] = []
