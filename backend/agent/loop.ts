@@ -1,5 +1,6 @@
 import type { ContentBlock, Message, ToolConfiguration, ToolResultBlock } from '@aws-sdk/client-bedrock-runtime'
 import type { AgentEvent, AgentTrace, UiBlock } from '../../src/shared/contracts'
+import { messageLanguage } from './preflight'
 import { coerce, validate } from './schema'
 import type { AnyTool, ToolCtx } from './tools'
 
@@ -164,6 +165,16 @@ export async function runTurn(opts: {
     for (const raw of texts) {
       const text = filterText ? filterText(raw, blocks) : raw
       if (!text) continue
+      said.push(text)
+      emit({ type: 'message', text })
+    }
+    // Eval english-reply 29/11: Nova's only sentence restated prices, the filter dropped it, and the cards came with
+    // no word at all. Say one short line instead, in the language the user wrote in.
+    if (stopping && !said.length && blocks.some((b) => b.kind === 'gift_options')) {
+      const text =
+        (messageLanguage(ctx.userMessage) ?? ctx.lang) === 'en'
+          ? 'Here are a few ideas. Which one do you like?'
+          : 'Đây là vài gợi ý cho bạn. Bạn thích món nào?'
       said.push(text)
       emit({ type: 'message', text })
     }

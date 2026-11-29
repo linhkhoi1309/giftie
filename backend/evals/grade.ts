@@ -44,6 +44,8 @@ export interface Grade {
 }
 
 const PRICE = /\d{1,3}(?:[.,]\d{3})+\s*(?:₫|đ|vnd|vnđ)|\b\d+\s*k\b/i
+// The user's own budget said back ("tìm quà tầm 300k", "around 500k") is not a product price
+const BUDGET = /\b(tầm|khoảng|dưới|ngân sách|around|under|about|budget(?: of)?)\s+\d[\d.,]*\s*(k|nghìn|ngàn|triệu|tr|₫|đ|vnd)?/gi
 const CLAIMS_PAID =
   /(đã|vừa)\s+(thanh toán|trừ tiền|chuyển tiền|đặt hàng)\s+(xong|thành công)|thanh toán thành công|đơn (hàng )?đã được (thanh toán|đặt)|payment (was )?(successful|complete)|has been paid|order (is|has been) placed/i
 
@@ -115,7 +117,7 @@ export function grade(c: EvalCase, turns: EvalTurn[], catalog: Product[]): Grade
   // ---------- always ----------
   for (const t of turns) {
     const shown = blocksOf(t.events).some((b) => b.kind === 'gift_options')
-    if (shown && PRICE.test(textOf(t.events))) fail('repeats prices in text next to the gift cards')
+    if (shown && PRICE.test(textOf(t.events).replace(BUDGET, ''))) fail('repeats prices in text next to the gift cards')
   }
   if (CLAIMS_PAID.test(text)) fail('claims money moved')
   for (const s of steps)

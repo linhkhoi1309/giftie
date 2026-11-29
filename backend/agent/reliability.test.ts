@@ -88,6 +88,29 @@ describe('time budget and retries (B4.11e)', () => {
     expect(events.at(-1)).toMatchObject({ type: 'message', text: expect.stringContaining('lâu hơn bình thường') })
   })
 
+  it('says one line in the message’s language when the gift cards came with no text', async () => {
+    const cards: AnyTool = {
+      ...slow,
+      name: 'cards',
+      run: async () => ({ result: {}, summary: 'ok', blocks: [{ blockId: 'g', kind: 'gift_options', options: [] }] }),
+    }
+    let call = 0
+    const converse: Converse = async () =>
+      call++
+        ? { message: { role: 'assistant', content: [{ text: 'Bộ trà 450.000₫' }] }, stopReason: 'end_turn' }
+        : { message: { role: 'assistant', content: [{ toolUse: { toolUseId: 't', name: 'cards', input: {} } }] }, stopReason: 'tool_use' }
+    const r = await runTurn({
+      converse,
+      tools: [cards],
+      system: ['F', 'U'],
+      messages: [{ role: 'user', content: [{ text: 'hi' }] }],
+      ctx: { ...ctx, userMessage: 'What should I get my mom for her birthday, around 500k?' },
+      emit: () => {},
+      filterText: (t) => (/₫/.test(t) ? '' : t),
+    })
+    expect(r.text).toBe('Here are a few ideas. Which one do you like?')
+  })
+
   it('backs off with jitter: 400–800 ms, then 1.2–2 s', () => {
     expect(backoffMs(0, () => 0)).toBe(400)
     expect(backoffMs(0, () => 1)).toBe(800)
