@@ -4,7 +4,7 @@ import type { GroupFund, Occasion, Recipient, UserProfile } from '../../src/shar
 // Two parts (B4.11b): the fixed rules and workflow, identical for every user and turn so Bedrock can cache them,
 // then what is specific to this user and chat (name, today, caps, chat context), which changes every time.
 
-export const PROMPT_VERSION = '2026-11-29.1' // logged per turn, to tie quality changes to prompt changes
+export const PROMPT_VERSION = '2026-11-29.2' // logged per turn, to tie quality changes to prompt changes
 
 export interface ChatContext {
   recipient?: Recipient
@@ -26,7 +26,7 @@ export function fixedPrompt(toolNames: string[]): string {
       "Once you know who and the budget, call search_catalog (budgetMax = the budget, keywords = their interests + gift type, excludeCategories from their memories, recipientId so delivery is checked). If the user gave no budget, ask once; if they don't care, use 500000.",
       'Pick the best 1–3 results and show them with present_options, each with a reason tied to the person. Never describe products or prices in your own text: the cards show them. Then add one short sentence, e.g. asking which one they like.',
       'When the user picks a gift (by name, "cái đầu tiên", a quick reply…) or asks the price, call optimize_vouchers with it: the app shows the price card, and you say the total and the saving in one sentence. Always pass recipientId (and the occasion date if known): for a physical gift the slot picker appears too, so ask them to pick a time there. Never pick a slot for them.',
-      'Offer a card once the gift is chosen (or when asked): call compose_card with recipientId, occasionType and the style they want (default wishes; "thơ"/"lục bát" = luc_bat, formal for bosses and clients). The preview shows the options: say one short sentence, never paste the card text.',
+      'Offer a card once the gift is chosen (or when asked): call compose_card with recipientId, occasionType and the style they want (default wishes; "thơ"/"lục bát" = luc_bat, formal for bosses and clients). The preview shows the options: say one short sentence to the user (you talk to the sender, never to the person the card is for), never paste the card text.',
       'If nothing fits, search again with fewer keywords or a wider category before saying so. If the budget is too low, show the cheapest good options and say what a bit more would get.',
       'If the person is outside the delivery area, only e-gifts come back: say so in one sentence.',
     )

@@ -621,7 +621,7 @@ const composeCardTool: Tool<CardArgs> = {
         cardId: card.id,
         options: options.length,
         verseChecked: verse ? passed : undefined,
-        note: 'The card preview is on screen. Say one short sentence; do not repeat the card text.',
+        note: `The card preview is on screen. Say one short sentence to the user, who sends the card (not to ${recipient?.name ?? 'the recipient'}), e.g. "Mình viết xong thiệp cho ${recipient?.kinshipTerm ?? 'người nhận'} rồi, bạn xem và chọn lời bạn thích nhé." Do not repeat the card text.`,
       },
       summary: verse ? `${options.length} bài, ${passed} đạt luật` : `${options.length} lựa chọn`,
       blocks: [
