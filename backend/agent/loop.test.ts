@@ -165,6 +165,26 @@ describe('runTurn', () => {
     expect(choices).toEqual([undefined, 'refused', undefined, undefined])
   })
 
+  it('sends a second, different reminder when the first one leads to another gap, never the same one twice', async () => {
+    const model = scripted([
+      { role: 'assistant', content: [{ text: 'Nhóm gồm những ai?' }] }, // held back: no search yet
+      toolCall('echo', { n: 1 }), // forced search
+      { role: 'assistant', content: [{ text: '1. Bộ trà 420k…' }] }, // held back: products in text
+      { role: 'assistant', content: [{ text: 'Bạn thích món nào?' }] }, // shown: no third reminder
+    ])
+    const r = await runTurn({
+      converse: model,
+      tools: [echo],
+      system: 's',
+      messages: [{ role: 'user', content: [{ text: 'hi' }] }],
+      ctx,
+      emit: () => {},
+      nudge: ({ toolsUsed }) => (toolsUsed.includes('echo') ? 'show cards' : { text: 'search first', tool: 'echo' }),
+    })
+    expect(r.text).toBe('Bạn thích món nào?')
+    expect(model.calls).toHaveLength(4)
+  })
+
   it('gives up politely after the step cap', async () => {
     const model = scripted(Array.from({ length: 20 }, (_, i) => toolCall('echo', { n: i }, `t${i}`)))
     const { r } = await run(model)

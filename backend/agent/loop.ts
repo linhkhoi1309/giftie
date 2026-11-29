@@ -97,7 +97,9 @@ export async function runTurn(opts: {
 }): Promise<TurnResult> {
   const { converse, tools, system, messages, ctx, emit, now = Date.now, nudge, filterText, deadline } = opts
   const toolsUsed: string[] = []
-  let nudged = false
+  // Up to two different reminders per turn: a forced search can need a second one to show the cards (eval
+  // new-group-fund), but the same reminder is never sent twice
+  const nudgesSent: string[] = []
   const config = toolConfig(tools)
   const said: string[] = []
   const blocks: UiBlock[] = []
@@ -150,10 +152,10 @@ export async function runTurn(opts: {
     const uses = (message.content ?? []).flatMap((b) => (b.toolUse ? [b.toolUse] : []))
     const stopping = stopReason !== 'tool_use' || !uses.length
 
-    const reminder = stopping && !nudged && call < MAX_MODEL_CALLS - 1 ? nudge?.({ toolsUsed, blocks }) : undefined
-    if (reminder) {
-      nudged = true
-      const { text, tool } = typeof reminder === 'string' ? { text: reminder, tool: undefined } : reminder
+    const reminder = stopping && nudgesSent.length < 2 && call < MAX_MODEL_CALLS - 1 ? nudge?.({ toolsUsed, blocks }) : undefined
+    const { text, tool } = typeof reminder === 'string' ? { text: reminder, tool: undefined } : (reminder ?? {})
+    if (text && !nudgesSent.includes(text)) {
+      nudgesSent.push(text)
       messages.push({ role: 'user', content: [{ text }] })
       if (tool && tools.some((t) => t.name === tool)) forceTool = tool
       continue // the held-back text is never shown; the corrected reply is
