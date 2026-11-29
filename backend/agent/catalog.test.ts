@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { INJECTION_PRODUCT_ID, catalog } from '../seed/catalog'
-import { REDACTED, fold, sanitizeText, searchProducts } from './catalog'
+import { REDACTED, fold, namedProducts, sanitizeText, searchProducts } from './catalog'
 
 const ids = (r: ReturnType<typeof searchProducts>) => r.hits.map((h) => h.product.id)
 
@@ -89,5 +89,13 @@ describe('named products', () => {
     const r = searchProducts(catalog, { budgetMax: 1_500_000, keywords: ['massage'], query: 'Mua máy massage cổ vai gáy tặng vợ' })
     expect(r.hits[0].product.id).toBe('p-massager') // 3.2M
     expect(r.hits.slice(1).every((h) => h.product.price <= 1_500_000)).toBe(true)
+  })
+})
+
+describe('namedProducts', () => {
+  it('finds the product the user names, with or without accents, and nothing for a vague ask', () => {
+    expect(namedProducts(catalog, 'Mua máy massage cổ vai gáy tặng vợ').map((p) => p.id)).toEqual(['p-massager'])
+    expect(namedProducts(catalog, 'mua may massage co vai gay').map((p) => p.id)).toEqual(['p-massager'])
+    expect(namedProducts(catalog, 'Lấy máy massage đó')).toEqual([])
   })
 })

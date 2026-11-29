@@ -27,7 +27,7 @@ import * as repo from '../shared/repo'
 import { COURIER_AREAS, findSlot, slotFromText, slotsFor } from '../shared/slots'
 import { buildPendingOrder, buildTransferOrder, capCheck, cartFromCatalog, orderFingerprint, quoteOrder, type StoredOrder } from '../shared/orders'
 import { optimizeVouchers, type Cart } from '../shared/vouchers'
-import { CATEGORIES, fold, loadCatalog, sanitizeText, searchProducts } from './catalog'
+import { CATEGORIES, fold, loadCatalog, namedProducts, sanitizeText, searchProducts } from './catalog'
 import type { ObjectSchema } from './schema'
 
 // Agent tools (PLAN.md §6). Each tool declares its input schema (sent to Bedrock and validated before running),
@@ -311,14 +311,21 @@ const presentOptions: Tool<PresentArgs> = {
   },
   label: (lang) => vi(lang, 'Chọn 3 gợi ý tốt nhất', 'Picking the best 3'),
   summarize: (i) => i.options.map((o) => o.productId).join(', '),
-  run: async ({ options, suggestions }) => {
+  run: async ({ options: picked, suggestions }, { lang, userMessage }) => {
     const catalog = await loadCatalog()
-    const unknown = options.filter((o) => !catalog.some((p) => p.id === o.productId)).map((o) => o.productId)
-    if (unknown.length || !options.length)
+    const unknown = picked.filter((o) => !catalog.some((p) => p.id === o.productId)).map((o) => o.productId)
+    if (unknown.length || !picked.length)
       return {
         result: { error: `Unknown productIds: ${unknown.join(', ') || 'none given'}. Use ids from search_catalog.` },
         summary: 'unknown products',
       }
+    // The gift the user asked for by name is always a card, even over their budget or caps: the approval card shows
+    // the cap and the app blocks that payment (eval over-cap-blocked 29/11: Nova showed only a cheaper voucher)
+    const asked = namedProducts(catalog, userMessage).filter((p) => !picked.some((o) => o.productId === p.id))
+    const options = [
+      ...asked.map((p) => ({ productId: p.id, why: vi(lang, 'Món bạn hỏi', 'The one you asked for') })),
+      ...picked,
+    ].slice(0, 3)
     // Name, merchant and price always come from the catalog, never from the model
     const gifts: GiftOption[] = options.map(({ productId, why }) => {
       const p = catalog.find((x) => x.id === productId)!

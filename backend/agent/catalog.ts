@@ -68,6 +68,12 @@ export interface SearchInput {
 
 const MIN_RESULTS = 6
 
+// Products the user asked for by their catalog name ("Mua máy massage cổ vai gáy tặng vợ")
+export const namedProducts = (products: Product[], message: string): Product[] => {
+  const text = fold(message)
+  return text ? products.filter((p) => fold(p.name).length > 6 && text.includes(fold(p.name))) : []
+}
+
 export interface SearchHit {
   product: Product
   score: number
@@ -77,8 +83,8 @@ export function searchProducts(products: Product[], input: SearchInput): { hits:
   const terms = (input.keywords ?? []).map(fold).filter(Boolean)
   const words = [...new Set(terms.flatMap((t) => t.split(/\s+/)).filter((w) => w.length > 1))]
   const target = input.budgetMax * 0.8
-  const query = input.query ? fold(input.query) : ''
-  const isNamed = (p: Product) => !!query && fold(p.name).length > 6 && query.includes(fold(p.name))
+  const named = new Set(namedProducts(products, input.query ?? '').map((p) => p.id))
+  const isNamed = (p: Product) => named.has(p.id)
 
   const eligible = products.filter((p) => {
     // A product the user named ("Hộp quà doanh nhân cao cấp") is never hidden by the budget or an excluded category:
