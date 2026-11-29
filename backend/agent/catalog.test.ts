@@ -101,6 +101,18 @@ describe('delivery area', () => {
   })
 })
 
+describe('e-gift cards and categories', () => {
+  it('finds the coffee card when only e-gifts qualify, whatever category Nova guessed', () => {
+    const coffee = { budgetMax: 400_000, keywords: ['thẻ cà phê'], categories: ['tea_coffee' as const] }
+    expect(ids(searchProducts(catalog, { ...coffee, eGiftOnly: true }))[0]).toBe('p-egift-coffee')
+    expect(ids(searchProducts(catalog, { ...coffee, deliveryArea: 'DN' }))[0]).toBe('p-egift-coffee')
+  })
+
+  it('drops a category guess that leaves nothing rather than show no gifts', () => {
+    expect(ids(searchProducts(catalog, { budgetMax: 300_000, categories: ['no-such-category' as never] })).length).toBeGreaterThan(0)
+  })
+})
+
 describe('namedProducts', () => {
   it('finds the product the user names, with or without accents, and nothing for a vague ask', () => {
     expect(namedProducts(catalog, 'Mua máy massage cổ vai gáy tặng vợ').map((p) => p.id)).toEqual(['p-massager'])
