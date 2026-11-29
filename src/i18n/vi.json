@@ -34,7 +34,7 @@
     "budgetSplit": "đã chi {{spent}} · dự kiến {{projected}}",
     "budgetOccasions": "{{count}} dịp sắp tới",
     "budgetHeaviest": "nhiều nhất: {{title}} (~{{amount}})",
-    "budgetOver": "Dự kiến vượt ngân sách quà tháng {{amount}}",
+    "budgetOver": "Dự kiến chi vượt ngân sách quà tháng khoảng {{amount}}",
     "budgetOk": "Vẫn trong ngân sách, còn dư khoảng {{amount}}",
     "budgetPlan": "Lên kế hoạch trong ngân sách",
     "budgetPrompt": "Giúp mình lên kế hoạch quà cho các dịp 30 ngày tới mà không vượt ngân sách",
@@ -42,7 +42,8 @@
     "actionPlan": "Lên kế hoạch quà",
     "actionGroup": "Góp quà nhóm",
     "recent": "Gần đây",
-    "actionLink": "Kiểm tra link"
+    "actionLink": "Kiểm tra link",
+    "actionTeam": "Quà nhân viên"
   },
   "settings": {
     "language": "Ngôn ngữ",
@@ -161,7 +162,15 @@
       "not-allowed": "Hãy cho phép trình duyệt dùng micro để nói với Giftie.",
       "no-speech": "Mình chưa nghe thấy gì. Thử nói lại nhé.",
       "other": "Không nhận được giọng nói. Bạn gõ giúp mình nhé."
-    }
+    },
+    "budgetChip1": "Tầm 300k",
+    "budgetChip2": "Tầm 500k",
+    "budgetChip3": "Tầm 1 triệu",
+    "budgetChip4": "Không giới hạn",
+    "cardChip1": "Viết thiệp lục bát",
+    "cardChip2": "Viết lời chúc ngắn",
+    "cardChip3": "Không cần thiệp",
+    "pickSlotAgain": "Còn bước chọn giờ giao, rồi Giftie tạo đơn để bạn duyệt"
   },
   "people": {
     "title": "Người thân",
@@ -476,7 +485,9 @@
     "error": {
       "invalid": "Nhập tên và số tiền từ 10.000₫ nhé.",
       "not_collecting": "Quỹ không còn nhận góp.",
-      "unknown": "Chưa góp được. Thử lại nhé."
+      "unknown": "Chưa góp được. Thử lại nhé.",
+      "name_taken": "Tên này là của người tạo quỹ. Bạn nhập tên của mình nhé.",
+      "not_approved": "Người tạo quỹ chưa duyệt kế hoạch quà, bạn quay lại sau nhé."
     },
     "wishAdded": "Lời chúc của bạn đã được thêm vào thiệp chung gửi {{name}}."
   },

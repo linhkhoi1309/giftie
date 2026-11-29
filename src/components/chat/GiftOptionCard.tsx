@@ -1,14 +1,33 @@
 import { useTranslation } from 'react-i18next'
 import { formatVnd } from '../../lib/format'
-import type { GiftOption } from '../../shared/contracts'
+import type { GiftOption, ProductCategory } from '../../shared/contracts'
+
+// Card art per category while the demo catalog has no product photos: an emoji on its own soft colour, so three
+// suggestions side by side look different at a glance
+const CATEGORY_ART: Record<ProductCategory, { emoji: string; from: string; to: string }> = {
+  flowers: { emoji: '💐', from: '#fde2ec', to: '#fff1f5' },
+  cakes: { emoji: '🎂', from: '#fde7d6', to: '#fff6ee' },
+  tea_coffee: { emoji: '🍵', from: '#e3f1dc', to: '#f6fbf2' },
+  plants: { emoji: '🪴', from: '#dcefe4', to: '#f2faf5' },
+  cosmetics: { emoji: '💄', from: '#f8e1f0', to: '#fdf2f9' },
+  gadgets: { emoji: '🎧', from: '#e1e8f8', to: '#f3f6fd' },
+  experiences: { emoji: '🎟️', from: '#ede3f8', to: '#f8f3fd' },
+  egift: { emoji: '🎫', from: '#fff1cc', to: '#fffaeb' },
+  fashion: { emoji: '🧣', from: '#f9e3dc', to: '#fdf4f0' },
+  toys: { emoji: '🧸', from: '#fbecd2', to: '#fff8ec' },
+}
 
 function Thumb({ option }: { option: GiftOption }) {
   if (option.imageUrl)
     return <img src={option.imageUrl} alt="" loading="lazy" className="h-32 w-full rounded-t-[var(--radius-card)] object-cover" />
-  // No photo yet (seed catalog in progress): a soft gift tile keeps the layout stable.
+  const art = option.category ? CATEGORY_ART[option.category] : undefined
   return (
-    <div className="grid h-32 place-items-center rounded-t-[var(--radius-card)] bg-gradient-to-br from-brand-soft to-[#fde7d6] text-4xl" aria-hidden>
-      🎁
+    <div
+      className="grid h-32 place-items-center rounded-t-[var(--radius-card)] text-5xl"
+      style={{ background: `linear-gradient(135deg, ${art?.from ?? '#fde2ec'}, ${art?.to ?? '#fde7d6'})` }}
+      aria-hidden
+    >
+      {art?.emoji ?? '🎁'}
     </div>
   )
 }

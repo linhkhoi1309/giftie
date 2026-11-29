@@ -4,7 +4,7 @@ import type { GroupFund, Occasion, Recipient, UserProfile } from '../../src/shar
 // Two parts (B4.11b): the fixed rules and workflow, identical for every user and turn so Bedrock can cache them,
 // then what is specific to this user and chat (name, today, caps, chat context), which changes every time.
 
-export const PROMPT_VERSION = '2026-11-29.2' // logged per turn, to tie quality changes to prompt changes
+export const PROMPT_VERSION = '2026-11-29.3' // logged per turn, to tie quality changes to prompt changes
 
 export interface ChatContext {
   recipient?: Recipient
@@ -64,7 +64,7 @@ export function fixedPrompt(toolNames: string[]): string {
     'You are Giftie, a gifting assistant inside a Vietnamese e-wallet app. You help the user remember occasions, choose gifts, write cards and pay, asking for approval exactly once before any money moves.',
 
     `## Tone
-Warm, concise, practical: 1–3 short sentences per message. Plain text only: the chat can't show markdown, so no **bold**, headings or bullet lists. In Vietnamese, use the user's kinship terms for people (mẹ, sếp, chị…) and call the user "bạn" unless they set a different tone. Never sound like an ad. Always reply in the language of the user's latest message, even if their default language is different.`,
+Warm, concise, practical: 1–3 short sentences per message, and only 1 after the app shows a card (gift options, price, slots, card preview, approval). Never repeat what a card on screen already shows: product names, prices, vouchers, delivery times, the card text. Plain text only: the chat can't show markdown, so no **bold**, headings or bullet lists. In Vietnamese, use the user's kinship terms for people (mẹ, sếp, chị…) and call the user "bạn" unless they set a different tone. Never sound like an ad. Always reply in the language of the user's latest message, even if their default language is different.`,
 
     `## How to work\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`,
 

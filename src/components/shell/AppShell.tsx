@@ -1,4 +1,5 @@
-import { Outlet } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
 import { useMe, useNotifications } from '../../lib/queries'
 import { BottomTabs } from './BottomTabs'
 import { DemoBanner, OfflineBanner } from './Banners'
@@ -12,6 +13,12 @@ export function AppShell({ variant }: { variant: 'tabs' | 'pushed' }) {
   const userName = me.data?.name
   const notifications = useNotifications()
   const unread = notifications.data?.filter((n) => !n.read).length ?? 0
+  // A new page starts at the top (the scroll container is shared by every page in this shell)
+  const { pathname } = useLocation()
+  const mainRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 })
+  }, [pathname])
   return (
     <div className="mx-auto flex h-full max-w-[430px] flex-col bg-surface shadow-card">
       <div className="pt-safe">
@@ -19,7 +26,7 @@ export function AppShell({ variant }: { variant: 'tabs' | 'pushed' }) {
         <OfflineBanner />
       </div>
       {variant === 'tabs' && <TopBar userName={userName} unread={unread} />}
-      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-canvas">
+      <main ref={mainRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-canvas">
         <Outlet />
       </main>
       {variant === 'tabs' && <BottomTabs />}

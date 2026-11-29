@@ -30,7 +30,7 @@ export default function CalendarPage() {
   const recipients = useRecipients()
   const occasions = useOccasions()
   const daysLeft = useDaysLeftLabel()
-  const [offset, setOffset] = useState(0) // months from today's month
+  const [chosenOffset, setOffset] = useState<number | null>(null) // months from today's month; null = automatic
   const [selected, setSelected] = useState<string | null>(null)
   const [addOpen, setAddOpen] = useState(false)
 
@@ -40,6 +40,13 @@ export default function CalendarPage() {
 
   const today = me.data.today
   const base = parseDate(today)
+  // Late in a month with nothing left in it (29/11: only the past 20/11), open on next month, where the user's
+  // occasions are, instead of an empty-looking page (usability test 29/11)
+  const anyLeftThisMonth = [...occasions.data, ...holidays].some((o) => {
+    const d = dateInMonth(o.date, o.recurring, base.getFullYear(), base.getMonth())
+    return !!d && d >= today
+  })
+  const offset = chosenOffset ?? (anyLeftThisMonth ? 0 : 1)
   const view = new Date(base.getFullYear(), base.getMonth() + offset, 1)
   const year = view.getFullYear()
   const month = view.getMonth()

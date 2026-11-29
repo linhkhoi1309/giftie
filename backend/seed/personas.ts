@@ -322,7 +322,7 @@ function khoi(c: Clock, today: string): Persona {
       id: 'card-demo',
       templateId: 'birthday-corners',
       message:
-        'Hôm nay tuổi mới sang trang\nGửi mẹ lời chúc rộn ràng yêu thương\nMong mẹ vui khoẻ an khương\nNgày ngày hạnh phúc, con đường thênh thang',
+        'Hôm nay tuổi mới sang trang\nGửi mẹ lời chúc rộn ràng yêu thương\nLòng mẹ như nắng quê hương\nNgày ngày hạnh phúc, con đường thênh thang',
       style: 'luc_bat',
       mode: 'ai',
       language: 'vi',

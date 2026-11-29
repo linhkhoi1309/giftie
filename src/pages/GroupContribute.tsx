@@ -104,16 +104,26 @@ export default function GroupContributePage() {
           size="lg"
         />
         <div className="flex flex-wrap gap-1.5">
-          {contributions.map((c, i) => (
-            <span
-              key={i}
-              className={`rounded-full px-2.5 py-1 text-xs ${
-                c.status === 'paid' ? 'bg-success-soft font-medium text-success' : 'bg-canvas text-muted'
-              }`}
-            >
-              {c.status === 'paid' ? '✓' : '◌'} {c.name}
-            </span>
-          ))}
+          {/* Not paid yet: tap your own name to fill the form */}
+          {contributions.map((c, i) =>
+            c.status === 'paid' ? (
+              <span key={i} className="rounded-full bg-success-soft px-2.5 py-1 text-xs font-medium text-success">
+                ✓ {c.name}
+              </span>
+            ) : (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setName(c.name)}
+                aria-pressed={name === c.name}
+                className={`rounded-full px-2.5 py-1 text-xs ${
+                  name === c.name ? 'bg-brand text-white' : 'bg-canvas text-muted hover:bg-brand-soft'
+                }`}
+              >
+                ◌ {c.name}
+              </button>
+            ),
+          )}
         </div>
       </section>
 

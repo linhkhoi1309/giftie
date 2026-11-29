@@ -6,7 +6,7 @@ import { features } from '../features'
 import { formatVnd, formatVndShort, lowerFirst } from '../lib/format'
 import { orderTitle } from '../lib/orders'
 import { upcomingHolidays } from '../lib/holidays'
-import { occasionIcon, upcoming, useBudgetInsight, useMe, useOccasions, useOrders, useRecipients } from '../lib/queries'
+import { occasionIcon, upcoming, useBudgetInsight, useEmployees, useMe, useOccasions, useOrders, useRecipients } from '../lib/queries'
 import { askLink, planGiftLink } from '../lib/links'
 import { useDaysLeftLabel } from '../lib/useDaysLeftLabel'
 
@@ -205,6 +205,8 @@ function BudgetWidget() {
 
 function QuickActions() {
   const { t } = useTranslation()
+  // Company accounts (Lan) get the B2B dashboard here too: in Settings alone judges didn't find it (usability test)
+  const employees = useEmployees(features.teamDashboard)
   const actions = [
     { to: '/agent', icon: '🎁', label: t('home.actionPlan') },
     ...(features.groupGifting
@@ -212,11 +214,12 @@ function QuickActions() {
       : []),
     { to: '/people', icon: '💞', label: t('people.title') },
     ...(features.linkChecker ? [{ to: '/check-link', icon: '🔗', label: t('home.actionLink') }] : []),
+    ...(employees.data?.length ? [{ to: '/team', icon: '🏢', label: t('home.actionTeam') }] : []),
   ]
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle>{t('home.quickActions')}</SectionTitle>
-      <div className={`grid gap-2 ${actions.length > 3 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+      <div className={`grid gap-2 ${actions.length > 4 ? 'grid-cols-5' : actions.length > 3 ? 'grid-cols-4' : 'grid-cols-3'}`}>
         {actions.map((a) => (
           <Link
             key={a.label}

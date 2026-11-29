@@ -400,8 +400,9 @@ export const routes: Routes = {
   },
 
   'POST /demo/reset': async ({ user }) => {
+    const { onboarded } = await repo.getStoredProfile(user.userId)
     await resetUser(user.userId)
-    return repo.getProfile(user.userId)
+    return onboarded ? repo.updateProfile(user.userId, { onboarded: true }) : repo.getProfile(user.userId)
   },
 }
 

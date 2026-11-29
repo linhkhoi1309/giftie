@@ -12,7 +12,7 @@ const VI: Record<CardStyle, string[]> = {
     'Cảm ơn {k} vì đã luôn ở bên {self}. Chúc {k} một ngày sinh nhật thật ấm áp và bình an.',
   ],
   luc_bat: [
-    'Hôm nay tuổi mới sang trang\nGửi {k} lời chúc rộn ràng yêu thương\nMong {k} vui khoẻ an khương\nNgày ngày hạnh phúc, con đường thênh thang',
+    'Hôm nay tuổi mới sang trang\nGửi {k} lời chúc rộn ràng yêu thương\nLòng {k} như nắng quê hương\nNgày ngày hạnh phúc, con đường thênh thang',
     'Tuổi mới thêm một mùa xuân\nChúc {k} vui khoẻ, muôn phần bình an\nNụ cười rạng rỡ hân hoan\nBao điều may mắn chứa chan tình nồng',
     'Bao năm vất vả vì nhau\nHôm nay {self} chúc trước sau vẹn tròn\nChúc {k} khoẻ mãi không mòn\nNiềm vui đầy ắp như còn tuổi xuân',
   ],

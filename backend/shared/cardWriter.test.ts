@@ -3,7 +3,7 @@ import type { Generate } from './bedrock'
 import { cleanCardText, composeCard } from './cardWriter'
 
 const GOOD = [
-  'Hôm nay tuổi mới sang trang\nGửi mẹ lời chúc rộn ràng yêu thương\nMong mẹ vui khoẻ an khương\nNgày ngày hạnh phúc, con đường thênh thang',
+  'Hôm nay tuổi mới sang trang\nGửi mẹ lời chúc rộn ràng yêu thương\nLòng mẹ như nắng quê hương\nNgày ngày hạnh phúc, con đường thênh thang',
   'Tuổi mới thêm một mùa xuân\nChúc mẹ vui khoẻ, muôn phần bình an\nNụ cười rạng rỡ hân hoan\nBao điều may mắn chứa chan tình nồng',
 ]
 const BAD = 'Chúc mẹ luôn mạnh khoẻ nhé mẹ\nCon thương mẹ nhiều lắm luôn luôn'

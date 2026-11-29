@@ -52,6 +52,7 @@ export interface GiftOption {
   imageUrl: string
   why: string // one line, e.g. "Mẹ thích trà sen"
   eGift?: boolean // delivered as a code, not a parcel
+  category?: ProductCategory // picks the card art while the catalog has no photos
 }
 
 export interface PriceLine {

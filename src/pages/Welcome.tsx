@@ -79,14 +79,16 @@ export default function WelcomePage() {
 
   return (
     <div className="flex flex-1 flex-col bg-gradient-to-b from-brand-soft to-canvas">
-      <div className="flex justify-end p-3">
-        <button
-          type="button"
-          onClick={() => finish.mutate()}
-          className="rounded-full px-3 py-1.5 text-sm font-semibold text-muted hover:bg-surface"
-        >
-          {t('welcome.skip')}
-        </button>
+      <div className="flex min-h-[60px] justify-end p-3">
+        {!last && (
+          <button
+            type="button"
+            onClick={() => finish.mutate()}
+            className="rounded-full px-3 py-1.5 text-sm font-semibold text-muted hover:bg-surface"
+          >
+            {t('welcome.skip')}
+          </button>
+        )}
       </div>
 
       <div

@@ -42,7 +42,8 @@
     "actionPlan": "Plan a gift",
     "actionGroup": "Group gift",
     "recent": "Recent",
-    "actionLink": "Check a link"
+    "actionLink": "Check a link",
+    "actionTeam": "Team gifts"
   },
   "settings": {
     "language": "Language",
@@ -161,7 +162,15 @@
       "not-allowed": "Allow microphone access to talk to Giftie.",
       "no-speech": "I didn't hear anything. Try again.",
       "other": "Couldn't get your voice. Please type instead."
-    }
+    },
+    "budgetChip1": "Around 300k",
+    "budgetChip2": "Around 500k",
+    "budgetChip3": "Around 1 million",
+    "budgetChip4": "No limit",
+    "cardChip1": "Write a lục bát card",
+    "cardChip2": "Write a short wish",
+    "cardChip3": "No card",
+    "pickSlotAgain": "One step left: pick a delivery time, then Giftie makes the order for you to approve"
   },
   "people": {
     "title": "Your people",
@@ -476,7 +485,9 @@
     "error": {
       "invalid": "Enter your name and at least 10,000₫.",
       "not_collecting": "This fund is no longer collecting.",
-      "unknown": "Couldn't chip in. Please try again."
+      "unknown": "Couldn't chip in. Please try again.",
+      "name_taken": "That name belongs to the organizer. Please use your own name.",
+      "not_approved": "The organizer has not approved the gift plan yet. Please come back later."
     },
     "wishAdded": "Your wish was added to the group card for {{name}}."
   },

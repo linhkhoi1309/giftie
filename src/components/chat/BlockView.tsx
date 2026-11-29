@@ -12,7 +12,17 @@ import { WarningCard } from './WarningCard'
 
 // Renders one agent `ui` block. Every kind in the contract has a component; an unknown kind (a newer backend)
 // falls through to a neutral placeholder so it never breaks the chat.
-export function BlockView({ block, disabled, onSend }: { block: UiBlock; disabled?: boolean; onSend: (text: string) => void }) {
+export function BlockView({
+  block,
+  disabled,
+  hideTransfer,
+  onSend,
+}: {
+  block: UiBlock
+  disabled?: boolean
+  hideTransfer?: boolean // a gift is being bought in this chat: "send money with it" would only confuse
+  onSend: (text: string) => void
+}) {
   const { t } = useTranslation()
   switch (block.kind) {
     case 'gift_options':
@@ -20,7 +30,7 @@ export function BlockView({ block, disabled, onSend }: { block: UiBlock; disable
     case 'price_breakdown':
       return <PriceBreakdown lines={block.lines} total={block.total} saved={block.saved} />
     case 'card_preview':
-      return <CardPreview block={block} onSend={disabled ? undefined : onSend} />
+      return <CardPreview block={block} onSend={disabled || hideTransfer ? undefined : onSend} />
     case 'slot_picker':
       return <SlotPicker slots={block.slots} disabled={disabled} onSend={onSend} />
     case 'approval':

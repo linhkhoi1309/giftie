@@ -93,8 +93,11 @@ export default function InboxPage() {
   const today = me.data?.today ?? toIsoDate(new Date(now))
   const yesterday = toIsoDate(new Date(new Date(`${today}T12:00:00`).getTime() - 86_400_000))
   const groups: { label: string; items: Notification[] }[] = []
+  // Notifications carry real instants; the time machine shifts "today", so shift them the same way (a reminder fired
+  // by a jump landed under "Earlier" in the usability test)
+  const shift = (me.data?.timeOffsetDays ?? 0) * 86_400_000
   for (const n of list.data) {
-    const day = toIsoDate(new Date(n.createdAt))
+    const day = toIsoDate(new Date(new Date(n.createdAt).getTime() + shift))
     const label = day === today ? t('inbox.today') : day === yesterday ? t('inbox.yesterday') : t('inbox.earlier')
     const g = groups.find((x) => x.label === label)
     if (g) g.items.push(n)

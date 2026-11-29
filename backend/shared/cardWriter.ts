@@ -46,10 +46,10 @@ Rhymes, counting syllables in each line:
 - line 2 syllable 8 rhymes with line 3 syllable 6
 - line 3 syllable 6 rhymes with line 4 syllable 6
 - every rhyming syllable and the last syllable of lines 2 and 4 must be thanh bằng: no tone mark, or the grave accent (à, ề…), never sắc/hỏi/ngã/nặng
-Example (6/8/6/8, rhymes trang–ràng, thương–khương–đường):
+Example (6/8/6/8, rhymes trang–ràng, thương–hương–đường):
 Hôm nay tuổi mới sang trang
 Gửi mẹ lời chúc rộn ràng yêu thương
-Mong mẹ vui khoẻ an khương
+Lòng mẹ như nắng quê hương
 Ngày ngày hạnh phúc, con đường thênh thang`,
   verse_4: 'a thơ 4 chữ poem: exactly 4 lines of exactly 4 syllables (words) each, lines 2 and 4 rhyming',
   verse_5: 'a thơ 5 chữ poem: exactly 4 lines of exactly 5 syllables (words) each, lines 2 and 4 rhyming',
