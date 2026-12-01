@@ -17,6 +17,9 @@ export const useOrder = (id: string) =>
 export const useOrders = () => useQuery({ queryKey: ['orders'], queryFn: () => api('GET /orders') })
 export const useLedger = () => useQuery({ queryKey: ['ledger'], queryFn: () => api('GET /ledger') })
 export const useVouchers = () => useQuery({ queryKey: ['vouchers'], queryFn: () => api('GET /vouchers') })
+// Admin dashboard: every account, read on request (backend/shared/admin.ts), so not refetched on every focus
+export const useAdminOverview = (enabled: boolean) =>
+  useQuery({ queryKey: ['admin', 'overview'], queryFn: () => api('GET /admin/overview'), enabled, staleTime: 30_000 })
 export const useEmployees = (enabled = true) =>
   useQuery({ queryKey: ['team', 'employees'], queryFn: () => api('GET /team/employees'), enabled })
 export const useFunds = () => useQuery({ queryKey: ['funds'], queryFn: () => api('GET /funds') })

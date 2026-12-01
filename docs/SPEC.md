@@ -390,6 +390,12 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
 - **Never blocks payment:** the payment has already committed. The result is stored on the order as `email: {to, status: sent | failed | not_configured, at}`.
 - **Order detail:** "Emailed the card link to …" when sent. Otherwise a "Send by email" button opens the sender's own mail app with the address, subject and card link filled in. Without an address, a link to add one.
 
+### 5.22 Admin dashboard ✅ (view only)
+- **Who:** accounts in the Cognito group `admin`, managed with `bash infra/admin.sh <email>` / `--remove <email>` / `--list` from CloudShell. The API reads the group from the access token (`cognito:groups`), so a change takes effect at the next sign-in. `GET /me` returns `isAdmin`; Settings shows "Quản trị" only then. Everyone else gets 403 from the API.
+- **Page `/admin`:** summary tiles (accounts, new in 7 days, paid in 7 days, open funds, chats in 7 days, wallets total); the cross-account money check (`checkMoney` on every account); a users table (demo or self-signed-up, wallet, spent this month, orders, last chat); the 20 most recent orders; orders by status; funds by status with those due in 3 days; agent use over 7 days (chats, people, tool steps and average time, safety-check steps, top tools) and a link to the CloudWatch dashboard for errors and alarms.
+- **View only:** no actions that change data.
+- **How it reads:** `GET /admin/overview` scans the table for profiles, then one Query per account (`backend/shared/admin.ts`), on every request. Fine at demo size (capped at 500 accounts, flagged when cut). A real deployment would keep an account index and running counters instead.
+
 ---
 
 ## 6. Data, API and jobs
@@ -434,6 +440,7 @@ Every route needs a Cognito token except `/health`, `/public/*` and `/momo/ipn`.
 | Safety | `POST /link-check` |
 | Team | `GET /team/employees` |
 | Demo | `POST /demo/time`, `POST /demo/reset` |
+| Admin | `GET /admin/overview` (admin group only) |
 
 The agent is a separate URL (`VITE_AGENT_URL`, §4.1).
 

@@ -18,6 +18,8 @@ import { composeCard } from '../shared/cardWriter'
 import { ConditionFailed, deleteItem, newId, updateItem } from '../shared/db'
 import * as funds from '../shared/funds'
 import { HttpError, notFound } from '../shared/http'
+import { adminOverview } from '../shared/admin'
+import { isAdmin, type AuthUser } from '../shared/auth'
 import { isEmail } from '../shared/email'
 import { budgetInsight } from '../shared/insights'
 import { checkLinkSafety } from '../shared/linkSafety'
@@ -85,7 +87,11 @@ async function ensureAccount(userId: string, name?: string) {
   if (!(await repo.findStoredProfile(userId))) await resetUser(userId, new Date(), name)
 }
 
-const withPinSet = async (userId: string, p: UserProfile): Promise<UserProfile> => ({ ...p, pinSet: await hasPin(userId) })
+const withPinSet = async (user: AuthUser, p: UserProfile): Promise<UserProfile> => ({
+  ...p,
+  pinSet: await hasPin(user.userId),
+  isAdmin: isAdmin(user) || undefined,
+})
 
 async function recipientOr404(userId: string, id: string) {
   const r = await repo.getRecipient(userId, id)
@@ -109,7 +115,7 @@ export const routes: Routes = {
   // A self-signed-up user's first call opens their account: demo wallet, vouchers, welcome note (seed/personas.ts)
   'GET /me': async ({ user }) => {
     await ensureAccount(user.userId)
-    return withPinSet(user.userId, await repo.getProfile(user.userId))
+    return withPinSet(user, await repo.getProfile(user.userId))
   },
 
   'PATCH /me': async ({ user, body }) => {
@@ -132,7 +138,7 @@ export const routes: Routes = {
       (changes.txnCap !== undefined && changes.txnCap > current.txnCap) ||
       (changes.monthlyCap !== undefined && changes.monthlyCap > current.monthlyCap)
     if (raising) await checkPin(user.userId, b.pin)
-    return withPinSet(user.userId, await repo.updateProfile(user.userId, changes))
+    return withPinSet(user, await repo.updateProfile(user.userId, changes))
   },
 
   // Create the payment PIN (onboarding), or change it with the current one (Settings)
@@ -140,7 +146,7 @@ export const routes: Routes = {
     const b = v.obj(body)
     await ensureAccount(user.userId)
     await setPin(user.userId, b.pin, b.currentPin)
-    return withPinSet(user.userId, await repo.getProfile(user.userId))
+    return withPinSet(user, await repo.getProfile(user.userId))
   },
 
   'GET /ledger': ({ user }) => repo.listLedger(user.userId),
@@ -436,6 +442,12 @@ export const routes: Routes = {
   },
 
   // ---------- B2B dashboard (B4.10) ----------
+  // Admin dashboard, view only (shared/admin.ts): every account's users, money, orders, funds and agent use
+  'GET /admin/overview': async ({ user }) => {
+    if (!isAdmin(user)) throw new HttpError(403, 'forbidden', 'Admins only')
+    return adminOverview()
+  },
+
   'GET /team/employees': ({ user }) => repo.listEmployees(user.userId),
 
   // ---------- demo tools (B4.3) ----------
@@ -448,7 +460,7 @@ export const routes: Routes = {
     const { onboarded, name } = await repo.getStoredProfile(user.userId)
     await resetUser(user.userId, new Date(), name)
     const fresh = onboarded ? await repo.updateProfile(user.userId, { onboarded: true }) : await repo.getProfile(user.userId)
-    return withPinSet(user.userId, fresh)
+    return withPinSet(user, fresh)
   },
 }
 

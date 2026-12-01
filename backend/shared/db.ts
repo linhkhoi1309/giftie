@@ -6,6 +6,7 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
+  ScanCommand,
   TransactWriteCommand,
   UpdateCommand,
   type TransactWriteCommandInput,
@@ -86,6 +87,28 @@ export async function getItem<T>(key: Keys): Promise<T | undefined> {
 export async function getRaw(key: Keys): Promise<Item | undefined> {
   const { Item } = await doc.send(new GetCommand({ TableName: TABLE_NAME, Key: { pk: key.pk, sk: key.sk } }))
   return Item as Item | undefined
+}
+
+// Every item of one model across the table (keys only), up to `limit`. Only the admin dashboard scans: fine for a
+// demo-sized table; a real one would keep an account index or counters instead.
+export async function scanModel(model: Model, limit = 500): Promise<{ items: Keys[]; truncated: boolean }> {
+  const items: Keys[] = []
+  let ExclusiveStartKey: Record<string, unknown> | undefined
+  do {
+    const page = await doc.send(
+      new ScanCommand({
+        TableName: TABLE_NAME,
+        FilterExpression: '#m = :m',
+        ProjectionExpression: 'pk, sk',
+        ExpressionAttributeNames: { '#m': 'model' },
+        ExpressionAttributeValues: { ':m': model },
+        ExclusiveStartKey,
+      }),
+    )
+    items.push(...((page.Items ?? []) as Keys[]))
+    ExclusiveStartKey = page.LastEvaluatedKey
+  } while (ExclusiveStartKey && items.length < limit)
+  return { items: items.slice(0, limit), truncated: !!ExclusiveStartKey || items.length > limit }
 }
 
 async function queryPages(input: ConstructorParameters<typeof QueryCommand>[0]): Promise<Item[]> {

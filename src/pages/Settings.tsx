@@ -174,6 +174,24 @@ export default function SettingsPage() {
           <p className="py-2.5 text-xs text-muted">🔐 {t('settings.limitsNote')}</p>
         </Section>
 
+        {m.isAdmin && (
+          <Section title={t('admin.title')}>
+            <button
+              type="button"
+              onClick={() => navigate('/admin')}
+              className="flex items-center justify-between gap-3 py-3 text-left"
+            >
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">🛠️ {t('admin.settingsRow')}</span>
+                <span className="block text-xs text-muted">{t('admin.settingsRowHelp')}</span>
+              </span>
+              <span className="text-muted" aria-hidden>
+                ›
+              </span>
+            </button>
+          </Section>
+        )}
+
         {features.teamDashboard && !!employees.data?.length && (
           <Section title={t('team.title')}>
             <button

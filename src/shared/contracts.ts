@@ -159,6 +159,7 @@ export interface UserProfile {
   onboarded: boolean
   pinSet?: boolean // from GET/PATCH /me: false until a self-signed-up user creates their payment PIN
   address?: string // where "Giao cho tôi" parcels go
+  isAdmin?: boolean // from GET/PATCH /me: in the Cognito group "admin" (the /admin dashboard)
 }
 
 export interface Memory {
@@ -404,6 +405,43 @@ export interface FundDetail {
 
 // Home budget widget (K4.3) and the agent's get_budget_insight tool (B4.4) share this: occasions in the next
 // 30 days × typical spend for that relationship, against monthlyGiftBudget.
+// Admin dashboard (GET /admin/overview, view only): every account, read on request
+export interface AdminUserRow {
+  userId: string
+  name: string
+  demo: boolean
+  wallet: number
+  monthSpent: number
+  orders: number
+  funds: number
+  openedAt?: string // the opening top-up of a self-signed-up account
+  lastActive?: string // latest chat
+}
+
+export interface AdminOrderRow
+  extends Pick<Order, 'id' | 'type' | 'items' | 'transferAmount' | 'employeeIds' | 'total' | 'status' | 'createdAt'> {
+  userId: string
+  recipientName?: string
+}
+
+export interface AdminOverview {
+  generatedAt: string
+  truncated: boolean // more accounts than one request reads
+  users: { total: number; demo: number; selfSignedUp: number; new7d: number; active7d: number; rows: AdminUserRow[] }
+  money: { walletTotal: number; paidToday: number; paid7d: number; refunds7d: number }
+  orders: { total: number; byStatus: Record<string, number>; byType: Record<string, number>; recent: AdminOrderRow[] }
+  funds: { total: number; byStatus: Record<string, number>; collected: number; open: number; dueIn3Days: number }
+  agent: {
+    conversations7d: number
+    chatUsers7d: number
+    toolSteps: number
+    guardrailSteps: number
+    avgToolMs: number
+    topTools: { tool: string; count: number }[]
+  }
+  moneyCheck: { accounts: number; problems: string[] }
+}
+
 export interface BudgetInsight {
   windowDays: number
   budget: number // monthlyGiftBudget
@@ -485,6 +523,7 @@ export interface ApiRoutes {
   // --- P2 ---
   // `text`: the whole pasted message, so urgency / OTP requests around the link count too
   'POST /link-check': { req: { url: string; text?: string }; res: Extract<UiBlock, { kind: 'link_verdict' }> }
+  'GET /admin/overview': { req: void; res: AdminOverview } // 403 forbidden unless the caller is in the admin group
   'GET /team/employees': { req: void; res: Employee[] }
 }
 

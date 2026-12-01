@@ -294,7 +294,8 @@ const withCard = (o: Order) => ({ ...o, card: o.cardId ? cards.get(o.cardId) : u
 type Handler = (params: Record<string, string>, body: unknown) => unknown
 
 const handlers: Partial<Record<ApiRoute, Handler>> = {
-  'GET /me': () => me,
+  // Admin only in local dev, so the /admin page can be checked without Cognito
+  'GET /me': () => ({ ...me, isAdmin: import.meta.env.DEV || undefined }),
   'PATCH /me': (_, body) => {
     const { pin, ...changes } = body as Partial<UserProfile> & { pin?: string }
     const raising =
@@ -317,6 +318,43 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
     if (currentPin !== demo.pin) throw fail(403, 'wrong_pin')
     return me
   },
+  // Admin dashboard: a small sample (the real one reads every account, backend/shared/admin.ts)
+  'GET /admin/overview': () => ({
+    generatedAt: new Date().toISOString(),
+    truncated: false,
+    users: {
+      total: 2,
+      demo: 1,
+      selfSignedUp: 1,
+      new7d: 1,
+      active7d: 1,
+      rows: [
+        { userId: 'khoi', name: me.name, demo: true, wallet: me.walletBalance, monthSpent: me.monthSpent, orders: orders.length, funds: 0, lastActive: new Date().toISOString() },
+        { userId: 'ngoc@gmail.com', name: 'Ngọc', demo: false, wallet: 5_000_000, monthSpent: 0, orders: 0, funds: 0, openedAt: new Date().toISOString() },
+      ],
+    },
+    money: { walletTotal: me.walletBalance + 5_000_000, paidToday: 0, paid7d: 650_000, refunds7d: 0 },
+    orders: {
+      total: orders.length,
+      byStatus: orders.reduce<Record<string, number>>((acc, o) => ((acc[o.status] = (acc[o.status] ?? 0) + 1), acc), {}),
+      byType: { gift: orders.length },
+      recent: orders.slice(0, 20).map((o) => ({ ...o, userId: 'khoi' })),
+    },
+    funds: { total: 2, byStatus: { collecting: 1, ordered: 1 }, collected: 1_800_000, open: 1, dueIn3Days: 1 },
+    agent: {
+      conversations7d: 3,
+      chatUsers7d: 1,
+      toolSteps: 14,
+      guardrailSteps: 4,
+      avgToolMs: 420,
+      topTools: [
+        { tool: 'search_catalog', count: 4 },
+        { tool: 'present_options', count: 4 },
+        { tool: 'compose_card', count: 2 },
+      ],
+    },
+    moneyCheck: { accounts: 2, problems: [] },
+  }),
   // Time machine (PLAN.md §4.4): shifts the user's "today"; jumping fires the reminder that would be due
   'POST /demo/time': (_, body) => {
     const { action } = body as { action: 'jump_next_occasion' | 'plus_day' | 'reset' }

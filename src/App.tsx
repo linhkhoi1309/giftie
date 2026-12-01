@@ -1,4 +1,4 @@
-import { lazy } from 'react'
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AppShell, BareShell } from './components/shell/AppShell'
 import { RequireAuth } from './components/shell/RequireAuth'
@@ -24,6 +24,8 @@ import WelcomePage from './pages/Welcome'
 import NotFoundPage from './pages/NotFound'
 
 const DevCardsPage = import.meta.env.DEV ? lazy(() => import('./pages/DevCards')) : null
+// Admins only, rarely opened: kept out of the main bundle
+const AdminPage = lazy(() => import('./pages/Admin'))
 
 // Route map (DESIGN.md §2). Tab screens share the TopBar + BottomTabs; pushed pages bring their own header.
 export default function App() {
@@ -53,6 +55,14 @@ export default function App() {
           {features.linkChecker && <Route path="check-link" element={<CheckLinkPage />} />}
           {features.groupGifting && <Route path="groups/:id" element={<GroupFundDetailPage />} />}
           {features.teamDashboard && <Route path="team" element={<TeamPage />} />}
+          <Route
+            path="admin"
+            element={
+              <Suspense fallback={null}>
+                <AdminPage />
+              </Suspense>
+            }
+          />
         </Route>
       </Route>
       <Route element={<BareShell />}>
