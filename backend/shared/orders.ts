@@ -10,14 +10,15 @@ import type {
   Voucher,
 } from '../../src/shared/contracts'
 import { addDays } from '../../src/lib/dates'
-import { ConditionFailed, TABLE_NAME, item, pk, sk, updateItem, type TransactItem } from './db'
+import { ConditionFailed, TABLE_NAME, getItem, item, pk, sk, updateItem, type TransactItem } from './db'
 import { sendGiftEmail } from './email'
 import { HttpError, notFound } from './http'
 import { jobPut, type Job } from './jobs'
 import { payments } from './payment'
+import { acceptDeadline, getPartner, redemptionWrites, settleOrder, vouchersFor, windowsFor } from './partners'
 import { checkPin } from './pin'
 import * as repo from './repo'
-import { findSlot } from './slots'
+import { findSlot, WINDOWS } from './slots'
 import { BASE_SHIPPING, optimizeVouchers, type Cart } from './vouchers'
 
 // Orders (PLAN.md §4.1–4.3, B2.5 + B2.6): one price quote used both when the agent creates a pending order
@@ -81,12 +82,19 @@ export const slotUnavailable = () => new HttpError(409, 'slot_unavailable', 'Thi
 
 // Payment re-derives the price instead of trusting the stored order: same catalog prices, the same vouchers still
 // valid now, and a slot that is still offered (tomorrow or later in the user's shifted clock)
-export function verifyQuote(order: Order, catalog: Product[], vouchers: Voucher[], today: string, now: Date): void {
+export function verifyQuote(
+  order: Order,
+  catalog: Product[],
+  vouchers: Voucher[],
+  today: string,
+  now: Date,
+  windows: { from: string; to: string; fee: number }[] = WINDOWS,
+): void {
   if (order.type === 'transfer') {
     if (!order.transferAmount || order.total !== order.transferAmount || order.items.length) throw priceChanged()
     return
   }
-  if (order.deliverySlot && !findSlot(order.deliverySlot.slotId, today)) throw slotUnavailable()
+  if (order.deliverySlot && !findSlot(order.deliverySlot.slotId, today, windows)) throw slotUnavailable()
   const cart = cartFromCatalog(order.items, catalog)
   if ('unknown' in cart) throw priceChanged()
   const chosen = vouchers.filter((v) => order.voucherIds.includes(v.id))
@@ -147,10 +155,21 @@ export function buildPendingOrder(f: {
   slot?: DeliverySlot
   cardId?: string
   at: string
+  shop?: { id: string; name: string; autoFulfil: boolean; printsCards: boolean }
+  voucherDiscounts?: Order['voucherDiscounts']
 }): StoredOrder {
   return {
     id: f.id,
     type: 'gift',
+    ...(f.shop
+      ? {
+          partnerId: f.shop.id,
+          partnerName: f.shop.name,
+          autoFulfil: f.shop.autoFulfil,
+          printCard: f.cardId && f.shop.printsCards ? true : undefined,
+        }
+      : {}),
+    voucherDiscounts: f.voucherDiscounts,
     recipientId: f.recipientId,
     items: f.cart.items.map(({ productId, name, price, quantity }) => ({ productId, name, price, quantity })),
     voucherIds: f.quote.voucherIds,
@@ -174,14 +193,17 @@ export function buildPendingOrder(f: {
 
 // ---------- state machine ----------
 
-// pending_approval → paid → scheduled → out_for_delivery → delivered; e-gifts go paid → delivered at once.
-// Only a pending order can be cancelled (after payment it would need a refund, which nothing offers yet).
+// pending_approval → paid → scheduled (the shop accepted) → out_for_delivery → delivered; e-gifts go paid →
+// delivered at once. A failed delivery is rescheduled or refunded; a paid order can be refunded (the shop didn't
+// accept in time, or a dispute). Only a pending order can be cancelled.
 export const NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
   pending_approval: ['paid', 'cancelled'],
-  paid: ['scheduled', 'delivered'],
-  scheduled: ['out_for_delivery'],
-  out_for_delivery: ['delivered'],
-  delivered: [],
+  paid: ['scheduled', 'delivered', 'refunded'],
+  scheduled: ['out_for_delivery', 'delivered', 'failed', 'refunded'],
+  out_for_delivery: ['delivered', 'failed'],
+  failed: ['scheduled', 'refunded'],
+  delivered: ['refunded'],
+  refunded: [],
   cancelled: [],
 }
 
@@ -199,8 +221,10 @@ export function transition(order: StatusFields, changes: StatusChange[]): Status
   return { status, statusHistory: [...order.statusHistory, ...changes] }
 }
 
-// What paying does to the status: a parcel is booked with the courier, an e-gift code is sent right away
+// What paying does to the status: an e-gift code is sent right away; a parcel is booked with the demo courier, or
+// waits for its shop to accept it in the partner portal
 export function afterPayment(order: Order, at: string): StatusFields {
+  if (order.deliverySlot && order.autoFulfil === false) return transition(order, [{ status: 'paid', at }])
   return transition(order, [
     { status: 'paid', at },
     order.deliverySlot
@@ -242,7 +266,8 @@ export function deliverySchedule(slot: DeliverySlot, timeOffsetDays: number): Re
 
 // The status changes that are due by `now` for a booked parcel, stamped with when they happened
 export function dueChanges(order: Order, now: Date, timeOffsetDays: number): StatusChange[] {
-  if (!order.deliverySlot || (order.status !== 'scheduled' && order.status !== 'out_for_delivery')) return []
+  if (!order.deliverySlot || order.autoFulfil === false || (order.status !== 'scheduled' && order.status !== 'out_for_delivery'))
+    return []
   const t = deliverySchedule(order.deliverySlot, timeOffsetDays)
   const due: StatusChange[] = []
   if (order.status === 'scheduled' && t.out <= now.toISOString()) due.push({ status: 'out_for_delivery', at: t.out })
@@ -258,11 +283,13 @@ export async function advanceOrders(userId: string, orders: Order[], timeOffsetD
       const due = dueChanges(o, now, timeOffsetDays)
       if (!due.length) return o
       try {
-        return await updateItem<Order>(repo.orderKey(userId, o.id), transition(o, due), {
+        const moved = await updateItem<Order>(repo.orderKey(userId, o.id), transition(o, due), {
           condition: '#s = :current',
           names: { '#s': 'status' },
           values: { ':current': o.status },
         })
+        if (moved.status === 'delivered') await settleOrder(userId, moved)
+        return moved
       } catch (err) {
         if (!(err instanceof ConditionFailed)) throw err
         return (await repo.getOrder(userId, o.id)) ?? o
@@ -286,6 +313,19 @@ export function deliveryJob(order: Order, at: string): Job | undefined {
   }
 }
 
+// The shop must accept a paid parcel by `acceptBy`, or it's refunded (docs/PARTNERS.md §9.2)
+export function acceptJob(orderId: string, runAt: string, at: string): Job {
+  return {
+    id: `j-accept-${orderId}`,
+    kind: 'accept_deadline',
+    runAt,
+    payload: { orderId },
+    status: 'pending',
+    attempts: 0,
+    createdAt: at,
+  }
+}
+
 // After the worker advanced a parcel: finished, or due again when it arrives
 export function nextDeliveryRun(order: Order | undefined): { done: true } | { runAt: string } {
   if (order?.deliverySlot && (order.status === 'scheduled' || order.status === 'out_for_delivery'))
@@ -301,28 +341,52 @@ const ddmm = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`
 
 // The writes that commit together with the debit: the order (only if still pending) and, for a parcel, the
 // "delivery booked" inbox item and the worker's delivery job
-function paymentWrites(userId: string, order: Order, next: StatusFields, who: string | undefined, at: string) {
+function paymentWrites(
+  userId: string,
+  order: Order,
+  next: StatusFields,
+  who: string | undefined,
+  at: string,
+  extra: { offers: Voucher[]; stocked: Product[]; acceptBy?: string },
+) {
   const writes: TransactItem[] = [
     {
       Update: {
         TableName: TABLE_NAME,
         Key: repo.orderKey(userId, order.id),
-        UpdateExpression: 'SET #s = :next, statusHistory = :history',
+        UpdateExpression: `SET #s = :next, statusHistory = :history${extra.acceptBy ? ', acceptBy = :by' : ''}`,
         ConditionExpression: '#s = :pending',
         ExpressionAttributeNames: { '#s': 'status' },
         ExpressionAttributeValues: {
           ':next': next.status,
           ':history': next.statusHistory,
           ':pending': 'pending_approval',
+          ...(extra.acceptBy ? { ':by': extra.acceptBy } : {}),
         },
       },
     },
+    ...redemptionWrites(userId, order, extra.offers, at),
+    // Stock is taken with the payment: it fails (and nothing is paid) if another order took the last one
+    ...extra.stocked.map(
+      (p): TransactItem => ({
+        Update: {
+          TableName: TABLE_NAME,
+          Key: { pk: pk.catalog, sk: sk('PRODUCT', p.id) },
+          UpdateExpression: 'SET stock = stock - :q',
+          ConditionExpression: 'stock >= :q',
+          ExpressionAttributeValues: { ':q': order.items.find((i) => i.productId === p.id)?.quantity ?? 1 },
+        },
+      }),
+    ),
   ]
   if (order.deliverySlot) {
+    const waiting = order.autoFulfil === false
     const n: Notification = {
       id: `n-${order.id}`,
       type: 'delivery',
-      title: `Đã hẹn giao quà${who ? ` cho ${who}` : ''}`,
+      title: waiting
+        ? `Đã đặt quà${who ? ` cho ${who}` : ''}, chờ ${order.partnerName ?? 'cửa hàng'} xác nhận`
+        : `Đã hẹn giao quà${who ? ` cho ${who}` : ''}`,
       body: `${order.items.map((i) => i.name).join(', ')} · ${ddmm(order.deliverySlot.date)}, ${order.deliverySlot.from}–${order.deliverySlot.to}`,
       link: `/orders/${order.id}`,
       read: false,
@@ -330,7 +394,12 @@ function paymentWrites(userId: string, order: Order, next: StatusFields, who: st
     }
     writes.push(
       { Put: { TableName: TABLE_NAME, Item: item({ pk: pk.user(userId), sk: sk('NOTIF', n.id) }, 'NOTIF', n, userId) } },
-      jobPut(userId, deliveryJob(order, at)!),
+      jobPut(
+        userId,
+        waiting && extra.acceptBy
+          ? { ...acceptJob(order.id, extra.acceptBy, at) }
+          : deliveryJob(order, at)!,
+      ),
     )
   } else if (order.type === 'transfer') {
     const n: Notification = {
@@ -391,19 +460,33 @@ export async function approveOrder(
     const [order, profile, vouchers, catalog] = await Promise.all([
       repo.getOrder(userId, orderId),
       repo.getProfile(userId),
-      repo.listVouchers(userId),
+      vouchersFor(userId, now),
       loadCatalog(),
     ])
     if (!order) throw notFound()
+    const shop = order.partnerId ? await getPartner(order.partnerId) : undefined
+    if (order.partnerId && shop?.status !== 'active')
+      throw new HttpError(409, 'shop_unavailable', 'This shop is not taking orders right now')
     if (order.status !== 'pending_approval') throw notPending()
     if (order.type === 'group')
       throw new HttpError(400, 'unsupported_order', 'Group orders are paid from the fund, not the wallet')
     const cap = capCheck(order.total, profile)
     if (!cap.withinCap) throw new HttpError(409, cap.code, cap.capReason)
-    verifyQuote(order, catalog, vouchers, profile.today, now)
+    verifyQuote(order, catalog, vouchers, profile.today, now, windowsFor(shop))
+    // Stock: read fresh (the catalog is cached) and taken in the payment transaction
+    const stocked = (
+      await Promise.all(order.items.map((i) => getItem<Product>({ pk: pk.catalog, sk: sk('PRODUCT', i.productId) })))
+    ).filter((p): p is Product => p?.stock !== undefined)
+    for (const p of stocked)
+      if (p.stock! < (order.items.find((i) => i.productId === p.id)?.quantity ?? 1))
+        throw new HttpError(409, 'out_of_stock', `${p.name} is out of stock`)
 
     const at = now.toISOString()
     const next = afterPayment(order, at)
+    const acceptBy =
+      order.deliverySlot && order.autoFulfil === false
+        ? acceptDeadline(deliverySchedule(order.deliverySlot, profile.timeOffsetDays).out, now)
+        : undefined
     const who = order.recipientId ? (await repo.getRecipient(userId, order.recipientId))?.name : undefined
     try {
       await payments.debit({
@@ -416,9 +499,11 @@ export async function approveOrder(
             ? `Thiệp + chuyển tiền${who ? ` → ${who}` : ''}`
             : `${order.items.map((i) => i.name).join(', ')}${who ? ` → ${who}` : ''}`,
         expectBalance: profile.walletBalance,
-        with: paymentWrites(userId, order, next, who, at),
+        with: paymentWrites(userId, order, next, who, at, { offers: vouchers, stocked, acceptBy }),
       })
-      return await withGiftEmail(userId, { ...order, ...next }, profile, now)
+      const paid = { ...order, ...next, acceptBy }
+      if (paid.status === 'delivered') await settleOrder(userId, paid, catalog)
+      return await withGiftEmail(userId, paid, profile, now)
     } catch (err) {
       if (!(err instanceof ConditionFailed)) throw err
       // The balance or the order changed under us: loop, and the re-read reports which

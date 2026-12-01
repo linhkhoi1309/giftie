@@ -11,7 +11,7 @@ USER_POOL_ID=$(aws cognito-idp list-user-pools --max-results 60 --query "UserPoo
 [ "$USER_POOL_ID" != "None" ] || { echo "User pool $USER_POOL_NAME not found: run infra/setup.sh first" >&2; exit 1; }
 
 PASSWORD=$(node -p "require('./src/shared/demo-accounts.json').password")
-node -e "for (const a of require('./src/shared/demo-accounts.json').accounts) console.log(a.username + '\t' + a.name)" |
+node -e "const d = require('./src/shared/demo-accounts.json'); for (const a of [...d.accounts, ...(d.partners ?? [])]) console.log(a.username + '\t' + a.name)" |
 while IFS=$'\t' read -r username name; do
   if aws cognito-idp admin-get-user --user-pool-id "$USER_POOL_ID" --username "$username" >/dev/null 2>&1; then
     echo "▸ user $username exists"

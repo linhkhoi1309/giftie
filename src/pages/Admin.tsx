@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { OrderStatusChip } from '../components/orders/OrderStatusChip'
@@ -6,7 +6,12 @@ import { ErrorState, SkeletonList } from '../components/shell/States'
 import { formatRelative, formatVnd, formatVndShort } from '../lib/format'
 import { orderIcon, orderTitle } from '../lib/orders'
 import { useAdminOverview, useMe } from '../lib/queries'
+import { useAdminDisputes, useAdminReview } from '../lib/partnerQueries'
 import type { OrderStatus } from '../shared/contracts'
+import { AdminAccounts, AdminAudit, AdminDisputes, AdminPartners, AdminReview, AdminVouchers } from './AdminShops'
+
+type Tab = 'overview' | 'shops' | 'review' | 'accounts' | 'vouchers' | 'disputes' | 'audit'
+const TABS: Tab[] = ['overview', 'shops', 'review', 'accounts', 'vouchers', 'disputes', 'audit']
 
 const CLOUDWATCH =
   'https://ap-southeast-1.console.aws.amazon.com/cloudwatch/home?region=ap-southeast-1#dashboards/dashboard/giftie'
@@ -51,6 +56,13 @@ export default function AdminPage() {
   const overview = useAdminOverview(admin)
   const o = overview.data
   const lang = i18n.language
+  const [tab, setTab] = useState<Tab>('overview')
+  const review = useAdminReview(admin)
+  const disputes = useAdminDisputes(admin)
+  const badge: Partial<Record<Tab, number>> = {
+    review: admin ? (review.data?.products.length ?? 0) + (review.data?.vouchers.length ?? 0) : 0,
+    disputes: admin ? (disputes.data?.length ?? 0) : 0,
+  }
 
   const header = (
     <header className="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
@@ -89,6 +101,25 @@ export default function AdminPage() {
           {t('admin.backToApp')}
         </Link>
       </div>
+      {admin && (
+        <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-6" role="tablist">
+          {TABS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`shrink-0 border-b-2 px-3 py-2 text-sm font-semibold ${
+                tab === id ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-ink'
+              }`}
+            >
+              {t(`adminShops.tabs.${id}`)}
+              {!!badge[id] && <span className="ml-1.5 rounded-full bg-brand px-1.5 text-[11px] text-white">{badge[id]}</span>}
+            </button>
+          ))}
+        </nav>
+      )}
     </header>
   )
   const body = (children: ReactNode) => (
@@ -103,7 +134,13 @@ export default function AdminPage() {
     return body(
       <p className="rounded-2xl bg-surface p-10 text-center text-muted shadow-card">🔒 {t('admin.notAllowed')}</p>,
     )
+  if (tab === 'shops') return body(<AdminPartners />)
+  if (tab === 'review') return body(<AdminReview />)
+  if (tab === 'vouchers') return body(<AdminVouchers />)
+  if (tab === 'disputes') return body(<AdminDisputes />)
+  if (tab === 'audit') return body(<AdminAudit />)
   if (overview.isError || !o) return body(<ErrorState onRetry={() => void overview.refetch()} />)
+  if (tab === 'accounts') return body(<AdminAccounts rows={o.users.rows} />)
 
   const tiles: [string, string, string?][] = [
     [t('admin.users'), String(o.users.total), t('admin.usersSplit', { real: o.users.selfSignedUp, demo: o.users.demo })],

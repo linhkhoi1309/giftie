@@ -100,6 +100,11 @@ export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionU
       conversationId ? repo.getConversation(userId, id) : undefined,
       conversationId ? getItem<ConversationLog>(logKey) : undefined,
     ])
+    // An account an admin disabled can't use the agent either (docs/PARTNERS.md §2)
+    if (profile.disabled) {
+      emit({ type: 'error', message: 'This account is disabled', retryable: false, code: 'account_disabled' })
+      return
+    }
     const context = await loadContext(userId, profile.today, rawContext)
 
     // Secrets masked, input guardrail, pasted-link check: before the model sees anything (preflight.ts)

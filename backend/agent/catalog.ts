@@ -1,5 +1,6 @@
 import type { Product, ProductCategory } from '../../src/shared/contracts'
 import { pk, queryModel } from '../shared/db'
+import { loadPartners, visibleProducts } from '../shared/partners'
 import { COURIER_AREAS } from '../shared/slots'
 
 // Catalog search for the agent (PLAN.md §6 search_catalog). Pure functions + a per-container cache of the
@@ -21,10 +22,20 @@ export const CATEGORIES: ProductCategory[] = [
 let cache: { at: number; products: Product[] } | undefined
 const CACHE_MS = 5 * 60_000
 
+// Every product as stored (any status), for the partner portal and the admin review queue
+export const loadAllProducts = () => queryModel<Product>(pk.catalog, 'PRODUCT')
+
+// What users and the agent can buy: active products of active shops, delivered where the shop delivers
+// (docs/PARTNERS.md). Products are cached 5 minutes, shops 1 minute.
 export async function loadCatalog(): Promise<Product[]> {
-  if (!cache || Date.now() - cache.at > CACHE_MS)
-    cache = { at: Date.now(), products: await queryModel<Product>(pk.catalog, 'PRODUCT') }
-  return cache.products
+  if (!cache || Date.now() - cache.at > CACHE_MS) cache = { at: Date.now(), products: await loadAllProducts() }
+  return visibleProducts(cache.products, await loadPartners())
+}
+export const forgetCatalog = () => (cache = undefined)
+
+// Areas at least one active shop delivers to; anywhere else gets e-gifts only
+export async function servedAreas(): Promise<string[]> {
+  return [...new Set((await loadPartners()).filter((p) => p.status === 'active').flatMap((p) => p.delivery.areas))]
 }
 
 // "Trà sen Tây Hồ" → "tra sen tay ho": matching works whether or not the model keeps the accents
@@ -65,6 +76,7 @@ export interface SearchInput {
   eGiftOnly?: boolean
   limit?: number
   query?: string // the user's own message: a product named there ranks first, past the budget and category filters
+  servedAreas?: string[] // where any shop delivers (default: the demo courier's HCM and HN)
 }
 
 const MIN_RESULTS = 6
@@ -90,7 +102,8 @@ export function searchProducts(products: Product[], input: SearchInput): { hits:
   const area = input.deliveryArea?.toUpperCase()
   // Only e-gifts can reach them: an e-gift card ("Thẻ quà cà phê", category egift) then counts for any category asked
   // for. Eval b2b-bulk-birthdays 29/11: "thẻ cà phê" as tea_coffee + eGiftOnly left nothing at all.
-  const eGiftsOnly = !!input.eGiftOnly || (!!area && !COURIER_AREAS.includes(area))
+  const served = input.servedAreas ?? COURIER_AREAS
+  const eGiftsOnly = !!input.eGiftOnly || (!!area && !served.includes(area))
   const eligibleBy = (categories: ProductCategory[] | undefined) =>
     products.filter((p) => {
       // A product the user named ("Hộp quà doanh nhân cao cấp") is never hidden by the budget or an excluded
@@ -105,7 +118,7 @@ export function searchProducts(products: Product[], input: SearchInput): { hits:
       if (input.eGiftOnly && !eGift) return false
       // Only the courier's areas get parcels, whatever the merchant lists (eval danang-egift-only: Tùng in Đà Nẵng
       // was shown a puzzle and a phin set the slot step then couldn't deliver)
-      if (area && !eGift && !(COURIER_AREAS.includes(area) && p.deliveryAreas.includes(area))) return false
+      if (area && !eGift && !(served.includes(area) && p.deliveryAreas.includes(area))) return false
       return true
     })
   // Categories are Nova's guess; when they leave nothing, the other filters alone decide

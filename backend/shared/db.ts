@@ -47,11 +47,20 @@ export type Model =
   | 'MARKER' // once-a-day markers under pk SYSTEM (the nightly demo reset)
   | 'RATE' // per-user agent turn counters (rate limit)
   | 'LOCK' // one agent turn at a time per conversation
+  | 'PARTNER' // a shop partner, under pk PARTNERS (shared/partners.ts)
+  | 'MEMBER' // who works for which shop, under pk PARTNERS
+  | 'OFFER' // a shop or Giftie voucher everyone can use, under pk CATALOG
+  | 'PLEDGER' // a shop wallet movement, under pk PARTNER#<id>
+  | 'REDEEM' // an offer used in a paid order, under pk PARTNER#<id> (or GIFTIE)
+  | 'AUDIT' // an admin or shop action, under pk AUDIT
 
 export const pk = {
   user: (userId: string) => `USER#${userId}`,
   fund: (fundId: string) => `FUND#${fundId}`, // contributions + feed (contributors aren't users)
   catalog: 'CATALOG',
+  partners: 'PARTNERS', // every shop and membership
+  partner: (partnerId: string) => `PARTNER#${partnerId}`, // a shop's wallet ledger and redemptions
+  audit: 'AUDIT',
 }
 
 export const sk = (model: Model, id?: string) => (id === undefined ? model : `${model}#${id}`)
@@ -59,6 +68,7 @@ export const sk = (model: Model, id?: string) => (id === undefined ? model : `${
 export const gsi = {
   slug: (slug: string) => `SLUG#${slug}`, // public /c/:slug and /g/:slug
   pendingJobs: 'JOB#pending', // gsi1sk = runAt
+  shop: (partnerId: string) => `SHOP#${partnerId}`, // a shop's order queue: orders by createdAt
 }
 
 export interface Keys {

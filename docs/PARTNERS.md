@@ -1,6 +1,21 @@
 # Giftie — Roles: users, shop partners, admins (design)
 
-Status: **design only**, not built (3/12/2026). Today the catalog, vouchers and courier are seed data, and the only roles are users and a view-only admin group (SPEC §5.22). This document describes how Giftie works once real shops run their own part of it.
+Status: **built** (3/12/2026), with the limits listed under "What is built" below. SPEC §5.23 summarises it.
+
+### What is built
+- **Shops:** every seed merchant is a shop (`PARTNERS` partition). Hoa Mộc Lan is the demo shop run by hand: demo login `hoamoclan`, orders wait for it to accept, it prints cards, 5 orders per slot. The other shops run themselves (`autoFulfil`), so the old demo timeline still plays.
+- **Shop portal `/partner`** (desktop web page; Settings → Cửa hàng): overview stats and warnings, the order queue (accept / reject / out for delivery / delivered / failed, print card), products (new and edited content goes to review; stock and pause apply at once), shop vouchers with redemptions, delivery settings (areas, windows and fees, lead days, capacity, print cards), payouts (balance, ledger, withdraw) and staff (owner adds or removes by email).
+- **Admin tabs on `/admin`:** shops (invite, commission override, suspend with a reason), review queue (approve / reject products, edits and vouchers), accounts (disable / enable), Giftie vouchers, disputes (failed deliveries, refund) and the audit log. The overview from §5.22 stays.
+- **Money:** commission by category (e-gifts 8%, experiences 15%, others 12%) or per shop; settled into the shop wallet when delivered (e-gifts at payment); shop-funded vouchers come off the shop's share, Giftie-funded ones off Giftie's; refunds debit the shop if it was already paid. The money check also verifies `shop share + commission = paid + Giftie vouchers` and that no order is refunded more than it cost.
+- **Users:** one shop per order (the agent says so); the slot picker uses the shop's windows, lead time and capacity; stock is checked and taken at payment; a manual shop has 30 minutes (and at least 2 hours before the slot) to accept, or the order refunds itself; a failed delivery offers a free new slot or a refund in the order screen.
+
+### Limits of this build
+- **Invites and disabling don't touch Cognito.** The Lambda role can't call Cognito's admin APIs, so a shop invite is a member record for the owner's email (they sign up with it) and a disabled account is a flag the API and agent check on every call. A disabled user can still sign in, then sees every call refused.
+- Withdrawals are simulated (the balance goes to zero with a payout entry); there is no bank transfer.
+- Product images are links, not uploads. No partner chat with users, no per-shop analytics beyond the overview, no automatic suspension (the warnings are shown, an admin decides).
+- The admin disputes list reads every shop's queue on each request: fine at demo size.
+
+The design below is unchanged and still describes the intended product.
 
 **Key decision: the shop delivers.** There is no separate shipping partner. Each shop partner (florist, bakery, tea shop…) sells its own products, runs its own vouchers and delivers its own orders, with its own staff or the courier it already uses. Giftie is the marketplace and the AI assistant in the middle.
 

@@ -7,6 +7,8 @@ const tone: Record<OrderStatus, string> = {
   scheduled: 'bg-brand-soft text-brand',
   out_for_delivery: 'bg-brand-soft text-brand',
   delivered: 'bg-success-soft text-success',
+  failed: 'bg-danger-soft text-danger',
+  refunded: 'bg-canvas text-muted',
   cancelled: 'bg-canvas text-muted',
 }
 

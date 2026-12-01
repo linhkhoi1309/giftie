@@ -16,7 +16,8 @@ export interface UserMoney {
   funds: { fund: GroupFund; contributions: Contribution[] }[]
 }
 
-const PAID = ['paid', 'scheduled', 'out_for_delivery', 'delivered']
+// Orders that were paid (a failed or refunded one keeps its payment; the refund is a separate credit)
+const PAID = ['paid', 'scheduled', 'out_for_delivery', 'delivered', 'failed', 'refunded']
 
 export function checkMoney(u: UserMoney): string[] {
   const problems: string[] = []
@@ -39,6 +40,14 @@ export function checkMoney(u: UserMoney): string[] {
     if (paid && debits.length !== 1) p(`order ${o.id} (${o.status}) has ${debits.length} debits`)
     if (paid && debits.length === 1 && -debits[0].amount !== o.total) p(`order ${o.id}: debit ${-debits[0].amount} ≠ total ${o.total}`)
     if (!paid && debits.length) p(`order ${o.id} is ${o.status} but was charged`)
+    // A shop was paid for it (docs/PARTNERS.md §9.6): user paid + Giftie-funded discounts = shop share + commission
+    if (o.settled) {
+      const giftie = (o.voucherDiscounts ?? []).filter((d) => d.funder === 'giftie').reduce((s, d) => s + d.amount, 0)
+      if (o.settled.shopNet + o.settled.commission !== o.total + giftie)
+        p(`order ${o.id}: shop ${o.settled.shopNet} + commission ${o.settled.commission} ≠ paid ${o.total} + Giftie vouchers ${giftie}`)
+    }
+    const refunds = u.ledger.filter((l) => l.orderId === o.id && l.kind === 'refund').reduce((s, l) => s + l.amount, 0)
+    if (refunds > o.total) p(`order ${o.id}: refunded ${refunds} > paid ${o.total}`)
   }
   for (const l of u.ledger)
     if (l.orderId && l.amount < 0 && !u.orders.some((o) => o.id === l.orderId)) p(`ledger ${l.id} charges missing order ${l.orderId}`)

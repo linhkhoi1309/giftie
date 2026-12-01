@@ -3,8 +3,30 @@
   "pin": "123456",
   "password": "Giftie-WGjMW9G36u",
   "accounts": [
-    { "username": "khoi", "name": "Khôi", "persona": "solo", "emoji": "🎂" },
-    { "username": "lan", "name": "Lan", "persona": "organizer", "emoji": "👥" },
-    { "username": "hung", "name": "Hùng", "persona": "budget", "emoji": "📊" }
+    {
+      "username": "khoi",
+      "name": "Khôi",
+      "persona": "solo",
+      "emoji": "🎂"
+    },
+    {
+      "username": "lan",
+      "name": "Lan",
+      "persona": "organizer",
+      "emoji": "👥"
+    },
+    {
+      "username": "hung",
+      "name": "Hùng",
+      "persona": "budget",
+      "emoji": "📊"
+    }
+  ],
+  "partners": [
+    {
+      "username": "hoamoclan",
+      "name": "Hoa Mộc Lan",
+      "partnerId": "hoa-moc-lan"
+    }
   ]
 }

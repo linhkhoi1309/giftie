@@ -22,7 +22,8 @@ import { afterPayment, buildPendingOrder, cartFromCatalog, deliveryJob, quoteOrd
 import { payments } from './payment'
 import { checkPin } from './pin'
 import * as repo from './repo'
-import { COURIER_AREAS, slotsFor } from './slots'
+import { loadPartners, mixedShops, shopIndex, shopOf, voucherDiscounts, vouchersFor } from './partners'
+import { slotsFor } from './slots'
 
 // Group gifting (PLAN.md §4.5, B3.2–B3.6, B4.8). The fund lives in the organizer's partition (USER#<organizer>,
 // FUND#<id>), its contributions and feed in FUND#<id> (contributors aren't users). Money rules:
@@ -200,11 +201,14 @@ export async function createFund(owner: string, input: NewFund, catalog: Product
   const [profile, recipient, vouchers] = await Promise.all([
     repo.getStoredProfile(owner),
     repo.getRecipient(owner, input.recipientId),
-    repo.listVouchers(owner),
+    vouchersFor(owner, now),
   ])
   if (!recipient) throw new HttpError(400, 'unknown_recipient', 'Group gifts only go to people saved in the profile')
   const cart = cartFromCatalog(input.items, catalog, true)
   if ('unknown' in cart) throw new HttpError(400, 'unknown_products', `Unknown products: ${cart.unknown.join(', ')}`)
+  // A group gift comes from one shop (docs/PARTNERS.md §9.3)
+  const shops = shopOf(input.items.map((i) => i.productId), catalog)
+  if ('mixed' in shops) throw mixedShops(shops.mixed)
   const members = [...new Set((input.members ?? []).map((m) => m.trim()).filter(Boolean))].slice(0, 20)
   const openJoin = members.length === 0
 
@@ -443,7 +447,7 @@ export async function remindUnpaid(owner: string, fundId: string, now = new Date
 function groupSlot(recipient: Recipient | undefined, physical: Product[], occasionDates: string[], today: string): DeliverySlot | undefined | false {
   if (!physical.length) return undefined
   const area = recipient?.deliveryArea ?? ''
-  if (!COURIER_AREAS.includes(area) || physical.some((p) => !p.deliveryAreas.includes(area))) return false
+  if (!area || physical.some((p) => !p.deliveryAreas.includes(area))) return false
   const target = occasionDates.filter((d) => daysBetween(today, d) >= 1 && daysBetween(today, d) <= 30).sort()[0]
   return slotsFor(today, target).find((s) => s.fee === 0)
 }
@@ -471,7 +475,7 @@ async function placeFundOrder(
 ): Promise<Placed | { over: number } | { noDelivery: true }> {
   const [profile, vouchers, recipient, occasions, contributions] = await Promise.all([
     repo.getStoredProfile(owner),
-    repo.listVouchers(owner),
+    vouchersFor(owner, now),
     fund.recipientId ? repo.getRecipient(owner, fund.recipientId) : undefined,
     repo.listOccasions(owner),
     repo.listContributions(fund.id),
@@ -489,7 +493,19 @@ async function placeFundOrder(
   if (quote.total > move.limit) return { over: quote.total }
 
   const at = stamp(now)
-  const pending = buildPendingOrder({ id: newId('ord'), cart, quote, recipientId: fund.recipientId, slot, at })
+  const shopId = cart.items.length ? catalog.find((p) => p.id === cart.items[0].productId)?.partnerId : undefined
+  const shop = shopId ? (await loadPartners()).find((p) => p.id === shopId) : undefined
+  const pending = buildPendingOrder({
+    id: newId('ord'),
+    cart,
+    quote,
+    recipientId: fund.recipientId,
+    slot,
+    at,
+    // Group gifts are bought by the backend when the fund fills, so the demo courier delivers them
+    shop: shop && { id: shop.id, name: shop.name, autoFulfil: true, printsCards: false },
+    voucherDiscounts: voucherDiscounts(quote.lines, vouchers),
+  })
   const card = buildGroupCard(fund, contributions, `Cả nhóm chúc ${recipient?.kinshipTerm ?? 'bạn'} ${recipient?.name ?? ''} thật nhiều niềm vui!`.replace(/\s+/g, ' '))
   const cardId = newId('card')
   const order: Order = {
@@ -507,7 +523,7 @@ async function placeFundOrder(
     {
       Put: {
         TableName: TABLE_NAME,
-        Item: item(repo.orderKey(owner, order.id), 'ORDER', stored, owner),
+        Item: { ...item(repo.orderKey(owner, order.id), 'ORDER', stored, owner), ...shopIndex(order.partnerId, order.createdAt) },
         ConditionExpression: 'attribute_not_exists(pk)',
       },
     },
@@ -704,7 +720,7 @@ export async function deadlineAction(
   }
 
   if (action === 'downgrade') {
-    const vouchers = await repo.listVouchers(owner)
+    const vouchers = await vouchersFor(owner, now)
     const price = (items: OrderItem[]) => {
       const cart = cartFromCatalog(items, catalog, true)
       return 'unknown' in cart ? undefined : quoteOrder(cart, vouchers, undefined, now)

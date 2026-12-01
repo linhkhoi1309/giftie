@@ -16,7 +16,11 @@ export function RequireAuth() {
   if (auth.status === 'signedOut')
     return <Navigate to={next === '/' ? '/login' : `/login?next=${encodeURIComponent(next)}`} replace />
 
-  if (features.onboarding && location.pathname !== '/welcome') {
+  // Shop accounts work in the partner portal (docs/PARTNERS.md); the desktop portals skip the phone onboarding
+  const portal = location.pathname.startsWith('/partner') || location.pathname.startsWith('/admin')
+  if (me.data?.partner && location.pathname === '/' && !me.data.onboarded) return <Navigate to="/partner" replace />
+
+  if (features.onboarding && !portal && location.pathname !== '/welcome') {
     if (me.isPending) return <div className="h-full bg-canvas" aria-busy="true" />
     if (me.data && !me.data.onboarded)
       return <Navigate to={next === '/' ? '/welcome' : `/welcome?next=${encodeURIComponent(next)}`} replace />

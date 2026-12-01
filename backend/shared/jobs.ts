@@ -11,7 +11,7 @@ import { TABLE_NAME, gsi, item, pk, sk, type TransactItem } from './db'
 // delivery_step: move a booked parcel along (B2.7). fund_deadline: a group fund's deadline passes (B3.6).
 // reminder: an occasion is N days away (B4.1/B4.2). The nightly demo reset isn't a Job: it runs on real time,
 // not a user's shifted clock (backend/worker/run.ts).
-export type JobKind = 'delivery_step' | 'fund_deadline' | 'reminder'
+export type JobKind = 'delivery_step' | 'fund_deadline' | 'reminder' | 'accept_deadline'
 export type JobStatus = 'pending' | 'done' | 'failed'
 
 export interface Job {

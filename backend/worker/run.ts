@@ -7,6 +7,7 @@ import { MAX_ATTEMPTS, isDue, jobKey, type Job, type JobKind } from '../shared/j
 import { loadCatalog } from '../agent/catalog'
 import { autoBuy, expireFund, isOpen } from '../shared/funds'
 import { advanceOrders, nextDeliveryRun } from '../shared/orders'
+import { refundOrder } from '../shared/partners'
 import { nextReminder, putReminder, reminderNotification } from '../shared/reminders'
 import * as repo from '../shared/repo'
 
@@ -21,6 +22,14 @@ const handlers: Record<JobKind, (userId: string, job: Job, offset: number, now: 
     if (!order) return { done: true }
     const [advanced] = await advanceOrders(userId, [order], offset, now)
     return nextDeliveryRun(advanced)
+  },
+
+  // A paid parcel its shop didn't accept in time: refund it and say so (docs/PARTNERS.md §9.2)
+  async accept_deadline(userId, job) {
+    const order = job.payload.orderId ? await repo.getOrder(userId, job.payload.orderId) : undefined
+    if (order?.status === 'paid' && order.autoFulfil === false)
+      await refundOrder(userId, order.id, { reason: `${order.partnerName ?? 'Cửa hàng'} chưa xác nhận đơn kịp thời` })
+    return { done: true }
   },
 
   // The fund's deadline passed while it was still collecting: ask the organizer what to do (B3.6). A deadline

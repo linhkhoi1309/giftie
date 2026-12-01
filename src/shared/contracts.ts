@@ -40,7 +40,7 @@ export type AgentEvent =
   | { type: 'message'; text: string }
   | { type: 'ui'; block: UiBlock }
   | { type: 'done'; conversationId: string }
-  | { type: 'error'; message: string; retryable: boolean; code?: 'throttled' | 'rate_limited' | 'model_error' | 'internal' }
+  | { type: 'error'; message: string; retryable: boolean; code?: 'throttled' | 'rate_limited' | 'model_error' | 'internal' | 'account_disabled' }
 
 // ---------- UI blocks (DESIGN.md §4.3 chat components) ----------
 
@@ -129,7 +129,17 @@ export interface ComposeCardRequest {
 export type OccasionType = 'birthday' | 'anniversary' | 'women_day' | 'teacher_day' | 'tet' | 'wedding' | 'farewell' | 'thank_you' | 'other'
 
 export type OrderType = 'gift' | 'transfer' | 'group'
-export type OrderStatus = 'pending_approval' | 'paid' | 'scheduled' | 'out_for_delivery' | 'delivered' | 'cancelled'
+// paid → scheduled (the shop accepted) → out_for_delivery → delivered; failed → scheduled again or refunded
+// (docs/PARTNERS.md §3.4). An e-gift goes paid → delivered at once.
+export type OrderStatus =
+  | 'pending_approval'
+  | 'paid'
+  | 'scheduled'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'failed'
+  | 'refunded'
+  | 'cancelled'
 
 export type LedgerKind = 'gift_payment' | 'transfer' | 'contribution' | 'auto_buy' | 'refund' | 'topup'
 
@@ -159,6 +169,8 @@ export interface UserProfile {
   pinSet?: boolean // from GET/PATCH /me: false until a self-signed-up user creates their payment PIN
   address?: string // where "Giao cho tôi" parcels go
   isAdmin?: boolean // from GET/PATCH /me: in the Cognito group "admin" (the /admin dashboard)
+  partner?: { id: string; name: string; role: 'owner' | 'staff' } // a shop partner's member (the /partner portal)
+  disabled?: boolean // an admin disabled the account: every API call is refused
 }
 
 export interface Memory {
@@ -202,7 +214,17 @@ export interface Product {
   imageUrl: string
   tags: string[]
   deliveryAreas: string[] // empty = e-gift, delivered anywhere
+  // Shop partners (docs/PARTNERS.md): the shop that sells and delivers it, its review status, stock and an edit
+  // waiting for review (the live version stays until it's approved). Seed products are active and unlimited.
+  partnerId?: string
+  status?: ReviewStatus
+  stock?: number // undefined = unlimited
+  reviewNote?: string // why the admin rejected it
+  pending?: Partial<Pick<Product, 'name' | 'price' | 'description' | 'tags' | 'category' | 'deliveryAreas' | 'imageUrl'>>
+  seed?: boolean
 }
+
+export type ReviewStatus = 'draft' | 'pending' | 'active' | 'paused' | 'rejected'
 
 export interface Voucher {
   id: string
@@ -215,6 +237,18 @@ export interface Voucher {
   scope: { merchant?: string; category?: ProductCategory; groupOnly?: boolean }
   stackable: boolean
   expiresAt: string
+  // Offers everyone can use (docs/PARTNERS.md §3.2), next to the user's own wallet vouchers: funded by a shop or by
+  // Giftie, reviewed by an admin, with a budget, a usage cap and a per-user limit
+  owner?: 'partner' | 'giftie'
+  partnerId?: string
+  status?: ReviewStatus | 'expired'
+  startsAt?: string
+  budget?: number // most discount it may give in total
+  usageCap?: number
+  perUserLimit?: number
+  usedCount?: number
+  discountGiven?: number
+  reviewNote?: string
 }
 
 export interface OrderItem {
@@ -252,6 +286,102 @@ export interface Order {
   recipientName?: string // kept when the person is deleted, so the history still says who it was for
   // Where a parcel goes: the recipient's address, or the sender's to hand it over in person (REFINEMENT.md)
   delivery?: { to: 'recipient' | 'sender'; name: string; address: string }
+  // The shop that fulfils it (one shop per order, docs/PARTNERS.md §9.3) and how it went
+  partnerId?: string
+  partnerName?: string
+  autoFulfil?: boolean // the demo courier moves it on a timer; false = the shop updates it in the partner portal
+  acceptBy?: string // a paid parcel not accepted by then is refunded
+  failReason?: string
+  deliveredNote?: string
+  printCard?: boolean // the shop prints the card into the parcel
+  cardPrintedAt?: string
+  voucherDiscounts?: { voucherId: string; amount: number; funder: 'shop' | 'giftie'; free_ship: boolean }[]
+  settled?: { shopNet: number; commission: number; at: string }
+  refundedAmount?: number
+}
+
+// ---------- shop partners (docs/PARTNERS.md) ----------
+
+export type PartnerStatus = 'invited' | 'active' | 'suspended'
+
+export interface DeliveryWindow {
+  from: string // "09:00"
+  to: string
+  fee: number
+}
+
+export interface DeliverySettings {
+  areas: string[] // HCM / HN / DN …; empty = e-gifts only
+  windows: DeliveryWindow[]
+  leadDays: number // earliest delivery: today + leadDays (at least 1)
+  capacityPerWindow?: number
+}
+
+export interface Partner {
+  id: string
+  name: string // also the products' merchant
+  category: ProductCategory
+  ownerEmail: string
+  status: PartnerStatus
+  commissionPct?: number // overrides the category rate
+  printsCards: boolean
+  autoFulfil: boolean // demo: accept and deliver on a timer, no one at the portal
+  delivery: DeliverySettings
+  balance: number // the shop's simulated wallet (§9.6)
+  createdAt: string
+}
+
+export interface PartnerMember {
+  userId: string // Cognito username = the email they signed up with
+  partnerId: string
+  role: 'owner' | 'staff'
+  addedAt: string
+}
+
+export interface PartnerLedgerEntry {
+  id: string
+  kind: 'sale' | 'refund' | 'payout'
+  amount: number // + in, − out
+  balanceAfter: number
+  orderId?: string
+  commission?: number
+  note?: string
+  createdAt: string
+}
+
+export interface Redemption {
+  id: string
+  voucherId: string
+  code: string
+  orderId: string
+  userId: string
+  discount: number
+  at: string
+}
+
+export interface AuditEntry {
+  id: string
+  actorId: string
+  actorRole: 'admin' | 'partner'
+  partnerId?: string
+  action: string
+  target: string
+  reason?: string
+  at: string
+}
+
+// An order in a shop's queue: the order plus whose it is
+export type ShopOrder = Order & {
+  owner: string
+  recipientName?: string
+  recipientPhone?: string
+  card?: Pick<Card, 'message' | 'publicSlug' | 'templateId' | 'style' | 'fromNames'>
+}
+
+export interface PartnerOverview {
+  partner: Partner
+  role: PartnerMember['role']
+  stats: { orders30d: number; acceptRate: number; onTimeRate: number; failed7d: number; sales30d: number; waiting: number }
 }
 
 // The gift email after payment (REFINEMENT.md): sent by the email API, failed, or never configured (the app then
@@ -415,6 +545,7 @@ export interface AdminUserRow {
   funds: number
   openedAt?: string // the opening top-up of a self-signed-up account
   lastActive?: string // latest chat
+  disabled?: boolean // an admin turned the account off (docs/PARTNERS.md §2)
 }
 
 export interface AdminOrderRow
@@ -439,6 +570,33 @@ export interface AdminOverview {
     topTools: { tool: string; count: number }[]
   }
   moneyCheck: { accounts: number; problems: string[] }
+}
+
+export interface ProductInput {
+  name: string
+  category: ProductCategory
+  description: string
+  price: number
+  imageUrl?: string
+  tags: string[]
+  deliveryAreas: string[] // [] = e-gift
+  stock?: number | null // null = unlimited
+}
+
+export interface OfferInput {
+  code: string
+  title: string
+  type: Voucher['type']
+  value: number
+  maxDiscount?: number
+  minSpend: number
+  category?: ProductCategory
+  stackable: boolean
+  startsAt?: string
+  expiresAt: string
+  budget?: number
+  usageCap?: number
+  perUserLimit?: number
 }
 
 export interface BudgetInsight {
@@ -522,6 +680,49 @@ export interface ApiRoutes {
   // --- P2 ---
   // `text`: the whole pasted message, so urgency / OTP requests around the link count too
   'GET /admin/overview': { req: void; res: AdminOverview } // 403 forbidden unless the caller is in the admin group
+  // ---------- admin: shops, accounts, review, refunds, audit (docs/PARTNERS.md §4) ----------
+  'GET /admin/partners': { req: void; res: Partner[] }
+  'POST /admin/partners': {
+    req: { name: string; category: ProductCategory; ownerEmail: string; commissionPct?: number }
+    res: Partner
+  }
+  'PATCH /admin/partners/:id': {
+    req: Partial<Pick<Partner, 'status' | 'commissionPct' | 'printsCards' | 'autoFulfil'>> & { reason?: string }
+    res: Partner
+  }
+  'POST /admin/accounts/:userId/disable': { req: { reason?: string }; res: { userId: string; disabled: boolean } }
+  'POST /admin/accounts/:userId/enable': { req: { reason?: string }; res: { userId: string; disabled: boolean } }
+  'GET /admin/review': { req: void; res: { products: Product[]; vouchers: Voucher[]; partners: Partner[] } }
+  'POST /admin/review/:kind/:id/approve': { req: void; res: { ok: true } }
+  'POST /admin/review/:kind/:id/reject': { req: { reason: string }; res: { ok: true } }
+  'GET /admin/vouchers': { req: void; res: Voucher[] } // Giftie-funded offers
+  'POST /admin/vouchers': { req: OfferInput; res: Voucher }
+  'PATCH /admin/vouchers/:id': { req: Partial<OfferInput> & { status?: 'active' | 'paused' }; res: Voucher }
+  'GET /admin/disputes': { req: void; res: ShopOrder[] } // failed deliveries across shops
+  'POST /admin/refunds': { req: { userId: string; orderId: string; amount?: number; reason: string }; res: Order }
+  'GET /admin/audit': { req: void; res: AuditEntry[] }
+  // ---------- shop partner portal (member of the shop; docs/PARTNERS.md §3) ----------
+  'GET /partner/me': { req: void; res: PartnerOverview }
+  'GET /partner/products': { req: void; res: Product[] }
+  'POST /partner/products': { req: ProductInput; res: Product }
+  'PATCH /partner/products/:id': { req: Partial<ProductInput> & { action?: 'submit' | 'pause' | 'resume' }; res: Product }
+  'GET /partner/vouchers': { req: void; res: Voucher[] }
+  'POST /partner/vouchers': { req: OfferInput; res: Voucher }
+  'PATCH /partner/vouchers/:id': { req: Partial<OfferInput> & { action?: 'submit' | 'pause' | 'resume' }; res: Voucher }
+  'GET /partner/redemptions': { req: void; res: Redemption[] }
+  'GET /partner/orders': { req: void; res: ShopOrder[] }
+  'POST /partner/orders/:owner/:id/:action': { req: { reason?: string; note?: string }; res: ShopOrder }
+  'GET /partner/settings': { req: void; res: Partner }
+  'PUT /partner/settings': { req: Pick<Partner, 'printsCards' | 'autoFulfil' | 'delivery'>; res: Partner }
+  'GET /partner/payouts': { req: void; res: { balance: number; ledger: PartnerLedgerEntry[] } }
+  'POST /partner/payouts/withdraw': { req: void; res: { balance: number; ledger: PartnerLedgerEntry[] } }
+  'GET /partner/members': { req: void; res: PartnerMember[] }
+  'POST /partner/members': { req: { email: string }; res: PartnerMember[] }
+  'DELETE /partner/members/:userId': { req: void; res: PartnerMember[] }
+  // ---------- the user's side of a failed delivery (docs/PARTNERS.md §3.4) ----------
+  'POST /orders/:id/reschedule': { req: { slotId: string }; res: Order }
+  'POST /orders/:id/refund': { req: void; res: Order }
+  'GET /orders/:id/slots': { req: void; res: DeliverySlot[] }
   'GET /team/employees': { req: void; res: Employee[] }
 }
 

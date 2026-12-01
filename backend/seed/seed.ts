@@ -1,12 +1,12 @@
 import { addDays } from '../../src/lib/dates'
 import type { LedgerEntry } from '../../src/shared/contracts'
 import { userToday } from '../shared/clock'
-import { batchWrite, gsi, item, pk, queryModel, queryPartition, sk, type Keys } from '../shared/db'
+import { batchWrite, gsi, item, pk, queryModel, queryPartition, sk, strip, type Keys } from '../shared/db'
 import { deadlineJob, isOpen } from '../shared/funds'
 import { jobPut, type Job } from '../shared/jobs'
 import { deliveryJob } from '../shared/orders'
 import { reminderJob } from '../shared/reminders'
-import { catalog } from './catalog'
+import { catalog, seedOffers, seedPartners, shopId } from './catalog'
 import { buildPersona, type Persona } from './personas'
 
 // Writes seed data (PLAN.md §7). Idempotent: seeding a user deletes their partition (and their funds'
@@ -35,7 +35,13 @@ export function personaItems(p: Persona): Item[] {
     item({ pk: pk.user(u), sk: sk('PROFILE') }, 'PROFILE', p.profile, u),
     ...p.recipients.map((r) => own('RECIPIENT', r.id, r)),
     ...p.occasions.map((o) => own('OCCASION', o.id, o)),
-    ...p.orders.map((o) => own('ORDER', o.id, o)),
+    // Seed orders belong to the shop of their first item and sit in its queue (docs/PARTNERS.md)
+    ...p.orders.map((o) => {
+      const merchant = catalog.find((x) => x.id === o.items[0]?.productId)?.merchant
+      const partnerId = merchant ? shopId(merchant) : undefined
+      const withShop = partnerId ? { ...o, partnerId, partnerName: merchant, autoFulfil: o.autoFulfil ?? true } : o
+      return own('ORDER', o.id, withShop, partnerId ? { gsi1pk: gsi.shop(partnerId), gsi1sk: o.createdAt } : {})
+    }),
     ...p.cards.map((c) => own('CARD', c.id, c, { gsi1pk: gsi.slug(c.publicSlug), gsi1sk: 'CARD' })),
     ...ledgerWithBalances(p).map((l) => own('LEDGER', l.id, l)),
     ...p.vouchers.map((v) => own('VOUCHER', v.id, v)),
@@ -86,11 +92,27 @@ export async function resetUser(userId: string, now = new Date(), name?: string)
   return { deleted: deletes.length, written: puts.length }
 }
 
-// The shared catalog under pk CATALOG; products no longer in the seed are removed
-export async function seedCatalog(): Promise<{ deleted: number; written: number }> {
-  const puts = catalog.map((p) => item({ pk: pk.catalog, sk: sk('PRODUCT', p.id) }, 'PRODUCT', p))
+// The shared catalog under pk CATALOG, the seed shops and their members under pk PARTNERS, and the seed offers.
+// Seed products no longer in the seed are removed; products and offers created by shops and admins are kept, and
+// a seed shop keeps its wallet balance and the settings its owner changed.
+export async function seedCatalog(now = new Date()): Promise<{ deleted: number; written: number }> {
+  const existing = await queryPartition(pk.catalog)
+  const shops = await queryPartition(pk.partners)
+  const { partners, members } = seedPartners(now.toISOString())
+  const puts = [
+    ...catalog.map((p) => item({ pk: pk.catalog, sk: sk('PRODUCT', p.id) }, 'PRODUCT', p)),
+    ...seedOffers(now).map((o) => {
+      const was = existing.find((i) => i.sk === sk('OFFER', o.id))
+      return item({ pk: pk.catalog, sk: sk('OFFER', o.id) }, 'OFFER', was ? { ...o, usedCount: was.usedCount, discountGiven: was.discountGiven } : o)
+    }),
+    ...partners.map((p) => {
+      const was = shops.find((i) => i.sk === sk('PARTNER', p.id))
+      return item({ pk: pk.partners, sk: sk('PARTNER', p.id) }, 'PARTNER', was ? { ...p, ...strip(was), createdAt: was.createdAt ?? p.createdAt } : p)
+    }),
+    ...members.map((m) => item({ pk: pk.partners, sk: sk('MEMBER', m.userId) }, 'MEMBER', m)),
+  ]
   const keep = new Set(puts.map((i) => i.sk))
-  const stale = (await queryPartition(pk.catalog)).filter((i) => !keep.has(i.sk))
+  const stale = existing.filter((i) => i.model === 'PRODUCT' && i.seed === true && !keep.has(i.sk))
   await batchWrite([], stale)
   await batchWrite(puts)
   return { deleted: stale.length, written: puts.length }

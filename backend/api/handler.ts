@@ -1,7 +1,8 @@
 import type { LambdaFunctionURLEvent, LambdaFunctionURLResult } from 'aws-lambda'
 import { DescribeTableCommand, DynamoDBClient } from '@aws-sdk/client-dynamodb'
 import type { ApiResponse } from '../../src/shared/contracts'
-import { Unauthorized, requireUser } from '../shared/auth'
+import { Unauthorized, isAdmin, requireUser } from '../shared/auth'
+import { findStoredProfile } from '../shared/repo'
 import { TABLE_NAME } from '../shared/db'
 import { HttpError, json, parseBody } from '../shared/http'
 import { isPublicPath, match, type Ctx } from './router'
@@ -31,6 +32,10 @@ export async function handler(event: LambdaFunctionURLEvent): Promise<LambdaFunc
         throw err
       }
     }
+
+    // An account an admin disabled can do nothing (docs/PARTNERS.md §2); admins are never blocked
+    if (user && !isAdmin(user) && (await findStoredProfile(user.userId))?.disabled)
+      return json(403, { error: 'account_disabled', message: 'This account is disabled' })
 
     const found = match(routeKeys, method, path)
     if (!found) return json(404, { error: 'no_route', message: `${method} ${path} is not implemented` })

@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next'
 import { Link, useParams } from 'react-router-dom'
 import { CardRenderer } from '../components/card/CardRenderer'
 import { OrderStatusChip } from '../components/orders/OrderStatusChip'
+import { ShopStatus } from '../components/orders/ShopStatus'
 import { CardStudio } from '../components/sheets/CardStudio'
 import { ConfirmSheet } from '../components/sheets/ConfirmSheet'
 import { ErrorState, SkeletonList } from '../components/shell/States'
@@ -73,7 +74,7 @@ export default function OrderDetailPage() {
       month: 'numeric',
     })
   const current = TIMELINE.findLastIndex((s) => at(s))
-  const editable = o.card && !['delivered', 'cancelled'].includes(o.status)
+  const editable = o.card && !['delivered', 'cancelled', 'refunded'].includes(o.status)
   const cardUrl = o.card ? publicCardUrl(o.card.publicSlug) : undefined
 
   async function share() {
@@ -106,6 +107,8 @@ export default function OrderDetailPage() {
             </button>
           )}
         </section>
+
+        <ShopStatus order={o} />
 
         {o.status === 'cancelled' ? (
           <p className="rounded-[var(--radius-card)] bg-canvas px-4 py-3 text-sm text-muted">

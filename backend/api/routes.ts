@@ -19,6 +19,7 @@ import { ConditionFailed, deleteItem, newId, updateItem } from '../shared/db'
 import * as funds from '../shared/funds'
 import { HttpError, notFound } from '../shared/http'
 import { adminOverview } from '../shared/admin'
+import { partnerOf, partnerRoutes } from './partnerRoutes'
 import { isAdmin, type AuthUser } from '../shared/auth'
 import { isEmail } from '../shared/email'
 import { budgetInsight } from '../shared/insights'
@@ -90,6 +91,7 @@ const withPinSet = async (user: AuthUser, p: UserProfile): Promise<UserProfile> 
   ...p,
   pinSet: await hasPin(user.userId),
   isAdmin: isAdmin(user) || undefined,
+  partner: await partnerOf(user.userId),
 })
 
 async function recipientOr404(userId: string, id: string) {
@@ -455,5 +457,8 @@ export const routes: Routes = {
     const fresh = onboarded ? await repo.updateProfile(user.userId, { onboarded: true }) : await repo.getProfile(user.userId)
     return withPinSet(user, fresh)
   },
+
+  // Shop partner portal, admin shop management, failed-delivery choices (docs/PARTNERS.md)
+  ...partnerRoutes,
 }
 

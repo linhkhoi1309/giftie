@@ -389,6 +389,14 @@ Removed permanently at the product owner's request: the `/check-link` page, the 
 - **Page `/admin`:** a full-width desktop web page (its own `WideShell`, outside the phone column; stacks on small screens) with summary tiles (accounts, new in 7 days, paid in 7 days, open funds, chats in 7 days, wallets total); the cross-account money check (`checkMoney` on every account); a users table (demo or self-signed-up, wallet, spent this month, orders, last chat); the 20 most recent orders; orders by status; funds by status with those due in 3 days; agent use over 7 days (chats, people, tool steps and average time, safety-check steps, top tools) and a link to the CloudWatch dashboard for errors and alarms.
 - **View only:** no actions that change data.
 - **How it reads:** `GET /admin/overview` scans the table for profiles, then one Query per account (`backend/shared/admin.ts`), on every request. Fine at demo size (capped at 500 accounts, flagged when cut). A real deployment would keep an account index and running counters instead.
+- **Since §5.23** the admin page also has tabs that change data (shops, review, accounts, Giftie vouchers, disputes, audit log); every change is written to the audit log.
+
+### 5.23 Shop partners ✅ (docs/PARTNERS.md)
+- **Shops deliver their own orders.** Each product belongs to a shop (`partnerId`); an order holds one shop's products. Users only see active products of active shops, in areas the shop delivers to.
+- **Shop portal `/partner`** for accounts with a shop membership (`GET /me` returns `partner`): order queue and actions, products and vouchers (reviewed by an admin), delivery settings, payouts, staff. Routes: `/partner/*` in `backend/api/partnerRoutes.ts`; logic in `backend/shared/partners.ts` and `fulfilment.ts`.
+- **Order states** add `failed` (the shop couldn't deliver: the user picks a new slot or a refund) and `refunded`. A manual shop's paid order waits at `paid` until accepted; the `accept_deadline` job refunds it if nobody accepts in time.
+- **Admin:** invites shops, sets commission, suspends shops, disables accounts, reviews products and vouchers, runs Giftie vouchers, refunds failed deliveries; everything lands in the audit log.
+- **Demo:** `hoamoclan` is the owner of Hoa Mộc Lan (manual shop). Limits: PARTNERS.md "Limits of this build".
 
 ---
 

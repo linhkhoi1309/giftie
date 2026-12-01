@@ -124,7 +124,11 @@ export const putOrder = (userId: string, o: Order) =>
   doc.send(
     new PutCommand({
       TableName: TABLE_NAME,
-      Item: item(orderKey(userId, o.id), 'ORDER', o, userId),
+      Item: {
+        ...item(orderKey(userId, o.id), 'ORDER', o, userId),
+        // The shop's order queue (docs/PARTNERS.md): GSI1 SHOP#<partnerId>, newest last
+        ...(o.partnerId ? { gsi1pk: gsi.shop(o.partnerId), gsi1sk: o.createdAt } : {}),
+      },
       ConditionExpression: 'attribute_not_exists(pk)',
     }),
   )

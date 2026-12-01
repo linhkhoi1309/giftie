@@ -25,6 +25,7 @@ import NotFoundPage from './pages/NotFound'
 const DevCardsPage = import.meta.env.DEV ? lazy(() => import('./pages/DevCards')) : null
 // Admins only, rarely opened: kept out of the main bundle
 const AdminPage = lazy(() => import('./pages/Admin'))
+const PartnerPage = lazy(() => import('./pages/Partner'))
 
 // Route map (DESIGN.md §2). Tab screens share the TopBar + BottomTabs; pushed pages bring their own header.
 export default function App() {
@@ -54,13 +55,21 @@ export default function App() {
           {features.groupGifting && <Route path="groups/:id" element={<GroupFundDetailPage />} />}
           {features.teamDashboard && <Route path="team" element={<TeamPage />} />}
         </Route>
-        {/* The admin dashboard is a desktop web page, not part of the phone app */}
+        {/* The admin dashboard and the shop portal are desktop web pages, not part of the phone app */}
         <Route element={<WideShell />}>
           <Route
             path="admin"
             element={
               <Suspense fallback={null}>
                 <AdminPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="partner"
+            element={
+              <Suspense fallback={null}>
+                <PartnerPage />
               </Suspense>
             }
           />

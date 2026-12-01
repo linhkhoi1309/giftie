@@ -51,6 +51,7 @@ export function summarize(accounts: AccountData[], now = new Date(), truncated =
       funds: a.funds.length,
       openedAt: a.ledger.find((l) => l.id === 'l-open')?.createdAt,
       lastActive: latest(a.conversations.map((c) => c.updatedAt)),
+      ...(a.profile.disabled ? { disabled: true } : {}),
     }
   })
   rows.sort((x, y) => (y.lastActive ?? '').localeCompare(x.lastActive ?? '') || x.userId.localeCompare(y.userId))

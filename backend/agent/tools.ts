@@ -8,6 +8,7 @@ import type {
   Language,
   OccasionType,
   Order,
+  Product,
   ProductCategory,
   Recipient,
   UiBlock,
@@ -25,10 +26,18 @@ import { CardRejected, writeCheckedCard } from '../shared/moderation'
 import { addPerson, kinshipFor, RELATIONSHIPS } from '../shared/people'
 import { createOccasion, nextReminder } from '../shared/reminders'
 import * as repo from '../shared/repo'
-import { areaFromAddress, COURIER_AREAS, findSlot, slotFromText, slotsFor, wantsDeliveryToMe } from '../shared/slots'
+import { areaFromAddress, findSlot, slotFromText, slotsFor, wantsDeliveryToMe } from '../shared/slots'
+import {
+  loadPartners,
+  shopOf,
+  slotLoad,
+  voucherDiscounts,
+  vouchersFor,
+  windowsFor,
+} from '../shared/partners'
 import { buildPendingOrder, buildTransferOrder, capCheck, cartFromCatalog, orderFingerprint, quoteOrder, type StoredOrder } from '../shared/orders'
 import { optimizeVouchers, type Cart } from '../shared/vouchers'
-import { CATEGORIES, fold, loadCatalog, namedProducts, sanitizeText, searchProducts } from './catalog'
+import { CATEGORIES, fold, loadCatalog, servedAreas, namedProducts, sanitizeText, searchProducts } from './catalog'
 import type { ObjectSchema } from './schema'
 
 // Agent tools (PLAN.md §6). Each tool declares its input schema (sent to Bedrock and validated before running),
@@ -253,7 +262,12 @@ const searchCatalog: Tool<SearchArgs> = {
         return namedRecipient(people, input.recipientId ?? '') ?? namedRecipient(people, userMessage)
       })())
     const deliveryArea = input.deliveryArea ?? recipient?.deliveryArea
-    const { hits, matched } = searchProducts(await loadCatalog(), { ...input, deliveryArea, query: userMessage })
+    const { hits, matched } = searchProducts(await loadCatalog(), {
+      ...input,
+      deliveryArea,
+      query: userMessage,
+      servedAreas: await servedAreas(),
+    })
     const flagged: string[] = []
     const items = hits.map(({ product: p }) => {
       const clean = sanitizeText(p.description)
@@ -353,6 +367,17 @@ const presentOptions: Tool<PresentArgs> = {
   },
 }
 
+// ---------- shops (docs/PARTNERS.md) ----------
+
+// The one shop that sells these products (one shop per order), or the shops' names when there are several
+async function shopFor(productIds: string[], catalog: Product[]) {
+  const s = shopOf(productIds, catalog)
+  if ('mixed' in s) return s
+  return { shop: s.partnerId ? (await loadPartners()).find((p) => p.id === s.partnerId) : undefined }
+}
+const mixedNote = (names: string[]) =>
+  `These gifts come from different shops (${names.join(', ')}): one order per shop. Price and order each shop's gift separately, and tell the user in one sentence that they become separate orders.`
+
 // ---------- delivery ----------
 
 type SlotArgs = { recipientId: string; productIds: string[]; date?: string }
@@ -375,8 +400,11 @@ async function deliveryOutcome(
       result: { deliveryNeeded: false, note: 'E-gift: sent as a code right after payment.' },
       summary: 'e-gift, không cần giao',
     }
+  const found = await shopFor(productIds, catalog)
+  if ('mixed' in found) return { result: { error: mixedNote(found.mixed) }, summary: 'nhiều cửa hàng' }
+  const shop = found.shop
   const area = recipient.deliveryArea ?? ''
-  if (!COURIER_AREAS.includes(area) || physical.some((p) => !p.deliveryAreas.includes(area)))
+  if (!area || physical.some((p) => !p.deliveryAreas.includes(area)))
     return {
       result: {
         deliveryAvailable: false,
@@ -391,7 +419,16 @@ async function deliveryOutcome(
     .filter((d) => daysBetween(profile.today, d) >= 1 && daysBetween(profile.today, d) <= 30)
     .sort()[0]
   const target = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : next
-  const slots = slotsFor(profile.today, target)
+  // The shop's own windows and lead time; full windows (capacity) are left out
+  const all = slotsFor(profile.today, target, windowsFor(shop), shop?.delivery.leadDays ?? 1)
+  const cap = shop?.delivery.capacityPerWindow
+  const load = cap ? await slotLoad(shop!.id) : undefined
+  const slots = load ? all.filter((s) => (load.get(s.slotId) ?? 0) < cap!) : all
+  if (!slots.length)
+    return {
+      result: { deliveryAvailable: false, note: `${shop?.name ?? 'The shop'} is fully booked for these days: offer another date or another gift.` },
+      summary: 'hết khung giờ',
+    }
   const dm = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`
   return {
     result: {
@@ -478,7 +515,7 @@ const optimizeVouchersTool: Tool<PriceArgs> = {
         },
         summary: 'unknown products',
       }
-    const b = optimizeVouchers(cart, await repo.listVouchers(ctx.userId))
+    const b = optimizeVouchers(cart, await vouchersFor(ctx.userId))
     const codes = b.voucherIds.map((id) => id.replace(/^v-/, '').toUpperCase())
     const delivery = recipientId
       ? await deliveryOutcome({ recipientId, productIds: items.map((i) => i.productId), date }, ctx)
@@ -687,9 +724,16 @@ export const SLOT_PICK = /^(?:giao|deliver)\b.*\d{1,2}\/\d{1,2}.*\d{1,2}:\d{2}\s
 
 // The slot the user picked: an id from the slot picker, the picker's own text ("Giao Thứ 2, 30/11, 09:00–11:00")
 // passed as the id, or this turn's message. Always re-derived, so the fee comes from the server.
-export function resolveSlot(slotId: string | undefined, userMessage: string, today: string) {
+export function resolveSlot(
+  slotId: string | undefined,
+  userMessage: string,
+  today: string,
+  windows?: { from: string; to: string; fee: number }[],
+) {
   return (
-    (slotId && (findSlot(slotId, today) ?? slotFromText(slotId, today))) || slotFromText(userMessage, today) || undefined
+    (slotId && (findSlot(slotId, today, windows) ?? slotFromText(slotId, today, windows))) ||
+    slotFromText(userMessage, today, windows) ||
+    undefined
   )
 }
 
@@ -726,7 +770,7 @@ const requestApproval: Tool<ApprovalArgs> = {
     const [recipient, catalog, vouchers, card, orders] = await Promise.all([
       repo.getRecipient(userId, recipientId),
       loadCatalog(),
-      repo.listVouchers(userId),
+      vouchersFor(userId),
       cardId ? repo.getCard(userId, cardId) : undefined,
       repo.listOrders(userId),
     ])
@@ -741,6 +785,20 @@ const requestApproval: Tool<ApprovalArgs> = {
       return {
         result: { error: `Unknown productIds: ${cart.unknown.join(', ') || 'none given'}. Use ids from search_catalog.` },
         summary: 'unknown products',
+      }
+
+    // One shop per order (docs/PARTNERS.md §9.3), and only while it has the stock
+    const found = await shopFor(items.map((i) => i.productId), catalog)
+    if ('mixed' in found) return { result: { error: mixedNote(found.mixed) }, summary: 'nhiều cửa hàng' }
+    const shop = found.shop
+    const short = items.flatMap((i) => {
+      const p = catalog.find((x) => x.id === i.productId)
+      return p?.stock !== undefined && p.stock < (i.quantity ?? 1) ? [p] : []
+    })
+    if (short.length)
+      return {
+        result: { error: `Out of stock: ${short.map((p) => `${p.name} (${p.stock} left)`).join(', ')}. Offer a similar gift.` },
+        summary: 'hết hàng',
       }
 
     // Delivery: physical items need an address, a courier to its area and a slot the user picked. The parcel goes to
@@ -770,12 +828,18 @@ const requestApproval: Tool<ApprovalArgs> = {
       if (given && toSender) await repo.updateProfile(userId, { address: given })
       if (given && !toSender) await repo.updateRecipient(userId, recipient.id, { address: given, ...(area ? { deliveryArea: area } : {}) })
       delivery = { to: toSender ? 'sender' : 'recipient', name: toSender ? profile.name : recipient.name, address }
-      if (!COURIER_AREAS.includes(area) || physical.some((p) => !p.deliveryAreas.includes(area)))
+      if (!area || physical.some((p) => !p.deliveryAreas.includes(area)))
         return {
-          result: { error: `No courier delivery to ${area || 'their address'} for these items. Suggest e-gifts instead.` },
+          result: { error: `No delivery to ${area || 'their address'} for these items from ${shop?.name ?? 'this shop'}. Suggest e-gifts instead.` },
           summary: `không giao tới ${area || '?'}`,
         }
-      slot = resolveSlot(slotId, userMessage, profile.today)
+      slot = resolveSlot(slotId, userMessage, profile.today, windowsFor(shop))
+      const cap = shop?.delivery.capacityPerWindow
+      if (slot && cap && ((await slotLoad(shop!.id)).get(slot.slotId) ?? 0) >= cap)
+        return {
+          result: { error: `${shop!.name} is fully booked for that time. Call get_delivery_slots so the user can pick another.` },
+          summary: 'khung giờ đã đầy',
+        }
       if (!slot)
         return {
           result: {
@@ -804,7 +868,17 @@ const requestApproval: Tool<ApprovalArgs> = {
       card &&
       (!card.orderId || card.orderId === same?.id || orders.some((o) => o.id === card.orderId && o.status === 'cancelled'))
     const draft = {
-      ...buildPendingOrder({ id: newId('ord'), cart, quote, recipientId, slot, cardId: usableCard ? card.id : undefined, at }),
+      ...buildPendingOrder({
+        id: newId('ord'),
+        cart,
+        quote,
+        recipientId,
+        slot,
+        cardId: usableCard ? card.id : undefined,
+        at,
+        shop: shop && { id: shop.id, name: shop.name, autoFulfil: shop.autoFulfil, printsCards: shop.printsCards },
+        voucherDiscounts: voucherDiscounts(quote.lines, vouchers),
+      }),
       ...(delivery ? { delivery } : {}),
       fingerprint: asked,
     }
@@ -819,7 +893,12 @@ const requestApproval: Tool<ApprovalArgs> = {
       slot
         ? `giao ${dm(slot.date)}, ${slot.from}–${slot.to}${delivery?.to === 'sender' ? ' cho bạn' : ''} tới ${delivery?.address ?? ''}`
         : 'e-gift gửi ngay sau khi thanh toán',
-      usableCard ? `kèm thiệp ${STYLE_LABEL[card.style] ?? ''}`.trim() : undefined,
+      usableCard ? `kèm thiệp ${STYLE_LABEL[card.style] ?? ''}${shop?.printsCards ? ', in kèm quà' : ''}`.trim() : undefined,
+      shop && !shop.autoFulfil && slot ? `${shop.name} xác nhận đơn sau khi bạn thanh toán` : undefined,
+      ...items.flatMap((i) => {
+        const p = catalog.find((x) => x.id === i.productId)
+        return p?.stock !== undefined && p.stock <= 3 ? [`chỉ còn ${p.stock}`] : []
+      }),
     ]
       .filter(Boolean)
       .join(' · ')
@@ -991,7 +1070,7 @@ const bulkOrder: Tool<BulkArgs> = {
     const [catalog, employees, vouchers, orders] = await Promise.all([
       loadCatalog(),
       repo.listEmployees(userId),
-      repo.listVouchers(userId),
+      vouchersFor(userId),
       repo.listOrders(userId),
     ])
     const product = catalog.find((p) => p.id === productId)
@@ -1013,8 +1092,16 @@ const bulkOrder: Tool<BulkArgs> = {
     const cart = cartFromCatalog([{ productId, quantity: people.length }], catalog)
     if ('unknown' in cart) return { result: { error: 'Unknown product' }, summary: 'unknown product' }
     const quote = quoteOrder(cart, vouchers, undefined, new Date())
+    const shop = product.partnerId ? (await loadPartners()).find((p) => p.id === product.partnerId) : undefined
     const draft = {
-      ...buildPendingOrder({ id: newId('ord'), cart, quote, at: new Date().toISOString() }),
+      ...buildPendingOrder({
+        id: newId('ord'),
+        cart,
+        quote,
+        at: new Date().toISOString(),
+        shop: shop && { id: shop.id, name: shop.name, autoFulfil: true, printsCards: false },
+        voucherDiscounts: voucherDiscounts(quote.lines, vouchers),
+      }),
       employeeIds: people.map((e) => e.id).sort(),
     }
     draft.fingerprint = `${draft.fingerprint}|${draft.employeeIds.join(',')}`

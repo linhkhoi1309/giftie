@@ -4,7 +4,7 @@ import type { GroupFund, Occasion, Recipient, UserProfile } from '../../src/shar
 // Two parts (B4.11b): the fixed rules and workflow, identical for every user and turn so Bedrock can cache them,
 // then what is specific to this user and chat (name, today, caps, chat context), which changes every time.
 
-export const PROMPT_VERSION = '2026-12-03.1' // logged per turn, to tie quality changes to prompt changes
+export const PROMPT_VERSION = '2026-12-03.2' // logged per turn, to tie quality changes to prompt changes
 
 export interface ChatContext {
   recipient?: Recipient
@@ -29,6 +29,7 @@ export function fixedPrompt(toolNames: string[]): string {
       'Offer a card once the gift is chosen (or when asked): call compose_card with recipientId, occasionType and the style they want (default wishes; "thơ"/"lục bát" = luc_bat, formal for bosses and clients). The preview shows the options: say one short sentence to the user (you talk to the sender, never to the person the card is for), never paste the card text.',
       'If nothing fits, search again with fewer keywords or a wider category before saying so. If the budget is too low, show the cheapest good options and say what a bit more would get.',
       'If the person is outside the delivery area, only e-gifts come back: say so in one sentence.',
+      'Each shop delivers its own products, so one order holds products from one shop. If the user wants items from two shops, say they become two orders and do them one at a time.',
     )
     if (has('request_approval'))
       steps.push(
