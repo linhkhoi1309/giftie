@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
-import { AppShell, BareShell } from './components/shell/AppShell'
+import { AppShell, BareShell, WideShell } from './components/shell/AppShell'
 import { RequireAuth } from './components/shell/RequireAuth'
 import CalendarPage from './pages/Calendar'
 import CheckLinkPage from './pages/CheckLink'
@@ -55,6 +55,9 @@ export default function App() {
           {features.linkChecker && <Route path="check-link" element={<CheckLinkPage />} />}
           {features.groupGifting && <Route path="groups/:id" element={<GroupFundDetailPage />} />}
           {features.teamDashboard && <Route path="team" element={<TeamPage />} />}
+        </Route>
+        {/* The admin dashboard is a desktop web page, not part of the phone app */}
+        <Route element={<WideShell />}>
           <Route
             path="admin"
             element={

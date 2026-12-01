@@ -764,6 +764,25 @@
     "agentTitle": "Agent (7 ngày)",
     "agentSummary": "{{chats}} cuộc chat của {{users}} người · {{steps}} bước công cụ, trung bình {{ms}} ms · {{guardrails}} bước kiểm tra an toàn",
     "cloudwatch": "Lỗi và cảnh báo trên CloudWatch",
-    "money": "Đã thanh toán hôm nay {{today}} · 7 ngày {{week}} · hoàn tiền 7 ngày {{refunds}} (ví demo)"
+    "money": "Đã thanh toán hôm nay {{today}} · 7 ngày {{week}} · hoàn tiền 7 ngày {{refunds}} (ví demo)",
+    "webTitle": "Giftie · Quản trị",
+    "backToApp": "Về ứng dụng",
+    "usersSplit": "{{real}} tự đăng ký · {{demo}} demo",
+    "active7d": "{{count}} hoạt động 7 ngày",
+    "paidToday": "hôm nay {{amount}}",
+    "collected": "đã góp {{amount}}",
+    "chatUsers": "của {{count}} người",
+    "refunds": "hoàn 7 ngày {{amount}}",
+    "fundsCol": "Quỹ",
+    "when": "Thời gian",
+    "order": "Đơn",
+    "total": "Tổng",
+    "status": "Trạng thái",
+    "agentChats": "Cuộc chat",
+    "agentUsers": "Người dùng",
+    "agentSteps": "Bước công cụ",
+    "agentAvg": "Trung bình / bước",
+    "agentGuardrails": "Kiểm tra an toàn",
+    "topTools": "Công cụ dùng nhiều nhất"
   }
 }

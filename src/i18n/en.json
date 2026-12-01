@@ -764,6 +764,25 @@
     "agentTitle": "Agent (7 days)",
     "agentSummary": "{{chats}} chats by {{users}} people · {{steps}} tool steps, {{ms}} ms average · {{guardrails}} safety-check steps",
     "cloudwatch": "Errors and alarms in CloudWatch",
-    "money": "Paid today {{today}} · 7 days {{week}} · refunds 7 days {{refunds}} (demo wallet)"
+    "money": "Paid today {{today}} · 7 days {{week}} · refunds 7 days {{refunds}} (demo wallet)",
+    "webTitle": "Giftie · Admin",
+    "backToApp": "Back to app",
+    "usersSplit": "{{real}} signed up · {{demo}} demo",
+    "active7d": "{{count}} active in 7 days",
+    "paidToday": "today {{amount}}",
+    "collected": "{{amount}} collected",
+    "chatUsers": "by {{count}} people",
+    "refunds": "refunds 7 days {{amount}}",
+    "fundsCol": "Funds",
+    "when": "When",
+    "order": "Order",
+    "total": "Total",
+    "status": "Status",
+    "agentChats": "Chats",
+    "agentUsers": "People",
+    "agentSteps": "Tool steps",
+    "agentAvg": "Average per step",
+    "agentGuardrails": "Safety checks",
+    "topTools": "Most used tools"
   }
 }

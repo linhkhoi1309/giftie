@@ -34,6 +34,17 @@ export function AppShell({ variant }: { variant: 'tabs' | 'pushed' }) {
   )
 }
 
+// Desktop pages (the admin dashboard): the full window width, no phone column, no tabs
+export function WideShell() {
+  return (
+    <div className="flex h-full flex-col bg-canvas">
+      <main className="min-h-0 flex-1 overflow-y-auto">
+        <Outlet />
+      </main>
+    </div>
+  )
+}
+
 // Pages outside the app (public card, contribute page, login): same column, no chrome.
 export function BareShell() {
   return (
