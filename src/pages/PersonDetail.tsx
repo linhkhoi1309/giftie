@@ -1,8 +1,10 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { MemoryItem } from '../components/people/MemoryItem'
+import { AddPersonSheet } from '../components/sheets/AddPersonSheet'
+import { Sheet } from '../components/sheets/Sheet'
 import { Avatar, ErrorState, SkeletonList } from '../components/shell/States'
 import { PageHeader } from '../components/shell/TopBar'
 import { ApiFailure, api } from '../lib/api'
@@ -22,13 +24,34 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-// Person detail (DESIGN.md §4.7): profile, what Giftie remembers, occasions, gift history, Plan gift.
+// Person detail (DESIGN.md §4.7): profile, what Giftie remembers, occasions, gift history, Plan gift; "Sửa" edits
+// everything in the add form, and "Xoá" removes the person with their occasions (past orders stay).
 export default function PersonDetailPage() {
   const { id = '' } = useParams()
   const { t, i18n } = useTranslation()
   const me = useMe()
   const person = useRecipient(id)
   const daysLeft = useDaysLeftLabel()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const remove = useMutation({
+    mutationFn: () => api('DELETE /recipients/:id', { params: { id } }),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ['recipients', id] })
+      void queryClient.invalidateQueries({ queryKey: ['recipients'] })
+      void queryClient.invalidateQueries({ queryKey: ['occasions'] })
+      void queryClient.invalidateQueries({ queryKey: ['orders'] })
+      navigate('/people', { replace: true })
+    },
+  })
+  const removeError =
+    remove.error instanceof ApiFailure && remove.error.body.error === 'person_busy'
+      ? t('people.deleteBusy')
+      : remove.error
+        ? t('people.deleteError')
+        : null
 
   if (person.isPending || me.isPending)
     return (
@@ -61,7 +84,14 @@ export default function PersonDetailPage() {
 
   return (
     <>
-      <PageHeader title={r.name} />
+      <PageHeader
+        title={r.name}
+        action={
+          <button type="button" onClick={() => setEditing(true)} className="px-3 text-sm font-semibold text-brand">
+            {t('people.edit')}
+          </button>
+        }
+      />
       <div className="flex flex-col gap-5 p-4">
         <div className="flex flex-col items-center gap-2 pt-2 text-center">
           <Avatar name={r.name} size={72} />
@@ -175,7 +205,47 @@ export default function PersonDetailPage() {
             </ul>
           )}
         </Section>
+
+        <button
+          type="button"
+          onClick={() => {
+            remove.reset()
+            setDeleting(true)
+          }}
+          className="min-h-11 rounded-full border border-danger/30 text-sm font-semibold text-danger"
+        >
+          🗑️ {t('people.delete')}
+        </button>
       </div>
+
+      <AddPersonSheet open={editing} person={r} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
+      <Sheet
+        open={deleting}
+        onClose={() => setDeleting(false)}
+        title={t('people.deleteTitle', { name: r.name })}
+        footer={
+          <div className="flex flex-col gap-2">
+            {removeError && (
+              <p role="alert" className="text-center text-sm text-danger">
+                {removeError}
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate()}
+              className="h-12 rounded-full bg-danger font-semibold text-white disabled:opacity-60"
+            >
+              {remove.isPending ? t('people.deleting') : t('people.deleteConfirm')}
+            </button>
+            <button type="button" onClick={() => setDeleting(false)} className="h-11 text-sm font-semibold text-muted">
+              {t('settings.cancel')}
+            </button>
+          </div>
+        }
+      >
+        <p className="text-sm">{t('people.deleteBody', { name: r.name })}</p>
+      </Sheet>
     </>
   )
 }

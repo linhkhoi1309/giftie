@@ -260,7 +260,15 @@
     "emailHelp": "Sau khi thanh toán, Giftie gửi email kèm link thiệp tới địa chỉ này.",
     "addEmail": "Thêm email",
     "edit": "Sửa",
-    "emailError": "Email chưa đúng định dạng."
+    "emailError": "Email chưa đúng định dạng.",
+    "editTitle": "Sửa thông tin {{name}}",
+    "delete": "Xoá người này",
+    "deleteTitle": "Xoá {{name}}?",
+    "deleteBody": "Giftie sẽ quên {{name}}: thông tin, các điều Giftie ghi nhớ, các dịp và lời nhắc của họ. Lịch sử đơn và giao dịch vẫn được giữ. Không hoàn tác được.",
+    "deleteConfirm": "Xoá vĩnh viễn",
+    "deleting": "Đang xoá…",
+    "deleteBusy": "Đang có quà cho người này chờ thanh toán, đang giao hoặc quỹ nhóm chưa xong. Hoàn tất hoặc huỷ trước rồi xoá nhé.",
+    "deleteError": "Chưa xoá được. Thử lại nhé."
   },
   "states": {
     "errorTitle": "Không tải được",

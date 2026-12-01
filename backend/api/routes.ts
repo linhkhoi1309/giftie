@@ -25,7 +25,7 @@ import { CardRejected, writeCheckedCard } from '../shared/moderation'
 import { jobKey } from '../shared/jobs'
 import { advanceOrders, approveOrder } from '../shared/orders'
 import { checkPin, hasPin, setPin } from '../shared/pin'
-import { addPerson, type NewPerson } from '../shared/people'
+import { addPerson, deletePerson, syncBirthday, type NewPerson } from '../shared/people'
 import { createOccasion, reminderJobId } from '../shared/reminders'
 import * as repo from '../shared/repo'
 import { moveTime } from '../shared/timeMachine'
@@ -66,6 +66,9 @@ function recipientFields(b: Record<string, unknown>, partial: boolean): Partial<
     notes: v.optStr(b.notes, 'notes', 500),
     email: optEmail(b.email),
   }
+  // Editing: an emptied optional field clears it (the edit form sends '')
+  if (partial)
+    for (const k of ['birthday', 'address', 'deliveryArea', 'notes', 'email'] as const) if (b[k] === '') fields[k] = ''
   return fields
 }
 
@@ -169,14 +172,23 @@ export const routes: Routes = {
     }
   },
 
+  // Person detail "Sửa": any field; the birthday occasion and its reminder follow (shared/people.ts)
   'PATCH /recipients/:id': async ({ user, params, body }) => {
+    const before = await recipientOr404(user.userId, params.id)
+    const changes = recipientFields(v.obj(body), true)
+    if (changes.name !== undefined && !changes.name.trim()) throw new HttpError(400, 'invalid_name', 'name is empty')
+    let after: Recipient
     try {
-      return await repo.updateRecipient(user.userId, params.id, recipientFields(v.obj(body), true))
+      after = await repo.updateRecipient(user.userId, params.id, changes)
     } catch (err) {
       if (err instanceof ConditionFailed) throw notFound()
       throw err
     }
+    await syncBirthday(user.userId, before, after)
+    return after
   },
+
+  'DELETE /recipients/:id': ({ user, params }) => deletePerson(user.userId, params.id),
 
   // Privacy screen (K4.9): forget one memory
   'DELETE /recipients/:id/memories/:memoryId': async ({ user, params }) => {

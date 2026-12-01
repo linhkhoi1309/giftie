@@ -92,7 +92,9 @@ export default function OrderDetailPage() {
             <h1 className="text-lg font-bold">{orderTitle(o, t)}</h1>
             <OrderStatusChip status={o.status} />
           </div>
-          {recipient.data && <p className="text-sm text-muted">→ {recipient.data.name}</p>}
+          {(recipient.data || order.data?.recipientName) && (
+            <p className="text-sm text-muted">→ {recipient.data?.name ?? order.data?.recipientName}</p>
+          )}
           <p className="mt-1 text-2xl font-bold tabular-nums">{formatVnd(o.total)}</p>
           {o.status === 'pending_approval' && (
             <button

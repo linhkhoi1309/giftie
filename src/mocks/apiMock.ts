@@ -379,6 +379,24 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
     if (!r) throw Object.assign(new Error('not_found'), { status: 404 })
     return { ...r, occasions: occasions.filter((o) => o.recipientId === id), orders: orders.filter((o) => o.recipientId === id) }
   },
+  'PATCH /recipients/:id': ({ id }, body) => {
+    const r = recipients.find((x) => x.id === id)
+    if (!r) throw fail(404, 'not_found')
+    Object.assign(r, body)
+    const bday = occasions.find((o) => o.recipientId === id && o.type === 'birthday')
+    if (bday && r.birthday) bday.date = r.birthday
+    return r
+  },
+  // Same rule as the backend (shared/people.ts): not while a gift for them is still in progress
+  'DELETE /recipients/:id': ({ id }) => {
+    const i = recipients.findIndex((x) => x.id === id)
+    if (i < 0) throw fail(404, 'not_found')
+    const live = ['pending_approval', 'paid', 'scheduled', 'out_for_delivery']
+    if (orders.some((o) => o.recipientId === id && live.includes(o.status))) throw fail(409, 'person_busy')
+    for (const o of orders) if (o.recipientId === id) o.recipientName ??= recipients[i].name
+    for (let j = occasions.length - 1; j >= 0; j--) if (occasions[j].recipientId === id) occasions.splice(j, 1)
+    recipients.splice(i, 1)
+  },
   'DELETE /recipients/:id/memories/:memoryId': ({ id, memoryId }) => {
     const r = recipients.find((x) => x.id === id)
     if (!r) throw fail(404, 'not_found')

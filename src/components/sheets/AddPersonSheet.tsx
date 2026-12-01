@@ -19,41 +19,52 @@ const RELATIONSHIPS: { key: string; kinship: string }[] = [
 ]
 const AREAS = ['HCM', 'HN', 'DN'] as const
 
-// "+ Thêm" on People: who they are, how you call them, birthday (adds a yearly reminder), interests, where to deliver
-export function AddPersonSheet(props: { open: boolean; onClose: () => void; onSaved: (r: Recipient) => void }) {
+type Props = { open: boolean; onClose: () => void; onSaved: (r: Recipient) => void; person?: Recipient }
+
+// "+ Thêm" on People: who they are, how you call them, birthday (adds a yearly reminder), interests, where to deliver.
+// With `person`, the same form edits them ("Sửa" on Person detail); an emptied optional field is cleared.
+export function AddPersonSheet(props: Props) {
   return props.open ? <AddPerson {...props} /> : null
 }
 
-function AddPerson({ onClose, onSaved }: { onClose: () => void; onSaved: (r: Recipient) => void }) {
+function AddPerson({ onClose, onSaved, person }: Omit<Props, 'open'>) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [name, setName] = useState('')
-  const [relationship, setRelationship] = useState('friend')
-  const [kinship, setKinship] = useState('bạn')
-  const [birthday, setBirthday] = useState('')
-  const [interests, setInterests] = useState('')
-  const [area, setArea] = useState<string>('HCM')
-  const [address, setAddress] = useState('')
-  const [email, setEmail] = useState('')
+  const [name, setName] = useState(person?.name ?? '')
+  const [relationship, setRelationship] = useState(person?.relationship ?? 'friend')
+  const [kinship, setKinship] = useState(person?.kinshipTerm ?? 'bạn')
+  const [birthday, setBirthday] = useState(person?.birthday ?? '')
+  const [interests, setInterests] = useState(person?.interests.join(', ') ?? '')
+  const [area, setArea] = useState<string>(person ? (person.deliveryArea ?? '') : 'HCM')
+  const [address, setAddress] = useState(person?.address ?? '')
+  const [email, setEmail] = useState(person?.email ?? '')
+  // A relationship from the agent or the seed that has no chip ("wife", "mentor") still shows as one
+  const chips = RELATIONSHIPS.some((r) => r.key === relationship)
+    ? RELATIONSHIPS
+    : [{ key: relationship, kinship }, ...RELATIONSHIPS]
 
   const save = useMutation({
-    mutationFn: () =>
-      api('POST /recipients', {
-        body: {
-          name: name.trim(),
-          relationship,
-          kinshipTerm: kinship.trim() || name.trim(),
-          birthday: birthday || undefined,
-          interests: interests
-            .split(/[,;\n]/)
-            .map((s) => s.trim())
-            .filter(Boolean)
-            .slice(0, 10),
-          deliveryArea: area || undefined,
-          address: address.trim() || undefined,
-          email: email.trim().toLowerCase() || undefined,
-        },
-      }),
+    mutationFn: () => {
+      const fields = {
+        name: name.trim(),
+        relationship,
+        kinshipTerm: kinship.trim() || name.trim(),
+        interests: interests
+          .split(/[,;\n]/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 10),
+      }
+      const optional = {
+        birthday,
+        deliveryArea: area,
+        address: address.trim(),
+        email: email.trim().toLowerCase(),
+      }
+      if (person) return api('PATCH /recipients/:id', { params: { id: person.id }, body: { ...fields, ...optional } })
+      const given = Object.fromEntries(Object.entries(optional).filter(([, v]) => v))
+      return api('POST /recipients', { body: { ...fields, ...given } })
+    },
     onSuccess: (r) => {
       void queryClient.invalidateQueries({ queryKey: ['recipients'] })
       void queryClient.invalidateQueries({ queryKey: ['occasions'] })
@@ -74,7 +85,7 @@ function AddPerson({ onClose, onSaved }: { onClose: () => void; onSaved: (r: Rec
     <Sheet
       open
       onClose={onClose}
-      title={t('people.addTitle')}
+      title={person ? t('people.editTitle', { name: person.name }) : t('people.addTitle')}
       footer={
         <>
           {save.isError && (
@@ -101,7 +112,7 @@ function AddPerson({ onClose, onSaved }: { onClose: () => void; onSaved: (r: Rec
             onChange={(e) => setName(e.target.value)}
             placeholder={t('people.namePlaceholder')}
             maxLength={60}
-            autoFocus
+            autoFocus={!person}
             className={field}
           />
         </label>
@@ -109,7 +120,7 @@ function AddPerson({ onClose, onSaved }: { onClose: () => void; onSaved: (r: Rec
         <div className="flex flex-col gap-2 text-sm font-medium">
           {t('people.relationship')}
           <div className="flex flex-wrap gap-2">
-            {RELATIONSHIPS.map((r) => (
+            {chips.map((r) => (
               <button
                 key={r.key}
                 type="button"
@@ -120,7 +131,7 @@ function AddPerson({ onClose, onSaved }: { onClose: () => void; onSaved: (r: Rec
                 }}
                 className={chip(relationship === r.key)}
               >
-                {t(`people.rel.${r.key}`)}
+                {t(`people.rel.${r.key}`, { defaultValue: r.key })}
               </button>
             ))}
           </div>

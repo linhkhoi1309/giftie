@@ -248,6 +248,7 @@ export interface Order {
   employeeIds?: string[] // P2 bulk order (B4.10): one e-gift code per employee, one approval for all
   createdAt: string
   email?: GiftEmail // the email to the recipient after payment
+  recipientName?: string // kept when the person is deleted, so the history still says who it was for
 }
 
 // The gift email after payment (REFINEMENT.md): sent by the email API, failed, or never configured (the app then
@@ -434,6 +435,9 @@ export interface ApiRoutes {
   'GET /recipients/:id': { req: void; res: Recipient & { occasions: Occasion[]; orders: Order[] } }
   'PATCH /recipients/:id': { req: Partial<Omit<Recipient, 'id' | 'memories'>>; res: Recipient }
   'DELETE /recipients/:id/memories/:memoryId': { req: void; res: Recipient } // P2 privacy screen
+  // The person, their occasions, reminders and memories; past orders stay. 409 person_busy while a gift for them is
+  // waiting for the PIN, on its way, or in an open group fund
+  'DELETE /recipients/:id': { req: void; res: void }
   'GET /occasions': { req: void; res: Occasion[] } // ?from=&to= (shifted dates)
   'GET /insights/budget': { req: void; res: BudgetInsight }
   'POST /occasions': { req: Omit<Occasion, 'id'>; res: Occasion }

@@ -99,6 +99,7 @@ const userKey = (userId: string, model: Parameters<typeof sk>[0], id: string) =>
 })
 
 export const listRecipients = (userId: string) => queryModel<Recipient>(pk.user(userId), 'RECIPIENT')
+export const recipientKey = (userId: string, id: string) => userKey(userId, 'RECIPIENT', id)
 export const getRecipient = (userId: string, id: string) => getItem<Recipient>(userKey(userId, 'RECIPIENT', id))
 export const putRecipient = (userId: string, r: Recipient) =>
   putItem(userKey(userId, 'RECIPIENT', r.id), 'RECIPIENT', r, userId)

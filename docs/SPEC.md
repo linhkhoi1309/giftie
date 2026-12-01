@@ -269,6 +269,8 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
   - **Birthday:** a birthday also creates a yearly "Sinh nhật <name>" occasion with a reminder 7 days before.
   - **Agent behaviour:** saves right away with what it knows, without asking for the rest first. For an unknown person it offers to save once, and saves after the user agrees. A duplicate name returns the existing person.
 - **Person detail** (`/people/:id`): profile, memories with their source (user or agent), occasions, gift history, and "Plan gift".
+- **Edit** ("Sửa" on Person detail): the add form, pre-filled; every field can be changed, and an emptied optional field is cleared. The yearly birthday occasion follows a new birthday (its reminder is re-armed), is added for a new one or removed with it, and a default "Sinh nhật <name>" title follows a new name.
+- **Delete** ("Xoá người này", with a confirmation): removes the person, their memories, occasions and reminders. Past orders and the ledger stay, and the orders keep the person's name. Refused (409 `person_busy`) while a gift for them is waiting for the PIN, on its way, or in a group fund that isn't finished.
 - **Memories:** likes, dislikes, allergies and past gifts guide the search (e.g. a pollen allergy excludes flowers). They can be deleted one by one.
 - **Privacy screen** (`/settings/privacy`): everything Giftie remembers about each person, where each fact came from, delete one, or delete all agent-learned facts. Framed against Decree 13/2023.
 
@@ -415,7 +417,7 @@ Every route needs a Cognito token except `/health`, `/public/*` and `/momo/ipn`.
 |---|---|
 | Profile | `GET /me` (opens a new account; includes `pinSet`), `PATCH /me` (name, language, caps with PIN when raising, budget, onboarded), `POST /me/pin` (create, or change with `currentPin`) |
 | Wallet | `GET /ledger`, `GET /vouchers` |
-| People | `GET/POST /recipients`, `GET/PATCH /recipients/:id`, `DELETE /recipients/:id/memories/:memoryId` |
+| People | `GET/POST /recipients`, `GET/PATCH/DELETE /recipients/:id`, `DELETE /recipients/:id/memories/:memoryId` |
 | Occasions | `GET/POST /occasions`, `DELETE /occasions/:id` |
 | Insight | `GET /insights/budget` |
 | Orders | `GET /orders`, `GET /orders/:id`, `POST /orders/:id/approve` (PIN), `POST /orders/:id/cancel` |

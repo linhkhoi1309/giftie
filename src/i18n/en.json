@@ -260,7 +260,15 @@
     "emailHelp": "After payment, Giftie emails the card link to this address.",
     "addEmail": "Add email",
     "edit": "Edit",
-    "emailError": "That doesn't look like an email address."
+    "emailError": "That doesn't look like an email address.",
+    "editTitle": "Edit {{name}}",
+    "delete": "Delete this person",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteBody": "Giftie will forget {{name}}: their details, what Giftie remembers, their occasions and reminders. Your order and payment history stays. This can't be undone.",
+    "deleteConfirm": "Delete permanently",
+    "deleting": "Deleting…",
+    "deleteBusy": "A gift for this person is waiting for payment, on its way, or in an unfinished group fund. Finish or cancel it first.",
+    "deleteError": "Couldn't delete. Try again."
   },
   "states": {
     "errorTitle": "Couldn't load this",
