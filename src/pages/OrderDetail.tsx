@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { CardRenderer } from '../components/card/CardRenderer'
 import { OrderStatusChip } from '../components/orders/OrderStatusChip'
 import { ShopStatus } from '../components/orders/ShopStatus'
@@ -40,7 +40,9 @@ export default function OrderDetailPage() {
   const me = useMe()
   const recipient = useRecipient(order.data?.recipientId ?? '')
   const [studioOpen, setStudioOpen] = useState(false)
-  const [payOpen, setPayOpen] = useState(false)
+  // The Shop tab's checkout lands here with the payment sheet already open
+  const location = useLocation()
+  const [payOpen, setPayOpen] = useState(() => (location.state as { pay?: boolean } | null)?.pay === true)
   const [copied, setCopied] = useState(false)
 
   if (order.isPending)

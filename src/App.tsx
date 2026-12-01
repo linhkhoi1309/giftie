@@ -26,6 +26,8 @@ const DevCardsPage = import.meta.env.DEV ? lazy(() => import('./pages/DevCards')
 // Admins only, rarely opened: kept out of the main bundle
 const AdminPage = lazy(() => import('./pages/Admin'))
 const PartnerPage = lazy(() => import('./pages/Partner'))
+const ShopPage = lazy(() => import('./pages/Shop'))
+const ShopDetailPage = lazy(() => import('./pages/ShopDetail'))
 
 // Route map (DESIGN.md §2). Tab screens share the TopBar + BottomTabs; pushed pages bring their own header.
 export default function App() {
@@ -52,6 +54,22 @@ export default function App() {
           <Route path="people" element={<PeoplePage />} />
           <Route path="people/:id" element={<PersonDetailPage />} />
           <Route path="orders/:id" element={<OrderDetailPage />} />
+          <Route
+            path="shop"
+            element={
+              <Suspense fallback={null}>
+                <ShopPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="shop/:id"
+            element={
+              <Suspense fallback={null}>
+                <ShopDetailPage />
+              </Suspense>
+            }
+          />
           {features.groupGifting && <Route path="groups/:id" element={<GroupFundDetailPage />} />}
           {features.teamDashboard && <Route path="team" element={<TeamPage />} />}
         </Route>

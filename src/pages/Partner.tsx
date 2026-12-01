@@ -31,6 +31,8 @@ import type {
 
 const CATEGORIES: ProductCategory[] = ['flowers', 'cakes', 'tea_coffee', 'plants', 'cosmetics', 'gadgets', 'experiences', 'egift', 'fashion', 'toys']
 const AREAS = ['HCM', 'HN', 'DN']
+// Giftie's commission when the shop has no rate of its own (backend/shared/partners.ts COMMISSION_BY_CATEGORY)
+const CATEGORY_COMMISSION: Partial<Record<ProductCategory, number>> = { egift: 8, experiences: 15 }
 type Tab = 'overview' | 'orders' | 'products' | 'vouchers' | 'delivery' | 'payouts' | 'team'
 
 const errorText = (err: unknown) => (err instanceof ApiFailure ? err.body.message : err ? String(err) : null)
@@ -146,7 +148,7 @@ function Overview({ o, onTab }: { o: NonNullable<ReturnType<typeof usePartnerMe>
           <Button onClick={() => onTab('delivery')}>🚚 {t('partner.tabs.delivery')}</Button>
         </div>
         <p className="mt-4 text-xs text-muted">
-          {t('partner.commission', { pct: o.partner.commissionPct ?? '8–15' })} ·{' '}
+          {t('partner.commission', { pct: o.partner.commissionPct ?? (CATEGORY_COMMISSION[o.partner.category] ?? 12) })} ·{' '}
           {o.partner.autoFulfil ? t('partner.autoOn') : t('partner.autoOff')}
         </p>
       </Card>

@@ -20,6 +20,7 @@ import * as funds from '../shared/funds'
 import { HttpError, notFound } from '../shared/http'
 import { adminOverview } from '../shared/admin'
 import { partnerOf, partnerRoutes } from './partnerRoutes'
+import { shopRoutes } from './shopRoutes'
 import { isAdmin, type AuthUser } from '../shared/auth'
 import { isEmail } from '../shared/email'
 import { budgetInsight } from '../shared/insights'
@@ -460,5 +461,7 @@ export const routes: Routes = {
 
   // Shop partner portal, admin shop management, failed-delivery choices (docs/PARTNERS.md)
   ...partnerRoutes,
+  // The Shop tab: browse partner shops and buy without the assistant
+  ...shopRoutes,
 }
 

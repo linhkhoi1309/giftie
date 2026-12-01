@@ -737,7 +737,8 @@ export function resolveSlot(
   )
 }
 
-const requestApproval: Tool<ApprovalArgs> = {
+// Also run by the Shop tab's checkout (api/shopRoutes.ts), so a manual order passes the same checks
+export const requestApproval: Tool<ApprovalArgs> = {
   name: 'request_approval',
   description:
     "Create the order as 'waiting for your approval' and show the approval card, where the user reviews it and pays with their PIN. Call it once the gift is chosen, a delivery slot is picked (physical gifts) and the card is written or skipped. Give productIds, quantities, recipientId, the slotId from the slot picker (or the slot text the user sent) and the cardId from compose_card. A parcel needs an address: the saved person's is used; if they have none, it returns an error, so ask where to deliver in one short question and call it again with address (it is saved to them). If the user wants it delivered to themselves to hand over in person ('giao cho tôi'), pass deliverTo 'sender' (and address if they give one). The server prices everything again and checks the limits; this ends your turn. Never say the order is paid.",

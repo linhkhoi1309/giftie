@@ -209,6 +209,8 @@ function QuickActions() {
   const employees = useEmployees(features.teamDashboard)
   const actions = [
     { to: '/agent', icon: '🎁', label: t('home.actionPlan') },
+    // Browse partner shops and buy without the assistant
+    { to: '/shop', icon: '🛍️', label: t('home.actionShop') },
     ...(features.groupGifting
       ? [{ to: askLink(t('groups.newPrompt')), icon: '👥', label: t('home.actionGroup') }]
       : []),

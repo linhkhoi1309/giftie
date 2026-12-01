@@ -398,6 +398,11 @@ Removed permanently at the product owner's request: the `/check-link` page, the 
 - **Admin:** invites shops, sets commission, suspends shops, disables accounts, reviews products and vouchers, runs Giftie vouchers, refunds failed deliveries; everything lands in the audit log.
 - **Demo:** `hoamoclan` is the owner of Hoa Mộc Lan (manual shop). Limits: PARTNERS.md "Limits of this build".
 
+### 5.24 Shop tab (buy without the assistant) ✅
+- **Where:** Home → quick action "🛍️ Cửa hàng" → `/shop`: search over every product (accent-insensitive), category chips, the deals the user can use now (their vouchers, shop offers and Giftie offers), and the partner shops with what they sell, where they deliver and their deals. `/shop/:id` is one shop; tapping a product opens the buy sheet.
+- **Buy sheet:** quantity (up to 3, within stock), who it is for (saved people), deliver to them or to me, address (saved, or typed and then saved like in chat), an optional date and the shop's own delivery windows, an optional card message (becomes a card the shop prints if it prints cards), and the live price with the best vouchers applied automatically.
+- **Same rules as the assistant:** `POST /shop/quote` prices the cart with the same optimiser; `POST /shop/checkout` runs the assistant's own `request_approval` tool, so one shop per order, stock, delivery area, capacity, limits and duplicate-order checks are identical. The order is created waiting for approval and the payment sheet opens on its order page (PIN).
+
 ---
 
 ## 6. Data, API and jobs

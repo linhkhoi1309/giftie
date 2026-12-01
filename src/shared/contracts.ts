@@ -378,6 +378,41 @@ export type ShopOrder = Order & {
   card?: Pick<Card, 'message' | 'publicSlug' | 'templateId' | 'style' | 'fromNames'>
 }
 
+// The Shop tab (manual buying): a shop as users see it, and a quote for a cart
+export interface ShopSummary {
+  id: string
+  name: string
+  category: ProductCategory
+  areas: string[]
+  printsCards: boolean
+  leadDays: number
+  productCount: number
+  minPrice: number
+  categories: ProductCategory[]
+  deals: string[] // titles of the shop's own vouchers the user can use
+}
+
+export interface ShopQuote {
+  lines: PriceLine[]
+  total: number
+  saved: number
+  physical: boolean // needs delivery (else an e-gift)
+  slots: DeliverySlot[]
+  area?: string // where it would be delivered
+  deliverable: boolean
+  shopAreas: string[]
+}
+
+export interface ShopCheckout {
+  items: { productId: string; quantity?: number }[]
+  recipientId: string
+  slotId?: string
+  deliverTo?: 'recipient' | 'sender'
+  address?: string
+  cardMessage?: string
+  occasionType?: OccasionType
+}
+
 export interface PartnerOverview {
   partner: Partner
   role: PartnerMember['role']
@@ -723,6 +758,15 @@ export interface ApiRoutes {
   'POST /orders/:id/reschedule': { req: { slotId: string }; res: Order }
   'POST /orders/:id/refund': { req: void; res: Order }
   'GET /orders/:id/slots': { req: void; res: DeliverySlot[] }
+
+  // ---------- Shop tab: browse shops and buy without the assistant ----------
+  'GET /shop': { req: void; res: { shops: ShopSummary[]; deals: Voucher[]; products: (Product & { shopName: string })[] } }
+  'GET /shop/:id': { req: void; res: { shop: ShopSummary; products: Product[]; offers: Voucher[] } }
+  'POST /shop/quote': {
+    req: Pick<ShopCheckout, 'items' | 'slotId' | 'deliverTo' | 'address'> & { recipientId?: string; date?: string }
+    res: ShopQuote
+  }
+  'POST /shop/checkout': { req: ShopCheckout; res: { orderId: string } }
   'GET /team/employees': { req: void; res: Employee[] }
 }
 

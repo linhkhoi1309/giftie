@@ -42,7 +42,8 @@
     "actionPlan": "Plan a gift",
     "actionGroup": "Group gift",
     "recent": "Recent",
-    "actionTeam": "Team gifts"
+    "actionTeam": "Team gifts",
+    "actionShop": "Shop"
   },
   "settings": {
     "language": "Language",
@@ -1037,5 +1038,43 @@
     "page": "Page {{page}} of {{pages}} · {{total}} items",
     "prev": "Previous page",
     "next": "Next page"
+  },
+  "shop": {
+    "title": "Shop",
+    "search": "Search gifts, shops…",
+    "categories": "Categories",
+    "all": "All",
+    "deals": "Deals for you",
+    "dealsAuto": "The best deals are applied automatically when you order.",
+    "allShops": "All shops",
+    "minSpend": "min {{amount}}",
+    "freeShip": "Free delivery",
+    "shops": "Partner shops ({{count}})",
+    "products": "{{count}} products",
+    "from": "From {{amount}}",
+    "printsCards": "prints cards",
+    "printsCardsLong": "The shop prints the card and sends it with the gift",
+    "eGift": "E-gift",
+    "eGiftOnly": "E-gift: the code is sent right after payment",
+    "deliversTo": "The shop delivers in {{areas}}",
+    "leadDays": "Order at least {{count}} day(s) ahead",
+    "noResults": "No matching gifts",
+    "soldOut": "Sold out",
+    "left": "Only {{count}} left",
+    "quantity": "Quantity",
+    "for": "For",
+    "addPerson": "Add a person first",
+    "address": "Delivery address",
+    "addressHint": "Street, ward, city",
+    "change": "Change",
+    "date": "Delivery date (optional)",
+    "card": "Card message (optional)",
+    "cardHint": "A few words to go with the gift…",
+    "occasion": "Occasion",
+    "order": "Order · {{total}}",
+    "pickPerson": "Pick who it is for",
+    "needAddress": "Enter a delivery address",
+    "pickSlot": "Pick a delivery time",
+    "notDeliverable": "The shop doesn’t deliver to {{area}} (only {{areas}})"
   }
 }

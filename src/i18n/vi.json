@@ -42,7 +42,8 @@
     "actionPlan": "Lên kế hoạch quà",
     "actionGroup": "Góp quà nhóm",
     "recent": "Gần đây",
-    "actionTeam": "Quà nhân viên"
+    "actionTeam": "Quà nhân viên",
+    "actionShop": "Cửa hàng"
   },
   "settings": {
     "language": "Ngôn ngữ",
@@ -1037,5 +1038,43 @@
     "page": "Trang {{page}}/{{pages}} · {{total}} mục",
     "prev": "Trang trước",
     "next": "Trang sau"
+  },
+  "shop": {
+    "title": "Cửa hàng",
+    "search": "Tìm quà, cửa hàng…",
+    "categories": "Danh mục",
+    "all": "Tất cả",
+    "deals": "Ưu đãi cho bạn",
+    "dealsAuto": "Ưu đãi tốt nhất được áp dụng tự động khi bạn đặt.",
+    "allShops": "Mọi cửa hàng",
+    "minSpend": "đơn từ {{amount}}",
+    "freeShip": "Miễn phí giao",
+    "shops": "Cửa hàng đối tác ({{count}})",
+    "products": "{{count}} sản phẩm",
+    "from": "Từ {{amount}}",
+    "printsCards": "in thiệp",
+    "printsCardsLong": "Cửa hàng in thiệp và gửi kèm quà",
+    "eGift": "Quà điện tử",
+    "eGiftOnly": "Quà điện tử: gửi mã ngay sau khi thanh toán",
+    "deliversTo": "Cửa hàng tự giao tại {{areas}}",
+    "leadDays": "Đặt trước ít nhất {{count}} ngày",
+    "noResults": "Không tìm thấy quà phù hợp",
+    "soldOut": "Hết hàng",
+    "left": "Chỉ còn {{count}}",
+    "quantity": "Số lượng",
+    "for": "Tặng cho",
+    "addPerson": "Thêm người thân trước",
+    "address": "Địa chỉ giao",
+    "addressHint": "Số nhà, đường, phường, thành phố",
+    "change": "Đổi",
+    "date": "Ngày muốn giao (tuỳ chọn)",
+    "card": "Lời chúc trên thiệp (tuỳ chọn)",
+    "cardHint": "Viết vài lời gửi kèm quà…",
+    "occasion": "Dịp",
+    "order": "Đặt quà · {{total}}",
+    "pickPerson": "Chọn người nhận",
+    "needAddress": "Nhập địa chỉ giao",
+    "pickSlot": "Chọn giờ giao",
+    "notDeliverable": "Cửa hàng không giao tới {{area}} (chỉ giao {{areas}})"
   }
 }
