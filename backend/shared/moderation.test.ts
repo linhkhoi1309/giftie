@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { checkLink } from '../../src/lib/linkCheck'
 import type { AgentEvent } from '../../src/shared/contracts'
 import { preflight } from '../agent/preflight'
-import { HAS_LINK } from '../agent/tools'
-import { combine } from './linkSafety'
 import { CardRejected, denylistHits, maskSecrets, moderateCard, writeCheckedCard } from './moderation'
 
 describe('secrets in chat input (B2.8)', () => {
@@ -59,26 +56,5 @@ describe('card moderation (B2.8)', () => {
     const bad = async () => (calls++, [opt('vcl')])
     await expect(writeCheckedCard(bad)).rejects.toBeInstanceOf(CardRejected)
     expect(calls).toBe(2)
-  })
-})
-
-describe('scam links (B4.5)', () => {
-  it('spots links in chat messages, with or without http', () => {
-    expect(HAS_LINK.test('Có ai gửi momo-qua.xyz/nhan cho mình')).toBe(true)
-    expect(HAS_LINK.test('xem https://example.org/a')).toBe(true)
-    expect(HAS_LINK.test('Sinh nhật mẹ tầm 500k, mẹ thích trà')).toBe(false)
-  })
-
-  it('lets the model raise a verdict but never lower it', () => {
-    const safe = checkLink('https://tiki.vn/sach')
-    expect(safe.verdict).toBe('safe')
-    expect(combine(safe, { risk: 'high', reason: 'Tin nhắn đòi OTP' })).toMatchObject({
-      verdict: 'dangerous',
-      reasons: ['Giftie AI: Tin nhắn đòi OTP'],
-    })
-    const bad = checkLink('http://momo-qua.xyz/nhan-qua')
-    expect(bad.verdict).toBe('dangerous')
-    expect(combine(bad, { risk: 'low', reason: 'ok' })).toBe(bad)
-    expect(combine(safe, undefined)).toBe(safe)
   })
 })

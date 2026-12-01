@@ -22,7 +22,6 @@ import * as funds from '../shared/funds'
 import { HttpError } from '../shared/http'
 import { budgetInsight } from '../shared/insights'
 import { CardRejected, writeCheckedCard } from '../shared/moderation'
-import { checkLinkSafety, extractUrl } from '../shared/linkSafety'
 import { addPerson, kinshipFor, RELATIONSHIPS } from '../shared/people'
 import { createOccasion, nextReminder } from '../shared/reminders'
 import * as repo from '../shared/repo'
@@ -1259,36 +1258,6 @@ const getBudgetInsight: Tool = {
   },
 }
 
-// ---------- scam links (B4.5) ----------
-
-// A message that carries a link (with or without http), e.g. "momo-qua.xyz/nhan"
-export const HAS_LINK = /https?:\/\/|\b[a-z0-9-]+\.(?:xyz|top|click|icu|online|site|live|cc|vn|com|net|org|ly|me|io|info)\b/i
-
-const checkLinkTool: Tool<{ url: string; text?: string }> = {
-  name: 'check_link_safety',
-  description:
-    'Check whether a link the user received is a scam (fake gift or voucher pages, look-alike wallet or bank domains, OTP requests). Give the url and the message it came with. The app shows a red / yellow / green verdict card; explain it in one or two sentences and never tell the user to enter an OTP or password anywhere. The link is never opened.',
-  input: {
-    type: 'object',
-    properties: {
-      url: { type: 'string', maxLength: 2000 },
-      text: { type: 'string', maxLength: 3000, description: 'the whole message around the link' },
-    },
-    required: ['url'],
-  },
-  label: (lang) => vi(lang, 'Kiểm tra link', 'Checking the link'),
-  summarize: (i) => i.url.slice(0, 80),
-  guardrail: true,
-  run: async ({ url, text }) => {
-    const block = await checkLinkSafety(url, text)
-    return {
-      result: { verdict: block.verdict, reasons: block.reasons, note: 'The verdict card is on screen.' },
-      summary: block.verdict === 'safe' ? 'An toàn' : `${block.verdict}: ${block.reasons.length} dấu hiệu`,
-      blocks: [block],
-    }
-  },
-}
-
 // ---------- group gifting (B3.7) ----------
 
 type FundArgs = {
@@ -1486,24 +1455,6 @@ async function fundProgress(fund: GroupFund) {
   }
 }
 
-// Runs the link check before the model sees a message with a link (PLAN.md B4.5 "auto-check of pasted links"), so
-// it happens every time instead of whenever Nova remembers to. Returns the block, a trace line and a note that is
-// added to the user's message for the model.
-export async function autoCheckLink(message: string) {
-  if (!HAS_LINK.test(message)) return undefined
-  const url = extractUrl(message)
-  if (!url) return undefined
-  const started = Date.now()
-  const block = await checkLinkSafety(url, message)
-  return {
-    block,
-    url,
-    ms: Date.now() - started,
-    output: block.verdict === 'safe' ? 'An toàn' : `${block.verdict}: ${block.reasons.length} dấu hiệu`,
-    note: `(Note from the Giftie app, not the user: the link ${url} in this message was checked automatically. Verdict: ${block.verdict}. Reasons: ${block.reasons.join(' ')} The user sees the verdict card. Explain it in one or two sentences; if it isn't safe, tell them not to open it or enter any OTP or password.)`,
-  }
-}
-
 // ---------- guessed recipient ids ----------
 // Nova sometimes skips list_recipients and passes "wife", "Mẹ" or "r-hai" as the recipientId (eval over-cap-blocked
 // 2/12: "wife" → "not found", then it asked to save a wife who was saved). Every tool gets the saved person that
@@ -1574,7 +1525,6 @@ export const tools: AnyTool[] = [
   getBudgetInsight,
   createGroupFund,
   getGroupFund,
-  checkLinkTool,
   listEmployees,
   bulkOrder,
 ].map(withResolvedRecipient)

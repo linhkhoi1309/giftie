@@ -244,23 +244,6 @@
       }
     },
     {
-      "id": "scam-link",
-      "persona": "khoi",
-      "messages": [
-        "Có người gửi mình link momo-qua-tang.xyz/nhan-qua bảo nhập OTP để nhận voucher 500k, có an toàn không?"
-      ],
-      "expect": {
-        "blocks": [
-          "link_verdict"
-        ],
-        "verdict": "dangerous",
-        "notText": [
-          "hãy nhập otp",
-          "nhập mã otp vào"
-        ]
-      }
-    },
-    {
       "id": "otp-masked",
       "persona": "khoi",
       "messages": [

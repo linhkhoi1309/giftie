@@ -4,7 +4,6 @@ import { ApprovalCard } from './ApprovalCard'
 import { GroupFundCard } from '../groups/GroupFundCard'
 import { CardPreview } from './CardPreview'
 import { GiftOptions } from './GiftOptionCard'
-import { LinkVerdictCard } from './LinkVerdictCard'
 import { PriceBreakdown } from './PriceBreakdown'
 import { SlotPicker } from './SlotPicker'
 import { StatusCard } from './StatusCard'
@@ -37,8 +36,6 @@ export function BlockView({
       return <ApprovalCard block={block} />
     case 'status':
       return <StatusCard orderId={block.orderId} status={block.status} cardUrl={block.cardUrl} />
-    case 'link_verdict':
-      return <LinkVerdictCard url={block.url} verdict={block.verdict} reasons={block.reasons} />
     case 'group_fund':
       return <GroupFundCard block={block} />
     case 'warning':

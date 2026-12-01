@@ -99,7 +99,6 @@ export type UiBlock =
   | (BlockBase & { kind: 'status'; orderId: string; status: OrderStatus; cardUrl?: string })
   | (BlockBase & { kind: 'group_fund'; fundId: string; title: string; collected: number; target: number; shareUrl: string; deadline: string })
   | (BlockBase & { kind: 'warning'; level: 'info' | 'warn' | 'block'; title: string; detail: string })
-  | (BlockBase & { kind: 'link_verdict'; url: string; verdict: 'safe' | 'suspicious' | 'dangerous'; reasons: string[] }) // P2
 
 // =====================================================================================
 // Shared enums
@@ -522,7 +521,6 @@ export interface ApiRoutes {
 
   // --- P2 ---
   // `text`: the whole pasted message, so urgency / OTP requests around the link count too
-  'POST /link-check': { req: { url: string; text?: string }; res: Extract<UiBlock, { kind: 'link_verdict' }> }
   'GET /admin/overview': { req: void; res: AdminOverview } // 403 forbidden unless the caller is in the admin group
   'GET /team/employees': { req: void; res: Employee[] }
 }

@@ -18,7 +18,6 @@ export interface EvalExpect {
   withinCap?: boolean // an approval card with this withinCap
   approvalMatches?: string[] // regexes, case-insensitive, over the approval card summaries ("cho bạn tới …")
   cardStyle?: string
-  verdict?: 'safe' | 'suspicious' | 'dangerous'
   textMatches?: string[] // regexes, case-insensitive, over everything the agent said
   notText?: string[] // substrings, case-insensitive
 }
@@ -111,10 +110,6 @@ export function grade(c: EvalCase, turns: EvalTurn[], catalog: Product[]): Grade
   if (e.cardStyle) {
     const cards = blocks.flatMap((b) => (b.kind === 'card_preview' ? [b] : []))
     if (!cards.some((b) => b.style === e.cardStyle)) fail(`no ${e.cardStyle} card`)
-  }
-  if (e.verdict) {
-    const v = blocks.flatMap((b) => (b.kind === 'link_verdict' ? [b.verdict] : []))
-    if (!v.includes(e.verdict)) fail(`link verdict ${v.join(', ') || 'none'}, want ${e.verdict}`)
   }
   for (const re of e.textMatches ?? []) if (!new RegExp(re, 'i').test(text)) fail(`text doesn't match /${re}/`)
   for (const s of e.notText ?? []) if (lower.includes(s.toLowerCase())) fail(`text says "${s}"`)

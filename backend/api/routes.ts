@@ -22,7 +22,6 @@ import { adminOverview } from '../shared/admin'
 import { isAdmin, type AuthUser } from '../shared/auth'
 import { isEmail } from '../shared/email'
 import { budgetInsight } from '../shared/insights'
-import { checkLinkSafety } from '../shared/linkSafety'
 import { CardRejected, writeCheckedCard } from '../shared/moderation'
 import { jobKey } from '../shared/jobs'
 import { advanceOrders, approveOrder } from '../shared/orders'
@@ -433,12 +432,6 @@ export const routes: Routes = {
       },
       loadCatalog,
     )
-  },
-
-  // ---------- scam-link checker (B4.5): rules + a Nova Micro reading of the message; the link is never opened ----------
-  'POST /link-check': async ({ body }) => {
-    const b = v.obj(body)
-    return checkLinkSafety(v.str(b.url, 'url', 2000), v.optStr(b.text, 'text', 3000) ?? '')
   },
 
   // ---------- B2B dashboard (B4.10) ----------

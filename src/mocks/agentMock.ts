@@ -3,7 +3,6 @@ import { addDays, toIsoDate } from '../lib/dates'
 import { createPendingOrderMock, rememberCardMock } from './apiMock'
 import { createFundMock } from './fundsMock'
 import { composeCardMock } from './cardWriterMock'
-import { checkLink as checkLinkMock, extractUrl } from '../lib/linkCheck'
 
 // Scripted agent used while VITE_AGENT_URL is unset (PLAN.md K1.4). It follows Khôi's persona (seed/personas.md)
 // and emits the same newline-delimited JSON as the real agent, in uneven chunks, so the parser and UI get
@@ -13,7 +12,6 @@ import { checkLink as checkLinkMock, extractUrl } from '../lib/linkCheck'
 //   "thiệp" / "lục bát" / "card" → card flow: compose_card → card preview with 3 lục bát options
 //   "giờ giao"          → slot picker; picking a slot ("Giao …, 9:00–11:00") → approval card (pending order)
 //   "3 triệu"           → the same for a 3.2M gift, whose approval is over the per-payment cap
-//   a pasted link (http… or domain.tld/…) → check_link_safety → link verdict
 //   "góp" / "nhóm" / "team" → create_group_fund → group fund card (needs PIN pre-approval); "cưới" = wedding fund
 //   anything else       → the solo gift flow: steps → text → 3 gift options → price breakdown
 
@@ -116,24 +114,6 @@ const slotFromText = (text: string) =>
 function script(req: AgentRequest): Scripted[] {
   const text = req.message.toLowerCase()
   const conversationId = req.conversationId ?? `mock-${Date.now()}`
-
-  const pasted = /https?:\/\/|\b[a-z0-9-]+\.(xyz|top|click|vn|com|ly|net)\b/i.test(req.message) ? extractUrl(req.message) : undefined
-  if (pasted) {
-    const block = checkLinkMock(pasted, req.message)
-    const say = {
-      safe: 'Link này trông an toàn, nhưng vẫn chỉ nhập thông tin trong ứng dụng chính thức nhé.',
-      suspicious: 'Link này có vài dấu hiệu đáng ngờ. Bạn cân nhắc trước khi mở nhé:',
-      dangerous: 'Cẩn thận! Link này có dấu hiệu lừa đảo, đừng mở và đừng nhập OTP:',
-    }[block.verdict]
-    return [
-      ...steps([
-        ['check_link_safety', 'Kiểm tra link bạn vừa dán', 700, pasted, block.verdict === 'safe' ? 'An toàn' : `${block.reasons.length} dấu hiệu rủi ro`, true],
-      ]),
-      { delay: 300, event: { type: 'message', text: say } },
-      { delay: 200, event: { type: 'ui', block } },
-      { delay: 100, event: { type: 'done', conversationId } },
-    ]
-  }
 
   const picked = slotFromText(text)
   if (picked) {

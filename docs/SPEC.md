@@ -8,7 +8,7 @@ Status: ✅ built and live · 🧪 built with simulated parts · ⛔ not built (
 
 ## 1. Product overview
 
-Giftie is an agentic gifting assistant in a MoMo-style e-wallet. The user says what they want ("Sinh nhật mẹ, tầm 500k"). The agent finds the person, suggests gifts from partner merchants, applies the best vouchers, books a delivery slot and writes a card, including checked Vietnamese verse. It then prepares an order the user pays for with their PIN. It also remembers people and dates, reminds the user ahead of occasions, runs group chip-in funds, sends money with a card (lì xì, mừng cưới), checks scam links and handles company gifts for employees.
+Giftie is an agentic gifting assistant in a MoMo-style e-wallet. The user says what they want ("Sinh nhật mẹ, tầm 500k"). The agent finds the person, suggests gifts from partner merchants, applies the best vouchers, books a delivery slot and writes a card, including checked Vietnamese verse. It then prepares an order the user pays for with their PIN. It also remembers people and dates, reminds the user ahead of occasions, runs group chip-in funds, sends money with a card (lì xì, mừng cưới) and handles company gifts for employees.
 
 **Core promise:** the agent prepares and the user approves. No money moves without the user's PIN, and every amount is recomputed by the server, never taken from the model.
 
@@ -89,7 +89,7 @@ These rules apply across every feature. A feature section restates one only wher
 | Auth | Cognito user pool: self sign-up with email as the username, email verification and password recovery by code (Cognito's built-in sender, no SES) |
 | Email | Gift email via an email API over HTTPS (Brevo by default, or Resend), set by env vars; the Lambda role can't use SES |
 | Hosting | Amplify Hosting (manual deploy) |
-| Models | Agent: Amazon Nova 2 Lite (`global.amazon.nova-2-lite-v1:0`). Fast checks (moderation, link triage, card picks): Nova Micro (`apac.amazon.nova-micro-v1:0`) |
+| Models | Agent: Amazon Nova 2 Lite (`global.amazon.nova-2-lite-v1:0`). Fast checks (moderation, card picks): Nova Micro (`apac.amazon.nova-micro-v1:0`) |
 | Mock mode | `VITE_MOCK_API=true` serves everything from MSW mocks in the browser (offline demo) |
 
 ---
@@ -121,7 +121,7 @@ These rules apply across every feature. A feature section restates one only wher
   - "Gửi thiệp này kèm …" (the card's send-money button) → `request_transfer_approval`
   - announced a lookup ("Mình sẽ tìm…") but did nothing → do it (`search_catalog` for a gift)
 - **A11 · Text clean-up.** Lines that repeat a shown gift's name or price, or a card's text, are dropped. If that leaves gift cards with no sentence, one short line is added ("Đây là vài gợi ý cho bạn. Bạn thích món nào?" / "Here are a few ideas. Which one do you like?").
-- **A12 · Preflight** (before the model sees the message, shown as "Safety checks"): mask secrets (S2), input guardrail (S3), and an automatic scam check on any pasted link, whose verdict card shows before the model explains it. It also adds a language note (L2).
+- **A12 · Preflight** (before the model sees the message, shown as "Safety checks"): mask secrets (S2) and input guardrail (S3). It also adds a language note (L2).
 - **A13 · Guards.**
   - **40 turns per user per hour** (`AGENT_TURNS_PER_HOUR`).
   - **One turn at a time per conversation:** a second message during a turn gets 409; the lock expires after 100 s.
@@ -147,7 +147,6 @@ These rules apply across every feature. A feature section restates one only wher
 | `get_budget_insight` | 30-day spend forecast vs budget | §5.14 |
 | `create_group_fund` | Group fund + fund card; ends the turn | §5.15. Resolves a guessed recipient from the id, the fund title or the message |
 | `get_group_fund` | A fund's progress, or the list of funds | Picks the fund the message names, or the only open one |
-| `check_link_safety` | Scam verdict card | §5.17 |
 | `list_employees` | Employees with birthdays and policy budget | Company accounts |
 | `bulk_order` | One e-gift for many employees, one approval | §5.16 |
 
@@ -179,7 +178,7 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
 - A greeting plus "Ask Giftie" input, which opens the chat with the text.
 - **Upcoming occasions:** the user's own and shared gifting days, soonest first, each with days left and "Plan gift" (deep link).
 - **Monthly budget widget:** forecast vs the monthly gift budget (§5.14).
-- **Quick actions:** card only, group gift, check a link, and "🏢 Quà nhân viên" for company accounts.
+- **Quick actions:** card only, group gift, and "🏢 Quà nhân viên" for company accounts.
 - **Recent orders** with status chips.
 
 ### 5.3 Gift recommendation ✅
@@ -348,13 +347,8 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
 - **Agent flow:** `list_employees` → one e-gift within the policy budget → `bulk_order`. That is one approval card and one PIN for everyone, and each employee gets their own code.
 - **Data:** employees are seed data (`GET /team/employees`); there is no HR system integration.
 
-### 5.16 Scam-link checker ✅
-- **Entry points:** the `/check-link` page (paste a link or a whole message, with sample scams to try), the agent tool, and automatic checks on links pasted into chat.
-- **How it judges:**
-  1. The link is **never fetched**, to avoid SSRF and tipping off the scammer.
-  2. Deterministic rules on the URL and text run first: look-alike wallet or bank domains, fake gift or voucher pages, OTP requests, shorteners, and similar.
-  3. A Nova Micro reading of the message can then raise the verdict (safe → suspicious → dangerous) but never lower it.
-- **Output:** a red / yellow / green verdict card with reasons. The agent explains it in 1–2 sentences and never tells the user to enter an OTP or password.
+### 5.16 Scam-link checker ⛔ removed (3/12/2026)
+Removed permanently at the product owner's request: the `/check-link` page, the `check_link_safety` agent tool, the automatic check on links pasted into chat, and `POST /link-check`. Secret masking (S2) and the input guardrail (S3) are unchanged, and the agent still never asks for OTPs or passwords (S6).
 
 ### 5.17 Wallet ✅
 - **Header:** demo balance and a monthly spend bar against the monthly cap.
@@ -437,7 +431,6 @@ Every route needs a Cognito token except `/health`, `/public/*` and `/momo/ipn`.
 | Inbox | `GET /notifications`, `POST /notifications/:id/read` |
 | Chats | `GET /conversations`, `GET /conversations/:id` |
 | Funds | `GET /funds`, `GET /funds/:id`, `POST /funds/:id/approve` (PIN), `/remind`, `/simulate`, `/expire`, `/deadline-action`; public `GET /public/funds/:slug`, `POST /public/funds/:slug/contribute` |
-| Safety | `POST /link-check` |
 | Team | `GET /team/employees` |
 | Demo | `POST /demo/time`, `POST /demo/reset` |
 | Admin | `GET /admin/overview` (admin group only) |
@@ -457,7 +450,7 @@ The agent is a separate URL (`VITE_AGENT_URL`, §4.1).
 
 | Area | Requirement |
 |---|---|
-| Security | Function URLs are public; every private route verifies the Cognito token. Secrets are masked before storage. Catalog and link content are untrusted data. Card and fund public pages expose no message text in previews. Only same-app redirects after login |
+| Security | Function URLs are public; every private route verifies the Cognito token. Secrets are masked before storage. Catalog content is untrusted data. Card and fund public pages expose no message text in previews. Only same-app redirects after login |
 | Privacy | Chats and traces expire after 30 days; memories can be viewed and deleted (§5.10) |
 | Consistency | Money writes are transactional with optimistic locks; status writes are conditional; jobs are idempotent. `infra/check-money.sh` verifies after smoke tests and before judging that the ledger chain, the debits for paid orders, fund collected = contributions paid, and refunds ≤ paid all hold |
 | Capacity | The account allows at most 10 concurrent Lambdas, so about 10 simultaneous chats. Rate limit 40 turns per user per hour. Load test at 8 concurrent chats (B4.13) still to do |

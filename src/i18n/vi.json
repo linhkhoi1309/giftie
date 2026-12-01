@@ -42,7 +42,6 @@
     "actionPlan": "Lên kế hoạch quà",
     "actionGroup": "Góp quà nhóm",
     "recent": "Gần đây",
-    "actionLink": "Kiểm tra link",
     "actionTeam": "Quà nhân viên"
   },
   "settings": {
@@ -627,25 +626,6 @@
     "earlier": "Trước đó",
     "planGift": "Lên kế hoạch quà",
     "unread": "Chưa đọc"
-  },
-  "linkCheck": {
-    "title": "Kiểm tra link",
-    "intro": "Nhận được tin \"bạn có quà, bấm để nhận\"? Dán link hoặc cả tin nhắn vào đây trước khi mở.",
-    "placeholder": "Dán link hoặc tin nhắn…",
-    "check": "Kiểm tra",
-    "checking": "Đang kiểm tra…",
-    "tryExample": "Thử một ví dụ",
-    "verdict": {
-      "safe": "An toàn",
-      "suspicious": "Đáng ngờ",
-      "dangerous": "Có thể lừa đảo"
-    },
-    "advice": {
-      "safe": "Có vẻ ổn. Dù vậy, chỉ nhập mật khẩu hay OTP trong ứng dụng chính thức.",
-      "suspicious": "Đừng nhập thông tin cá nhân. Nếu là quà thật, hãy kiểm tra trực tiếp trong ứng dụng.",
-      "dangerous": "Đừng mở link và tuyệt đối không nhập OTP, mật khẩu hay số thẻ. Hãy báo cho người gửi nếu bạn quen họ."
-    },
-    "tip": "Quà thật từ Giftie chỉ mở tại trang thiệp của Giftie và không bao giờ hỏi OTP hay mật khẩu."
   },
   "welcome": {
     "skip": "Bỏ qua",

@@ -213,7 +213,6 @@ function QuickActions() {
       ? [{ to: askLink(t('groups.newPrompt')), icon: '👥', label: t('home.actionGroup') }]
       : []),
     { to: '/people', icon: '💞', label: t('people.title') },
-    ...(features.linkChecker ? [{ to: '/check-link', icon: '🔗', label: t('home.actionLink') }] : []),
     ...(employees.data?.length ? [{ to: '/team', icon: '🏢', label: t('home.actionTeam') }] : []),
   ]
   return (

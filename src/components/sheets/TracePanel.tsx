@@ -17,7 +17,6 @@ const ICONS: Record<string, string> = {
   list_upcoming_occasions: '📅',
   create_occasion: '📅',
   get_budget_insight: '📊',
-  check_link_safety: '🔗',
 }
 
 // "How I did this" (DESIGN.md §4.6): every step of one agent turn in plain words, with its short input → output and

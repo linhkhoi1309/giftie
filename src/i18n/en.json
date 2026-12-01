@@ -42,7 +42,6 @@
     "actionPlan": "Plan a gift",
     "actionGroup": "Group gift",
     "recent": "Recent",
-    "actionLink": "Check a link",
     "actionTeam": "Team gifts"
   },
   "settings": {
@@ -627,25 +626,6 @@
     "earlier": "Earlier",
     "planGift": "Plan a gift",
     "unread": "Unread"
-  },
-  "linkCheck": {
-    "title": "Check a link",
-    "intro": "Got a \"you received a gift, tap to claim\" message? Paste the link or the whole message here before opening it.",
-    "placeholder": "Paste a link or a message…",
-    "check": "Check",
-    "checking": "Checking…",
-    "tryExample": "Try an example",
-    "verdict": {
-      "safe": "Looks safe",
-      "suspicious": "Suspicious",
-      "dangerous": "Likely a scam"
-    },
-    "advice": {
-      "safe": "Looks fine. Still, only enter passwords or OTPs inside the official app.",
-      "suspicious": "Don't enter personal details. If it's a real gift, check inside the app itself.",
-      "dangerous": "Don't open it, and never enter an OTP, password or card number. Warn the sender if you know them."
-    },
-    "tip": "Real Giftie gifts only open on a Giftie card page and never ask for an OTP or password."
   },
   "welcome": {
     "skip": "Skip",

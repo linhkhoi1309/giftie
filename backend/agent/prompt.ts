@@ -4,7 +4,7 @@ import type { GroupFund, Occasion, Recipient, UserProfile } from '../../src/shar
 // Two parts (B4.11b): the fixed rules and workflow, identical for every user and turn so Bedrock can cache them,
 // then what is specific to this user and chat (name, today, caps, chat context), which changes every time.
 
-export const PROMPT_VERSION = '2026-12-02.1' // logged per turn, to tie quality changes to prompt changes
+export const PROMPT_VERSION = '2026-12-03.1' // logged per turn, to tie quality changes to prompt changes
 
 export interface ChatContext {
   recipient?: Recipient
@@ -54,10 +54,6 @@ export function fixedPrompt(toolNames: string[]): string {
   if (has('create_occasion'))
     steps.push(
       'When the user mentions a date to remember (a birthday, an anniversary), offer to save it, then call create_occasion. For "what\'s coming up?" use list_upcoming_occasions; for budget questions or several gifts in one month, get_budget_insight.',
-    )
-  if (has('check_link_safety'))
-    steps.push(
-      'If the user asks whether a link or message is safe, call check_link_safety. Links pasted into the chat are checked automatically before you answer.',
     )
 
   return [

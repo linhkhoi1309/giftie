@@ -1,13 +1,11 @@
 import type { AgentEvent, Language, UiBlock } from '../../src/shared/contracts'
 import { applyGuardrail, maskSecrets } from '../shared/moderation'
 import type { TraceRow } from './loop'
-import { autoCheckLink } from './tools'
 
-// Checks that run on the user's message before the model sees it (PLAN.md §4.2, B2.8, B4.5), each shown as a
+// Checks that run on the user's message before the model sees it (PLAN.md §4.2, B2.8), each shown as a
 // "Safety checks" step in the trace panel:
 // - secrets (card numbers, OTPs, passwords) are masked, so neither the model nor the saved chat holds them
 // - Bedrock Guardrails on the input, when one is configured (GUARDRAIL_ID); a blocked message never reaches the model
-// - a pasted link gets the scam check, and the verdict card shows before the model explains it
 
 export interface Preflight {
   message: string // what the model and the saved chat get
@@ -51,8 +49,8 @@ export async function preflight(raw: string, lang: Language, emit: (e: AgentEven
     check('guardrail', en ? 'Content check' : 'Kiểm duyệt nội dung', 'tin nhắn', guard.blocked ? 'Chặn: nội dung không phù hợp' : 'Đạt')
     if (guard.blocked) {
       out.blockedReply = en
-        ? "I can't help with that. I can help you find a gift, write a card or check a link."
-        : 'Mình không giúp được việc này. Mình có thể giúp bạn chọn quà, viết thiệp hoặc kiểm tra link nhé.'
+        ? "I can't help with that. I can help you find a gift or write a card."
+        : 'Mình không giúp được việc này. Mình có thể giúp bạn chọn quà hoặc viết thiệp nhé.'
       return out
     }
   }
@@ -64,16 +62,5 @@ export async function preflight(raw: string, lang: Language, emit: (e: AgentEven
       `(Note from the Giftie app, not the user: this message is in ${wrote === 'en' ? 'English' : 'Vietnamese'}. Reply in ${wrote === 'en' ? 'English' : 'Vietnamese'}.)`,
     )
 
-  const link = await autoCheckLink(out.message)
-  if (link) {
-    const stepId = `p${++n}`
-    const label = en ? 'Checking the link you pasted' : 'Kiểm tra link bạn vừa dán'
-    emit({ type: 'step', stepId, tool: 'check_link_safety', label, status: 'running' })
-    emit({ type: 'step', stepId, tool: 'check_link_safety', label, status: 'done', ms: link.ms, input: link.url, output: link.output, guardrail: true })
-    emit({ type: 'ui', block: link.block })
-    out.blocks.push(link.block)
-    out.traces.push({ step: 0, tool: 'check_link_safety', inputSummary: link.url, outputSummary: link.output, ms: link.ms, guardrail: true })
-    out.notes.push(link.note)
-  }
   return out
 }

@@ -8,7 +8,6 @@ export const features = {
   demoTools: true,
   budgetInsight: true,
   // P2
-  linkChecker: true,
   cardTransfer: true,
   shareMeta: true,
   voiceInput: true,
