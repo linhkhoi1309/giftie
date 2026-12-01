@@ -469,6 +469,7 @@ The agent is a separate URL (`VITE_AGENT_URL`, §4.1).
 
 ## 8. Out of scope and known limitations
 
+- **Next: shop partners and admin management** (design only, `docs/PARTNERS.md`): shop partners run their own products, vouchers and deliveries through a partner portal; admins invite and suspend shops, disable users and review shop content.
 - **Simulated:** wallet and ledger, courier and tracking, merchants and catalog, group contributors (no real wallet), employees.
 - **Not built:**
   - MoMo sandbox top-up
