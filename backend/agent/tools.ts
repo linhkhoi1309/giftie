@@ -1470,6 +1470,59 @@ export async function autoCheckLink(message: string) {
   }
 }
 
+// ---------- guessed recipient ids ----------
+// Nova sometimes skips list_recipients and passes "wife", "Mẹ" or "r-hai" as the recipientId (eval over-cap-blocked
+// 2/12: "wife" → "not found", then it asked to save a wife who was saved). Every tool gets the saved person that
+// the guess, or failing that the message, clearly points to; an unclear guess is passed on and the tool says so.
+
+// Words for each relationship, accent-folded: what the user or Nova calls them
+const RELATION_WORDS: Record<string, string[]> = {
+  mother: ['me', 'ma', 'mom', 'mother'],
+  father: ['ba', 'bo', 'cha', 'dad', 'father'],
+  wife: ['vo', 'wife'],
+  husband: ['chong', 'husband'],
+  partner: ['nguoi yeu', 'ban gai', 'ban trai', 'partner', 'girlfriend', 'boyfriend'],
+  boss: ['sep', 'boss'],
+  'mother-in-law': ['me chong', 'me vo', 'mother-in-law'],
+  son: ['con trai', 'son'],
+  daughter: ['con gai', 'daughter'],
+}
+
+export function matchRecipient<R extends Pick<Recipient, 'id' | 'name' | 'relationship' | 'kinshipTerm'>>(
+  people: R[],
+  given: string,
+  message: string,
+): R | undefined {
+  const g = fold(given.trim()).replace(/^r-/, '').replace(/[-_]+/g, ' ')
+  const words = (r: R) => RELATION_WORDS[r.relationship] ?? []
+  const one = (hits: R[]) => (hits.length === 1 ? hits[0] : undefined)
+  const byGuess = one(
+    people.filter(
+      (r) =>
+        [fold(r.name), fold(r.relationship), fold(r.kinshipTerm), fold(r.id).replace(/^r-/, '')].includes(g) ||
+        words(r).includes(g),
+    ),
+  )
+  if (byGuess) return byGuess
+  const named = namedRecipient(people, given) ?? namedRecipient(people, message)
+  if (named) return named
+  const text = ` ${fold(message).replace(/[^a-z0-9]+/g, ' ')} `
+  return one(people.filter((r) => words(r).some((w) => text.includes(` ${w} `))))
+}
+
+async function resolveRecipientId(userId: string, given: string, message: string): Promise<string> {
+  if (!given || (await repo.getRecipient(userId, given))) return given
+  return matchRecipient(await repo.listRecipients(userId), given, message)?.id ?? given
+}
+
+const withResolvedRecipient = (tool: AnyTool): AnyTool => ({
+  ...tool,
+  run: async (input, ctx) =>
+    typeof input?.recipientId === 'string'
+      ? tool.run({ ...input, recipientId: await resolveRecipientId(ctx.userId, input.recipientId, ctx.userMessage) }, ctx)
+      : tool.run(input, ctx),
+})
+
 export const tools: AnyTool[] = [
   getUserContext,
   listRecipients,
@@ -1490,4 +1543,4 @@ export const tools: AnyTool[] = [
   checkLinkTool,
   listEmployees,
   bulkOrder,
-]
+].map(withResolvedRecipient)

@@ -7,7 +7,7 @@ import { runTurn, type Converse, type Nudge } from './loop'
 import { nudgesFor, showSearchedGifts, userTexts } from './nudges'
 import { messageLanguage } from './preflight'
 import { fixedPrompt, systemPrompt } from './prompt'
-import { namedRecipient, pickFund, tools, type AnyTool, type ToolCtx } from './tools'
+import { matchRecipient, namedRecipient, pickFund, tools, type AnyTool, type ToolCtx } from './tools'
 
 const profile = (over: Partial<UserProfile> = {}): UserProfile => ({
   id: 'khoi',
@@ -228,5 +228,24 @@ describe('pickFund', () => {
     expect(pickFund([minh, thao], 'quy chia tay chi thao the nao')).toBe(thao)
     expect(pickFund([minh, thao], 'Các quỹ sao rồi?')).toBeUndefined()
     expect(pickFund([minh, { ...thao, status: 'ordered' as const }], 'Quỹ sao rồi?')).toBe(minh)
+  })
+})
+
+describe('matchRecipient (guessed recipient ids)', () => {
+  const people = [
+    { id: 'r-ngan', name: 'Ngân', relationship: 'wife', kinshipTerm: 'em' },
+    { id: 'r-tuan', name: 'Anh Tuấn', relationship: 'client', kinshipTerm: 'anh' },
+    { id: 'r-me', name: 'Mẹ', relationship: 'mother', kinshipTerm: 'mẹ' },
+  ]
+  it('finds the saved person a guess or the message points to', () => {
+    expect(matchRecipient(people, 'wife', 'Lấy máy massage đó')?.id).toBe('r-ngan')
+    expect(matchRecipient(people, 'vợ', '')?.id).toBe('r-ngan')
+    expect(matchRecipient(people, 'r-ngân', '')?.id).toBe('r-ngan')
+    expect(matchRecipient(people, 'recipient-1', 'Mua máy massage tặng vợ')?.id).toBe('r-ngan')
+    expect(matchRecipient(people, 'anh tuan', '')?.id).toBe('r-tuan')
+    expect(matchRecipient(people, 'mom', '')?.id).toBe('r-me')
+  })
+  it('passes an unclear guess on', () => {
+    expect(matchRecipient(people, 'friend', 'quà cho bạn')).toBeUndefined()
   })
 })
