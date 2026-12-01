@@ -303,14 +303,15 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
 - **Shown in:** the Home widget (`GET /insights/budget`) and the agent (`get_budget_insight`). The agent kindly points out when the total is over budget.
 
 ### 5.14 Group gifting 🧪 (contributors are simulated people)
-- **Create** (agent `create_group_fund`, or "+ New group gift" in Groups):
-  - **Inputs:** gift plan (products), recipient (must be saved), 2–20 other members, optional amount per person and deadline.
-  - **Per person** (default): ⌈(plan price + 20,000₫) / members⌉, rounded up to 10,000₫. Target = per person × members.
-  - **Deadline:** default 3 days, at 17:00 VN.
+- **Create** (agent `create_group_fund`, or "+ New group gift" in Groups): pick the gift, and the fund is created right away; Giftie doesn't ask who is in.
+  - **Open by default:** without names, anyone with the link joins under their own name. The target is the plan's price plus a 20,000₫ shipping buffer, rounded up to 10,000₫; the suggested share is that ÷ the expected headcount ("about 6 of us", default 5).
+  - **With names (optional):** if the user names the members (2–20), each gets an expected share (target ÷ members, rounded up to 10,000₫), and "who hasn't paid" and "Remind unpaid" work from that list. People not on the list can still join from the link.
+  - **Recipient:** must be saved. **Deadline:** default 3 days, at 17:00 VN.
+  - **Agent:** after a group ask ("cả nhóm góp…"), the pick that follows ("Lấy bộ nồi") creates the fund, even though it doesn't mention the group itself.
 - **Pre-approval:** the organizer approves the plan and a **maximum price** with their PIN. A fund isn't "approved" until then, and nothing is bought without it.
 - **Share:** link and QR to the public page `/g/:slug`, with an Open Graph preview showing title, organizer and progress.
 - **Contribute** (public page, no login, works in incognito):
-  - Shows live progress and who has and hasn't paid.
+  - Shows live progress and who has joined (and, for a named list, who hasn't paid). The suggested amount is never more than what's still missing.
   - The contributor enters a name and amount (prefilled with their share), with an optional wish for the combined card.
   - **Name rules:**
     - A contributor can't use the organizer's name (409 `name_taken`): refunds to that name would go to the organizer's wallet.
@@ -320,7 +321,7 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
   - Progress bar, polled every 1.5 s while collecting.
   - Share sheet, gift plan, contributors and a live feed (created, paid, reminded, reached, ordered, refunded, deadline_missed, extended, downgraded). Confetti at 100%.
   - **Remind unpaid:** an in-app notification; simulated members show "reminded".
-  - **Demo tools:** "Simulate teammates" (seeded colleagues pay over ~10 s) and "Expire now".
+  - **Demo tools:** "Simulate teammates" (the named members pay, or for an open fund demo colleagues join until it's full, ~2 s apart) and "Expire now".
 - **At 100%:**
   - **Auto-buy:** the backend, never the agent, orders the plan if the server-recomputed price fits both the approved maximum and what was collected. Otherwise it stops and asks the organizer to approve again.
   - **Surplus:** refunded to paid contributors in proportion to what they paid, in whole thousands; the rounding remainder goes to the first payer.
