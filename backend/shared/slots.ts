@@ -50,3 +50,20 @@ export function slotFromText(text: string, today: string): DeliverySlot | undefi
   const date = `${year}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`
   return findSlot(slotId(date, `${hh.padStart(2, '0')}:${mm}`), today)
 }
+
+// ---------- where a parcel goes (REFINEMENT.md) ----------
+
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
+
+// The courier area an address is in, when it names the city: "88 Nguyễn Trãi, Quận 1, TP.HCM" → HCM
+export function areaFromAddress(address: string): string | undefined {
+  const a = fold(address)
+  if (/\b(ha noi|hanoi|hn)\b/.test(a)) return 'HN'
+  if (/\b(ho chi minh|tp\.? ?hcm|hcm|sai gon|saigon|thu duc)\b/.test(a)) return 'HCM'
+  if (/\b(da nang|danang)\b/.test(a)) return 'DN'
+  return undefined
+}
+
+// "Giao cho tôi", "· deliver to me" (the slot picker's "to me" choice): the sender takes the gift and hands it over
+export const DELIVER_TO_ME = /\b(giao|gui) (cho|ve|toi) (toi|minh|em)\b|\b(deliver|send) (it )?to me\b/
+export const wantsDeliveryToMe = (message: string) => DELIVER_TO_ME.test(fold(message))

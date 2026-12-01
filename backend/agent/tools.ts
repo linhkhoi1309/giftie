@@ -7,6 +7,7 @@ import type {
   GroupFund,
   Language,
   OccasionType,
+  Order,
   ProductCategory,
   Recipient,
   UiBlock,
@@ -25,7 +26,7 @@ import { checkLinkSafety, extractUrl } from '../shared/linkSafety'
 import { addPerson, kinshipFor, RELATIONSHIPS } from '../shared/people'
 import { createOccasion, nextReminder } from '../shared/reminders'
 import * as repo from '../shared/repo'
-import { COURIER_AREAS, findSlot, slotFromText, slotsFor } from '../shared/slots'
+import { areaFromAddress, COURIER_AREAS, findSlot, slotFromText, slotsFor, wantsDeliveryToMe } from '../shared/slots'
 import { buildPendingOrder, buildTransferOrder, capCheck, cartFromCatalog, orderFingerprint, quoteOrder, type StoredOrder } from '../shared/orders'
 import { optimizeVouchers, type Cart } from '../shared/vouchers'
 import { CATEGORIES, fold, loadCatalog, namedProducts, sanitizeText, searchProducts } from './catalog'
@@ -676,6 +677,8 @@ type ApprovalArgs = {
   recipientId: string
   slotId?: string
   cardId?: string
+  deliverTo?: 'recipient' | 'sender'
+  address?: string
 }
 
 const dm = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`
@@ -694,7 +697,7 @@ export function resolveSlot(slotId: string | undefined, userMessage: string, tod
 const requestApproval: Tool<ApprovalArgs> = {
   name: 'request_approval',
   description:
-    "Create the order as 'waiting for your approval' and show the approval card, where the user reviews it and pays with their PIN. Call it once the gift is chosen, a delivery slot is picked (physical gifts) and the card is written or skipped. Give productIds, quantities, recipientId, the slotId from the slot picker (or the slot text the user sent) and the cardId from compose_card. The server prices everything again and checks the limits; this ends your turn. Never say the order is paid.",
+    "Create the order as 'waiting for your approval' and show the approval card, where the user reviews it and pays with their PIN. Call it once the gift is chosen, a delivery slot is picked (physical gifts) and the card is written or skipped. Give productIds, quantities, recipientId, the slotId from the slot picker (or the slot text the user sent) and the cardId from compose_card. A parcel needs an address: the saved person's is used; if they have none, it returns an error, so ask where to deliver in one short question and call it again with address (it is saved to them). If the user wants it delivered to themselves to hand over in person ('giao cho tôi'), pass deliverTo 'sender' (and address if they give one). The server prices everything again and checks the limits; this ends your turn. Never say the order is paid.",
   input: {
     type: 'object',
     properties: {
@@ -713,12 +716,14 @@ const requestApproval: Tool<ApprovalArgs> = {
       recipientId: { type: 'string' },
       slotId: { type: 'string', maxLength: 80, description: 'slot-YYYY-MM-DD-HHMM, or the slot text the user sent' },
       cardId: { type: 'string', maxLength: 40 },
+      deliverTo: { type: 'string', enum: ['recipient', 'sender'], description: 'sender = the user takes it and hands it over' },
+      address: { type: 'string', maxLength: 200, description: 'full delivery address with the city, only if the user just gave one' },
     },
     required: ['items', 'recipientId'],
   },
   label: (lang) => vi(lang, 'Tạo đơn chờ bạn duyệt', 'Preparing your order for approval'),
   summarize: (i) => [i.items.map((x) => x.productId).join(', '), i.recipientId, i.slotId, i.cardId].filter(Boolean).join(' · '),
-  run: async ({ items, recipientId, slotId, cardId }, { userId, profile, userMessage, lang }) => {
+  run: async ({ items, recipientId, slotId, cardId, deliverTo, address: givenAddress }, { userId, profile, userMessage, lang }) => {
     const [recipient, catalog, vouchers, card, orders] = await Promise.all([
       repo.getRecipient(userId, recipientId),
       loadCatalog(),
@@ -739,11 +744,33 @@ const requestApproval: Tool<ApprovalArgs> = {
         summary: 'unknown products',
       }
 
-    // Delivery: physical items need a courier to the person's area and a slot the user picked
+    // Delivery: physical items need an address, a courier to its area and a slot the user picked. The parcel goes to
+    // the person, or to the user ("giao cho tôi") to hand over; an address given in chat is saved where it belongs.
     const physical = catalog.filter((p) => items.some((i) => i.productId === p.id) && p.deliveryAreas.length > 0)
     let slot
+    let delivery: Order['delivery']
     if (physical.length) {
-      const area = recipient.deliveryArea ?? ''
+      const toSender = deliverTo === 'sender' || wantsDeliveryToMe(userMessage)
+      const given = givenAddress?.trim() || undefined
+      const address = given ?? (toSender ? profile.address : recipient.address)
+      if (!address)
+        return {
+          result: {
+            error: toSender
+              ? 'The user wants to receive the parcel but has no address saved. Ask for their full address with the city in one short question, then call request_approval again with deliverTo "sender" and address.'
+              : `No delivery address for ${recipient.name}. Ask where to deliver in one short question (or whether to deliver to the user instead), then call request_approval again with address.`,
+          },
+          summary: 'chưa có địa chỉ giao',
+        }
+      const area = (given ? areaFromAddress(given) : undefined) ?? (toSender ? areaFromAddress(address) : recipient.deliveryArea) ?? ''
+      if (toSender && !area)
+        return {
+          result: { error: 'Can\'t tell which city that address is in. Ask for the address with its city (TP.HCM or Hà Nội), then call request_approval again.' },
+          summary: 'không rõ thành phố',
+        }
+      if (given && toSender) await repo.updateProfile(userId, { address: given })
+      if (given && !toSender) await repo.updateRecipient(userId, recipient.id, { address: given, ...(area ? { deliveryArea: area } : {}) })
+      delivery = { to: toSender ? 'sender' : 'recipient', name: toSender ? profile.name : recipient.name, address }
       if (!COURIER_AREAS.includes(area) || physical.some((p) => !p.deliveryAreas.includes(area)))
         return {
           result: { error: `No courier delivery to ${area || 'their address'} for these items. Suggest e-gifts instead.` },
@@ -768,13 +795,18 @@ const requestApproval: Tool<ApprovalArgs> = {
     // "is the card free?" would otherwise differ on the repeat and make a second order without the card.
     const asked = orderFingerprint({ items: cart.items, recipientId, slotId: slot?.slotId, cardId: card?.id })
     const same = (orders as StoredOrder[]).find(
-      (o) => o.status === 'pending_approval' && o.fingerprint === asked && o.total === quote.total,
+      (o) =>
+        o.status === 'pending_approval' &&
+        o.fingerprint === asked &&
+        o.total === quote.total &&
+        (o.delivery?.address ?? '') === (delivery?.address ?? ''),
     )
     const usableCard =
       card &&
       (!card.orderId || card.orderId === same?.id || orders.some((o) => o.id === card.orderId && o.status === 'cancelled'))
     const draft = {
       ...buildPendingOrder({ id: newId('ord'), cart, quote, recipientId, slot, cardId: usableCard ? card.id : undefined, at }),
+      ...(delivery ? { delivery } : {}),
       fingerprint: asked,
     }
     const order = same ?? draft
@@ -785,7 +817,9 @@ const requestApproval: Tool<ApprovalArgs> = {
 
     const summary = [
       `${order.items.map((i) => (i.quantity > 1 ? `${i.name} × ${i.quantity}` : i.name)).join(', ')} → ${recipient.name}`,
-      slot ? `giao ${dm(slot.date)}, ${slot.from}–${slot.to}` : 'e-gift gửi ngay sau khi thanh toán',
+      slot
+        ? `giao ${dm(slot.date)}, ${slot.from}–${slot.to}${delivery?.to === 'sender' ? ' cho bạn' : ''} tới ${delivery?.address ?? ''}`
+        : 'e-gift gửi ngay sau khi thanh toán',
       usableCard ? `kèm thiệp ${STYLE_LABEL[card.style] ?? ''}`.trim() : undefined,
     ]
       .filter(Boolean)

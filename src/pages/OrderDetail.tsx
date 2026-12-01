@@ -145,13 +145,21 @@ export default function OrderDetailPage() {
           )
         )}
 
-        {(o.deliverySlot || recipient.data?.address) && (
+        {(o.deliverySlot || o.delivery || recipient.data?.address) && (
           <Section title={t('orderDetail.delivery')}>
             <dl className="flex flex-col gap-2 text-sm">
-              {recipient.data?.address && (
+              {o.delivery && (
+                <div className="flex justify-between gap-4">
+                  <dt className="shrink-0 text-muted">{t('orderDetail.deliverTo')}</dt>
+                  <dd className="text-right">
+                    {o.delivery.to === 'sender' ? t('orderDetail.toYou') : o.delivery.name}
+                  </dd>
+                </div>
+              )}
+              {(o.delivery?.address ?? recipient.data?.address) && (
                 <div className="flex justify-between gap-4">
                   <dt className="shrink-0 text-muted">{t('people.address')}</dt>
-                  <dd className="text-right">{recipient.data.address}</dd>
+                  <dd className="text-right">{o.delivery?.address ?? recipient.data?.address}</dd>
                 </div>
               )}
               {o.deliverySlot && (

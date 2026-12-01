@@ -1,5 +1,6 @@
 import type { Message } from '@aws-sdk/client-bedrock-runtime'
 import type { UiBlock } from '../../src/shared/contracts'
+import { areaFromAddress } from '../shared/slots'
 import { fold } from './catalog'
 import type { Nudge } from './loop'
 import { SLOT_PICK } from './tools'
@@ -100,6 +101,12 @@ export const nudgesFor =
     if (SLOT_PICK.test(message.trim()) && !turn.toolsUsed.includes('request_approval'))
       return {
         text: `${NOTE} the user just picked a delivery slot. Call request_approval now with the chosen productIds, recipientId, this slot and the cardId if a card was written.)`,
+        tool: 'request_approval',
+      }
+    // Asked where to deliver after a slot pick, the user answers with an address: finish the order with it
+    if (areaFromAddress(message) && recent.slice(-1).some((m) => SLOT_PICK.test(m.trim())) && !turn.toolsUsed.includes('request_approval'))
+      return {
+        text: `${NOTE} the user just gave the delivery address. Call request_approval again with the same items, recipientId, slot and cardId, plus this address (and deliverTo "sender" if it is their own).)`,
         tool: 'request_approval',
       }
     if (ADD_PERSON.test(text) && !turn.toolsUsed.includes('save_recipient'))

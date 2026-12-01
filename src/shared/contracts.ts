@@ -158,6 +158,7 @@ export interface UserProfile {
   toneSamples: string[]
   onboarded: boolean
   pinSet?: boolean // from GET/PATCH /me: false until a self-signed-up user creates their payment PIN
+  address?: string // where "Giao cho tôi" parcels go
 }
 
 export interface Memory {
@@ -249,6 +250,8 @@ export interface Order {
   createdAt: string
   email?: GiftEmail // the email to the recipient after payment
   recipientName?: string // kept when the person is deleted, so the history still says who it was for
+  // Where a parcel goes: the recipient's address, or the sender's to hand it over in person (REFINEMENT.md)
+  delivery?: { to: 'recipient' | 'sender'; name: string; address: string }
 }
 
 // The gift email after payment (REFINEMENT.md): sent by the email API, failed, or never configured (the app then
@@ -422,7 +425,7 @@ export interface ApiRoutes {
   'GET /me': { req: void; res: UserProfile }
   // Raising txnCap or monthlyCap needs `pin` (403 wrong_pin); lowering them, the gift budget and language don't
   'PATCH /me': {
-    req: Partial<Pick<UserProfile, 'name' | 'language' | 'txnCap' | 'monthlyCap' | 'monthlyGiftBudget' | 'onboarded'>> & {
+    req: Partial<Pick<UserProfile, 'name' | 'address' | 'language' | 'txnCap' | 'monthlyCap' | 'monthlyGiftBudget' | 'onboarded'>> & {
       pin?: string
     }
     res: UserProfile

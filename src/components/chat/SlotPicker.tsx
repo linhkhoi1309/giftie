@@ -5,7 +5,8 @@ import { formatVndShort } from '../../lib/format'
 import type { DeliverySlot } from '../../shared/contracts'
 
 // Delivery date + time slots (DESIGN.md §4.3). Picking one sends it to the agent as the next message, which
-// then calls request_approval with that slot.
+// then calls request_approval with that slot. "Tôi" sends it to the user instead, to hand over in person: the
+// message then ends with "· giao cho tôi" (backend/shared/slots.ts wantsDeliveryToMe).
 export function SlotPicker({
   slots,
   disabled,
@@ -17,16 +18,29 @@ export function SlotPicker({
 }) {
   const { t, i18n } = useTranslation()
   const [picked, setPicked] = useState<string | null>(null)
+  const [toMe, setToMe] = useState(false)
   const dates = [...new Set(slots.map((s) => s.date))]
 
   function pick(s: DeliverySlot) {
     setPicked(s.slotId)
-    onSend(t('slots.message', { when: formatShortDate(s.date, i18n.language, true), from: s.from, to: s.to }))
+    const when = t('slots.message', { when: formatShortDate(s.date, i18n.language, true), from: s.from, to: s.to })
+    onSend(toMe ? `${when} · ${t('slots.toMeMessage')}` : when)
   }
+  const choice = (on: boolean) =>
+    `min-h-8 rounded-full border px-3 text-xs font-semibold ${on ? 'border-brand bg-brand text-white' : 'border-line text-muted'}`
 
   return (
     <section className="flex flex-col gap-3 rounded-[var(--radius-card)] bg-surface p-4 shadow-card">
       <h3 className="text-sm font-semibold">🚚 {t('slots.title')}</h3>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted" role="group" aria-label={t('slots.deliverTo')}>
+        {t('slots.deliverTo')}
+        <button type="button" disabled={picked !== null} aria-pressed={!toMe} onClick={() => setToMe(false)} className={choice(!toMe)}>
+          🎁 {t('slots.toRecipient')}
+        </button>
+        <button type="button" disabled={picked !== null} aria-pressed={toMe} onClick={() => setToMe(true)} className={choice(toMe)}>
+          🙋 {t('slots.toMe')}
+        </button>
+      </div>
       {dates.map((date) => (
         <div key={date} className="flex flex-col gap-2">
           <p className="text-xs font-medium text-muted uppercase">{formatShortDate(date, i18n.language, true)}</p>

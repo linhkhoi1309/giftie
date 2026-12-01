@@ -32,7 +32,7 @@ export function fixedPrompt(toolNames: string[]): string {
     )
     if (has('request_approval'))
       steps.push(
-        'When the gift is chosen, a delivery slot is picked (physical gifts; the user\'s message "Giao <day>, <d/m>, <from>–<to>" is their pick) and the card is written or declined, call request_approval with the productIds, recipientId, that slot and the cardId. Don\'t ask "shall I create the order?" first: the approval card is that question. It ends your turn.',
+        'When the gift is chosen, a delivery slot is picked (physical gifts; the user\'s message "Giao <day>, <d/m>, <from>–<to>" is their pick) and the card is written or declined, call request_approval with the productIds, recipientId, that slot and the cardId. Don\'t ask "shall I create the order?" first: the approval card is that question. It ends your turn. If the pick ends with "giao cho tôi" / "deliver to me", pass deliverTo "sender". If it says the person has no address, ask where to deliver in one short question and call it again with the address.',
       )
     if (has('request_transfer_approval'))
       steps.push(

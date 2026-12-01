@@ -91,6 +91,26 @@
       }
     },
     {
+      "id": "deliver-to-me",
+      "persona": "khoi",
+      "messages": [
+        "Sinh nhật mẹ, ngân sách 500k",
+        "Lấy {first_option} nhé",
+        "{slot} · giao cho tôi"
+      ],
+      "expect": {
+        "tools": [
+          "request_approval"
+        ],
+        "blocks": [
+          "approval"
+        ],
+        "approvalMatches": [
+          "cho bạn tới 45 Nguyễn Văn Trỗi"
+        ]
+      }
+    },
+    {
       "id": "full-solo-flow-to-approval",
       "persona": "khoi",
       "messages": [

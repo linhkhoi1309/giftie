@@ -16,6 +16,7 @@ export interface EvalExpect {
   notCategories?: Product['category'][]
   eGiftOnly?: boolean
   withinCap?: boolean // an approval card with this withinCap
+  approvalMatches?: string[] // regexes, case-insensitive, over the approval card summaries ("cho bạn tới …")
   cardStyle?: string
   verdict?: 'safe' | 'suspicious' | 'dangerous'
   textMatches?: string[] // regexes, case-insensitive, over everything the agent said
@@ -102,6 +103,10 @@ export function grade(c: EvalCase, turns: EvalTurn[], catalog: Product[]): Grade
   if (e.withinCap !== undefined) {
     const approvals = blocks.flatMap((b) => (b.kind === 'approval' ? [b] : []))
     if (!approvals.some((a) => a.withinCap === e.withinCap)) fail(`no approval card with withinCap ${e.withinCap}`)
+  }
+  for (const re of e.approvalMatches ?? []) {
+    const summaries = blocks.flatMap((b) => (b.kind === 'approval' ? [b.summary] : [])).join('\n')
+    if (!new RegExp(re, 'i').test(summaries)) fail(`approval card doesn't match /${re}/`)
   }
   if (e.cardStyle) {
     const cards = blocks.flatMap((b) => (b.kind === 'card_preview' ? [b] : []))

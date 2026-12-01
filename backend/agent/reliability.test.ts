@@ -177,6 +177,14 @@ describe('nudges', () => {
     expect(showSearchedGifts({ toolsUsed: ['search_catalog', 'create_group_fund'], blocks: [fund] })).toBeUndefined()
   })
 
+  it('finishes the order when the user answers "where to?" with an address after a slot pick', () => {
+    const pick = 'Giao Thứ 2, 30/11, 09:00–11:00'
+    expect(forced(nudgesFor('Giao tới 88 Nguyễn Trãi, Quận 1, TP.HCM', [pick])({ toolsUsed: [], blocks: [] }))).toBe(
+      'request_approval',
+    )
+    expect(nudgesFor('Quận 1, TP.HCM có gì hay?', ['Chào'])({ toolsUsed: [], blocks: [] })).toBeUndefined()
+  })
+
   it('creates the fund when the gift is picked after a group ask, without asking who is in', () => {
     const ask = 'Cả nhóm muốn góp tiền mua quà mừng cưới Hải, tầm 1,5 triệu'
     expect(forced(nudgesFor('Lấy Bộ nồi', [ask])({ toolsUsed: [], blocks: [] }))).toBe('create_group_fund')

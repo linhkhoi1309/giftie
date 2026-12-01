@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deliveryDays, findSlot, slotFromText, slotsFor } from './slots'
+import { deliveryDays, findSlot, slotFromText, slotsFor, areaFromAddress, wantsDeliveryToMe } from './slots'
 
 const T = '2026-11-28'
 
@@ -41,5 +41,20 @@ describe('delivery slots', () => {
     expect(slotFromText('Giao Thứ 2, 30/11, 09:00–11:00', T)?.slotId).toBe('slot-2026-11-30-0900')
     expect(slotFromText('Giao Thứ 7, 2/1, 18:00-20:00', '2026-12-30')?.slotId).toBe('slot-2027-01-02-1800')
     expect(slotFromText('giao lúc nào cũng được', T)).toBeUndefined()
+  })
+})
+
+describe('where a parcel goes', () => {
+  it('reads the city from an address', () => {
+    expect(areaFromAddress('88 Nguyễn Trãi, Quận 1, TP.HCM')).toBe('HCM')
+    expect(areaFromAddress('15 Duy Tân, Cầu Giấy, Hà Nội')).toBe('HN')
+    expect(areaFromAddress('Hải Châu, Đà Nẵng')).toBe('DN')
+    expect(areaFromAddress('12 Lê Lợi')).toBeUndefined()
+  })
+
+  it('knows when the sender wants the parcel', () => {
+    expect(wantsDeliveryToMe('Giao Thứ 2, 30/11, 09:00–11:00 · giao cho tôi')).toBe(true)
+    expect(wantsDeliveryToMe('Deliver Mon, 30/11, 09:00–11:00 · deliver to me')).toBe(true)
+    expect(wantsDeliveryToMe('Giao Thứ 2, 30/11, 09:00–11:00')).toBe(false)
   })
 })

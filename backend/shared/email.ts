@@ -67,7 +67,7 @@ const vnd = (n: number) => `${n.toLocaleString('vi-VN')}₫`
 export function giftEmail(f: {
   senderName: string
   recipient: Pick<Recipient, 'name'>
-  order: Pick<Order, 'type' | 'items' | 'transferAmount' | 'deliverySlot'>
+  order: Pick<Order, 'type' | 'items' | 'transferAmount' | 'deliverySlot' | 'delivery'>
   cardUrl?: string
   lang: Language
 }): Pick<Mail, 'subject' | 'html' | 'text'> {
@@ -85,7 +85,11 @@ export function giftEmail(f: {
       ? en
         ? 'The money is already in your wallet.'
         : 'Tiền đã được chuyển vào ví của bạn.'
-      : slot
+      : f.order.delivery?.to === 'sender'
+        ? en
+          ? `${f.senderName} will hand it to you in person.`
+          : `${f.senderName} sẽ trao tận tay bạn.`
+        : slot
         ? en
           ? `It arrives on ${formatShortDate(slot.date, 'en', true)}, ${slot.from}–${slot.to}.`
           : `Quà sẽ được giao ${formatShortDate(slot.date, 'vi', true)}, ${slot.from}–${slot.to}.`

@@ -82,7 +82,11 @@
     "resetConfirm": "Đặt lại ngay",
     "resetting": "Đang đặt lại…",
     "cancel": "Huỷ",
-    "replayIntro": "Xem lại giới thiệu"
+    "replayIntro": "Xem lại giới thiệu",
+    "address": "Địa chỉ của bạn",
+    "addressNone": "Chưa có · dùng khi chọn \"Giao cho tôi\"",
+    "addressAdd": "Thêm",
+    "addressPlaceholder": "Số nhà, đường, quận, TP.HCM / Hà Nội"
   },
   "login": {
     "title": "Đăng nhập",
@@ -347,7 +351,11 @@
   "slots": {
     "title": "Chọn giờ giao",
     "free": "Miễn phí",
-    "message": "Giao {{when}}, {{from}}–{{to}}"
+    "message": "Giao {{when}}, {{from}}–{{to}}",
+    "deliverTo": "Giao tới:",
+    "toRecipient": "Người nhận",
+    "toMe": "Tôi (trao tận tay)",
+    "toMeMessage": "giao cho tôi"
   },
   "approval": {
     "title": "Đơn chờ bạn duyệt",
@@ -456,7 +464,9 @@
     "emailSend": "Gửi email tới {{email}}",
     "emailNone": "Chưa có email của {{name}}.",
     "mailSubject": "{{name}} gửi tặng bạn một món quà 🎁",
-    "mailBody": "Chào {{name}},\n\n{{from}} vừa gửi tặng bạn một món quà. Mở thiệp tại đây: {{link}}\n\n— Gửi qua Giftie"
+    "mailBody": "Chào {{name}},\n\n{{from}} vừa gửi tặng bạn một món quà. Mở thiệp tại đây: {{link}}\n\n— Gửi qua Giftie",
+    "deliverTo": "Giao cho",
+    "toYou": "Bạn (trao tận tay)"
   },
   "groups": {
     "title": "Quà nhóm",

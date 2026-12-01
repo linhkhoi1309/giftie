@@ -116,8 +116,10 @@ export const routes: Routes = {
     const b = v.obj(body)
     const name = v.optStr(b.name, 'name', 40)?.trim()
     await ensureAccount(user.userId, name)
+    const address = b.address === '' ? '' : v.optStr(b.address, 'address', 200)?.trim()
     const changes = {
       ...(name ? { name } : {}),
+      ...(address !== undefined ? { address } : {}),
       language: v.optOneOf(b.language, 'language', ['vi', 'en'] as const),
       txnCap: v.optInt(b.txnCap, 'txnCap', 0, 50_000_000),
       monthlyCap: v.optInt(b.monthlyCap, 'monthlyCap', 0, 200_000_000),

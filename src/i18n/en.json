@@ -82,7 +82,11 @@
     "resetConfirm": "Reset now",
     "resetting": "Resetting…",
     "cancel": "Cancel",
-    "replayIntro": "Replay the intro"
+    "replayIntro": "Replay the intro",
+    "address": "Your address",
+    "addressNone": "Not set · used for \"Deliver to me\"",
+    "addressAdd": "Add",
+    "addressPlaceholder": "Street, district, HCMC / Hà Nội"
   },
   "login": {
     "title": "Log in",
@@ -347,7 +351,11 @@
   "slots": {
     "title": "Pick a delivery time",
     "free": "Free",
-    "message": "Deliver {{when}}, {{from}}–{{to}}"
+    "message": "Deliver {{when}}, {{from}}–{{to}}",
+    "deliverTo": "Deliver to:",
+    "toRecipient": "Recipient",
+    "toMe": "Me (hand it over)",
+    "toMeMessage": "deliver to me"
   },
   "approval": {
     "title": "Waiting for your approval",
@@ -456,7 +464,9 @@
     "emailSend": "Email {{email}}",
     "emailNone": "No email for {{name}} yet.",
     "mailSubject": "{{name}} sent you a gift 🎁",
-    "mailBody": "Hi {{name}},\n\n{{from}} just sent you a gift. Open your card here: {{link}}\n\n— Sent with Giftie"
+    "mailBody": "Hi {{name}},\n\n{{from}} just sent you a gift. Open your card here: {{link}}\n\n— Sent with Giftie",
+    "deliverTo": "Deliver to",
+    "toYou": "You (hand it over)"
   },
   "groups": {
     "title": "Group gifts",

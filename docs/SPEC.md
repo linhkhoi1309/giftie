@@ -206,6 +206,11 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
 ### 5.5 Delivery 🧪
 - **Mock courier.** Windows: 09:00–11:00 (free), 14:00–16:00 (free), 18:00–20:00 (+15,000₫). Areas: HCM, HN.
 - **Days offered:** the day before and the day of the target date (default: the person's next occasion), at most 7 days out. Never same-day, so tomorrow at the earliest. Without a target: tomorrow and the day after.
+- **Where it goes:** to the recipient's saved address, or to the sender to hand it over in person ("Tôi (trao tận tay)" on the slot picker, which adds "· giao cho tôi" to the pick). The approval card and Order detail say who it goes to and the address.
+  - **An address is required.** If the person (or the sender) has none, `request_approval` refuses, Giftie asks "where to?", and the answer is saved to that person (or the sender's profile) before the approval card.
+  - **The city must be served:** the area comes from the saved delivery area, or from the city named in a new address; the courier serves HCM and HN.
+  - **Sender's address:** in Settings ("Địa chỉ của bạn") or given in chat. The demo accounts have one.
+  - **Gift email:** for a hand-over parcel it says the sender will give it in person, instead of a delivery time.
 - **Slot ids** encode the date and window, so payment re-derives the fee and validity (`findSlot`, valid up to 30 days). The picker sends "Giao <Thứ>, <d/m>, <from>–<to>"; the server parses it back (`slotFromText`).
 - **Tracking:**
   - A paid parcel moves `scheduled → out_for_delivery` (50 min before the window) `→ delivered` (85 min into the window).

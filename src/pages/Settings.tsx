@@ -139,6 +139,7 @@ export default function SettingsPage() {
                 </button>
               )}
             </div>
+            <AddressRow address={m.address} />
             {authEnabled && (
               <button
                 type="button"
@@ -317,5 +318,69 @@ function DemoButton({ onClick, disabled, children }: { onClick: () => void; disa
     >
       {children}
     </button>
+  )
+}
+
+// Where "Giao cho tôi" parcels go (REFINEMENT.md). Giftie also saves it when you give it in chat.
+function AddressRow({ address }: { address?: string }) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState(address ?? '')
+  const save = useMutation({
+    mutationFn: () => api('PATCH /me', { body: { address: value.trim() } }),
+    onSuccess: (fresh) => {
+      queryClient.setQueryData(['me'], fresh)
+      setEditing(false)
+    },
+  })
+  if (!editing)
+    return (
+      <div className="flex items-center justify-between gap-3 border-t border-line py-3 text-sm">
+        <span className="min-w-0">
+          <span className="block">🏠 {t('settings.address')}</span>
+          <span className="block truncate text-xs text-muted">{address || t('settings.addressNone')}</span>
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setValue(address ?? '')
+            setEditing(true)
+          }}
+          className="shrink-0 font-semibold text-brand"
+        >
+          {address ? t('people.edit') : `+ ${t('settings.addressAdd')}`}
+        </button>
+      </div>
+    )
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!save.isPending) save.mutate()
+      }}
+      className="flex flex-col gap-2 border-t border-line py-3 text-sm"
+    >
+      <label className="flex flex-col gap-1">
+        <span className="text-muted">{t('settings.address')}</span>
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          autoFocus
+          maxLength={200}
+          placeholder={t('settings.addressPlaceholder')}
+          className="h-10 rounded-xl border border-line bg-surface px-3 text-base"
+        />
+      </label>
+      {save.isError && <p className="text-xs text-danger">{t('people.saveError')}</p>}
+      <div className="flex justify-end gap-3">
+        <button type="button" onClick={() => setEditing(false)} className="text-muted">
+          {t('settings.cancel')}
+        </button>
+        <button type="submit" disabled={save.isPending} className="font-semibold text-brand disabled:opacity-60">
+          {t('people.save')}
+        </button>
+      </div>
+    </form>
   )
 }
