@@ -11,6 +11,7 @@ import type {
 } from '../../src/shared/contracts'
 import { addDays } from '../../src/lib/dates'
 import { ConditionFailed, TABLE_NAME, item, pk, sk, updateItem, type TransactItem } from './db'
+import { sendGiftEmail } from './email'
 import { HttpError, notFound } from './http'
 import { jobPut, type Job } from './jobs'
 import { payments } from './payment'
@@ -352,6 +353,32 @@ function paymentWrites(userId: string, order: Order, next: StatusFields, who: st
 // per-payment cap, the monthly cap, the balance, then the re-derived price. The debit, the order's new status
 // and the inbox item commit in one transaction, conditioned on the balance we checked the caps against, so a
 // concurrent payment makes us start over (re-checking the caps) instead of overspending.
+// After payment: the gift email to the recipient, when they have an address (shared/email.ts). The payment has
+// already committed, so this only records how the email went.
+async function withGiftEmail(userId: string, order: Order, profile: UserProfile, now: Date): Promise<Order> {
+  if (!order.recipientId || order.employeeIds?.length) return order
+  const recipient = await repo.getRecipient(userId, order.recipientId)
+  if (!recipient?.email) return order
+  const card = order.cardId ? await repo.getCard(userId, order.cardId) : undefined
+  const web = process.env.WEB_URL
+  const email = await sendGiftEmail(
+    {
+      senderName: profile.name,
+      recipient,
+      order,
+      cardUrl: card && web ? `${web}/c/${card.publicSlug}` : undefined,
+      lang: profile.language,
+    },
+    undefined,
+    now,
+  )
+  if (!email) return order
+  await updateItem(repo.orderKey(userId, order.id), { email }).catch((err) =>
+    console.error(JSON.stringify({ msg: 'saving gift email status failed', error: (err as Error).message })),
+  )
+  return { ...order, email }
+}
+
 export async function approveOrder(
   userId: string,
   orderId: string,
@@ -391,7 +418,7 @@ export async function approveOrder(
         expectBalance: profile.walletBalance,
         with: paymentWrites(userId, order, next, who, at),
       })
-      return { ...order, ...next }
+      return await withGiftEmail(userId, { ...order, ...next }, profile, now)
     } catch (err) {
       if (!(err instanceof ConditionFailed)) throw err
       // The balance or the order changed under us: loop, and the re-read reports which

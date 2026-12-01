@@ -33,6 +33,18 @@ if [ "$USER_POOL_ID" = "None" ]; then
 else
   say "user pool $USER_POOL_NAME exists ($USER_POOL_ID)"
 fi
+# Self sign-up with a verified email and password recovery by email (REFINEMENT.md). Cognito sends the codes from
+# its own sender (COGNITO_DEFAULT, ~50 emails a day), so no SES. The email is the username, so it is the userId.
+# update-user-pool resets whatever it isn't given, so the password policy is repeated here.
+say "user pool: self sign-up, email verification and recovery"
+aws cognito-idp update-user-pool --user-pool-id "$USER_POOL_ID" \
+  --policies 'PasswordPolicy={MinimumLength=8,RequireUppercase=false,RequireLowercase=false,RequireNumbers=false,RequireSymbols=false}' \
+  --auto-verified-attributes email \
+  --admin-create-user-config AllowAdminCreateUserOnly=false \
+  --account-recovery-setting 'RecoveryMechanisms=[{Priority=1,Name=verified_email}]' \
+  --email-configuration EmailSendingAccount=COGNITO_DEFAULT \
+  --verification-message-template '{"DefaultEmailOption":"CONFIRM_WITH_CODE","EmailSubject":"Mã xác nhận Giftie / Giftie code","EmailMessage":"Mã xác nhận Giftie của bạn là {####}. Your Giftie code is {####}."}' \
+  >/dev/null
 USER_POOL_CLIENT_ID=$(aws cognito-idp list-user-pool-clients --user-pool-id "$USER_POOL_ID" --max-results 60 \
   --query "UserPoolClients[?ClientName=='$USER_POOL_CLIENT_NAME'].ClientId | [0]" --output text)
 if [ "$USER_POOL_CLIENT_ID" = "None" ]; then
@@ -151,6 +163,18 @@ WEB_URL="https://$AMPLIFY_BRANCH.$AMPLIFY_APP_ID.amplifyapp.com"
 # Amplify proxies those paths to it (a 200 rewrite to an external URL), ahead of the SPA rule ----------
 ENV_VARS="${ENV_VARS%\}},WEB_URL=$WEB_URL}"
 ensure_function share BUFFERED 10
+
+# ---------- Gift email (REFINEMENT.md): the api sends it after payment through an email API (the Lambda role
+# can't use SES). Give the key once, from CloudShell, never in the repo:
+#   EMAIL_API_KEY=... EMAIL_FROM=you@example.com [EMAIL_PROVIDER=brevo|resend] bash infra/setup.sh
+# Re-running setup without them keeps what the api already has. The api also needs WEB_URL for the card link. ----------
+api_env() { aws lambda get-function-configuration --function-name "$(fn_name api)" --query "Environment.Variables.$1" --output text 2>/dev/null | grep -v '^None$' || true; }
+EMAIL_API_KEY=${EMAIL_API_KEY:-$(api_env EMAIL_API_KEY)}
+EMAIL_FROM=${EMAIL_FROM:-$(api_env EMAIL_FROM)}
+EMAIL_PROVIDER=${EMAIL_PROVIDER:-$(api_env EMAIL_PROVIDER)}
+API_ENV="${ENV_VARS%\}}${EMAIL_API_KEY:+,EMAIL_API_KEY=$EMAIL_API_KEY}${EMAIL_FROM:+,EMAIL_FROM=$EMAIL_FROM}${EMAIL_PROVIDER:+,EMAIL_PROVIDER=$EMAIL_PROVIDER}}"
+ENV_VARS="$API_ENV" ensure_function api BUFFERED
+[ -n "$EMAIL_API_KEY" ] && say "gift email: on (${EMAIL_PROVIDER:-brevo}, from $EMAIL_FROM)" || say "gift email: off (no EMAIL_API_KEY)"
 SHARE_URL=$(aws lambda get-function-url-config --function-name "$(fn_name share)" --query FunctionUrl --output text)
 SHARE_URL=${SHARE_URL%/}
 SHARE_RULES="[{\"source\":\"/c/<*>\",\"target\":\"$SHARE_URL/c/<*>\",\"status\":\"200\"},{\"source\":\"/g/<*>\",\"target\":\"$SHARE_URL/g/<*>\",\"status\":\"200\"},${SPA_RULES#[}"

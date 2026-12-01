@@ -1040,10 +1040,53 @@ function hung(c: Clock, today: string): Persona {
   }
 }
 
-export function buildPersona(userId: string, today: string, now = new Date()): Persona {
+export function buildPersona(userId: string, today: string, now = new Date(), name?: string): Persona {
   const c = clock(today, now)
   if (userId === 'khoi') return khoi(c, today)
   if (userId === 'lan') return lan(c)
   if (userId === 'hung') return hung(c, today)
-  throw new Error(`seed: no persona for ${userId}`)
+  return starterAccount(userId, name ?? defaultName(userId), c, now)
+}
+
+// "ngoc.tran@gmail.com" → "ngoc.tran", until the user's own name is saved (sign-up sends it with PATCH /me)
+export const defaultName = (userId: string) => userId.split('@')[0].slice(0, 40) || userId
+
+// A self-signed-up account (REFINEMENT.md): nobody saved yet, a demo wallet opened with one top-up, the common
+// vouchers, and a welcome note in the inbox. Same caps as a solo user.
+function starterAccount(userId: string, name: string, c: Clock, now: Date): Persona {
+  const opening = 5_000_000
+  return {
+    profile: {
+      id: userId,
+      name,
+      persona: 'solo',
+      language: 'vi',
+      walletBalance: opening,
+      txnCap: 2_000_000,
+      monthlyCap: 5_000_000,
+      monthlyGiftBudget: 1_500_000,
+      timeOffsetDays: 0,
+      toneSamples: [],
+      onboarded: false,
+    },
+    startingBalance: 0,
+    recipients: [],
+    occasions: [],
+    orders: [],
+    cards: [],
+    ledger: [{ id: 'l-open', kind: 'topup', amount: opening, note: 'Số dư ví demo khi mở tài khoản', createdAt: now.toISOString() }],
+    vouchers: vouchersFor(['FREESHIP20', 'BDAY50', 'TRA15'], c),
+    notifications: [
+      {
+        id: 'n-welcome',
+        type: 'system',
+        title: 'Chào mừng đến với Giftie 🎁',
+        body: 'Thêm người thân ở mục Người thân, hoặc nhắn Giftie: "Thêm mẹ, sinh nhật 12/3".',
+        link: '/people',
+        read: false,
+        createdAt: now.toISOString(),
+      },
+    ],
+    funds: [],
+  }
 }

@@ -86,29 +86,49 @@
   },
   "login": {
     "title": "Đăng nhập",
-    "tryDemo": "Dùng thử tài khoản demo",
-    "manual": "Đăng nhập bằng tên và mật khẩu",
-    "username": "Tên đăng nhập",
     "password": "Mật khẩu",
-    "signingIn": "Đang đăng nhập…",
-    "persona": {
-      "solo": {
-        "title": "{{name}}: người con chu đáo",
-        "body": "Quà sinh nhật mẹ, thiệp lục bát, tối ưu voucher"
-      },
-      "organizer": {
-        "title": "{{name}}: người gom quỹ văn phòng",
-        "body": "Góp quà nhóm, link + QR, nhắc người chưa góp"
-      },
-      "budget": {
-        "title": "{{name}}: tặng nhiều, cần giữ ngân sách",
-        "body": "Cảnh báo vượt hạn mức, nhắc lịch, cỗ máy thời gian"
-      }
-    },
     "error": {
-      "wrong_credentials": "Sai tên đăng nhập hoặc mật khẩu.",
+      "wrong_credentials": "Sai email hoặc mật khẩu.",
       "network": "Không có kết nối mạng. Thử lại sau nhé.",
-      "unknown": "Không đăng nhập được. Thử lại sau nhé."
+      "unknown": "Chưa thực hiện được. Thử lại sau nhé.",
+      "not_confirmed": "Email chưa được xác nhận.",
+      "email_taken": "Email này đã có tài khoản. Đăng nhập hoặc chọn Quên mật khẩu nhé.",
+      "weak_password": "Mật khẩu cần ít nhất 8 ký tự.",
+      "invalid_email": "Email chưa đúng định dạng.",
+      "wrong_code": "Mã xác nhận chưa đúng.",
+      "expired_code": "Mã đã hết hạn. Bấm \"Gửi lại mã\" nhé.",
+      "too_many": "Thử quá nhiều lần. Đợi một lát rồi thử lại nhé."
+    },
+    "name": "Tên của bạn",
+    "email": "Email",
+    "code": "Mã xác nhận (6 số)",
+    "newPassword": "Mật khẩu mới",
+    "passwordHelp": "Ít nhất 8 ký tự.",
+    "working": "Đang xử lý…",
+    "forgot": "Quên mật khẩu?",
+    "resend": "Gửi lại mã",
+    "noAccount": "Chưa có tài khoản?",
+    "toSignUp": "Tạo tài khoản",
+    "haveAccount": "Đã có tài khoản?",
+    "toSignIn": "Đăng nhập",
+    "heading": {
+      "signIn": "Đăng nhập",
+      "signUp": "Tạo tài khoản",
+      "confirm": "Xác nhận email",
+      "forgot": "Quên mật khẩu",
+      "reset": "Đặt mật khẩu mới"
+    },
+    "submit": {
+      "signIn": "Đăng nhập",
+      "signUp": "Tạo tài khoản",
+      "confirm": "Xác nhận",
+      "forgot": "Gửi mã đặt lại",
+      "reset": "Đổi mật khẩu và đăng nhập"
+    },
+    "notice": {
+      "codeSent": "Giftie vừa gửi mã 6 số tới {{email}}. Kiểm tra cả thư mục Spam nhé.",
+      "confirmed": "Đã xác nhận email. Đăng nhập để bắt đầu nhé.",
+      "resetSent": "Nếu {{email}} có tài khoản, mã đặt lại mật khẩu đã được gửi tới đó."
     }
   },
   "public": {
@@ -235,7 +255,12 @@
     "areaOtherHelp": "Ngoài khu vực giao hàng: Giftie gợi ý quà điện tử (e-gift).",
     "optional": "không bắt buộc",
     "save": "Lưu",
-    "saveError": "Chưa lưu được. Thử lại nhé."
+    "saveError": "Chưa lưu được. Thử lại nhé.",
+    "email": "Email",
+    "emailHelp": "Sau khi thanh toán, Giftie gửi email kèm link thiệp tới địa chỉ này.",
+    "addEmail": "Thêm email",
+    "edit": "Sửa",
+    "emailError": "Email chưa đúng định dạng."
   },
   "states": {
     "errorTitle": "Không tải được",
@@ -348,7 +373,9 @@
       "price_changed": "Giá đã thay đổi (có voucher vừa hết hạn). Nhờ Giftie báo giá lại nhé.",
       "slot_unavailable": "Khung giờ giao này đã qua. Chọn giờ khác nhé.",
       "busy": "Ví đang bận, thử lại sau giây lát nhé.",
-      "unknown": "Chưa thanh toán được. Thử lại nhé."
+      "unknown": "Chưa thanh toán được. Thử lại nhé.",
+      "pin_not_set": "Bạn chưa tạo mã PIN thanh toán. Vào Cài đặt → Tạo mã PIN nhé.",
+      "invalid_pin": "Mã PIN gồm đúng 6 chữ số."
     }
   },
   "status": {
@@ -413,7 +440,15 @@
     "paidWith": "Đã thanh toán bằng ví demo, xác nhận bằng PIN.",
     "card": "Thiệp",
     "cardLocked": "Quà đã giao nên thiệp không sửa được nữa.",
-    "editCardTitle": "Sửa thiệp cho {{name}}"
+    "editCardTitle": "Sửa thiệp cho {{name}}",
+    "email": "Email cho người nhận",
+    "emailSent": "Đã gửi email kèm link thiệp tới {{email}}.",
+    "emailFailed": "Giftie chưa gửi được email. Bạn có thể tự gửi từ ứng dụng email của mình.",
+    "emailManual": "Gửi link thiệp qua ứng dụng email của bạn.",
+    "emailSend": "Gửi email tới {{email}}",
+    "emailNone": "Chưa có email của {{name}}.",
+    "mailSubject": "{{name}} gửi tặng bạn một món quà 🎁",
+    "mailBody": "Chào {{name}},\n\n{{from}} vừa gửi tặng bạn một món quà. Mở thiệp tại đây: {{link}}\n\n— Gửi qua Giftie"
   },
   "groups": {
     "title": "Quà nhóm",
@@ -663,5 +698,19 @@
     "prompt": "Tặng quà sinh nhật cho nhân viên: {{names}}. Mỗi người một e-gift, tối đa {{budget}} theo chính sách.",
     "settingsRow": "Không gian công ty",
     "settingsRowHelp": "Quà sinh nhật cho nhân viên, một lần duyệt cho cả nhóm"
+  },
+  "pin": {
+    "createTitle": "Tạo mã PIN thanh toán",
+    "createBody": "Mỗi lần thanh toán hoặc duyệt quỹ, bạn nhập mã PIN này. Giftie không bao giờ tự trả tiền.",
+    "createAction": "Tạo mã PIN thanh toán",
+    "changeAction": "Đổi mã PIN thanh toán",
+    "current": "Nhập mã PIN hiện tại",
+    "new": "Nhập mã PIN mới (6 số)",
+    "repeat": "Nhập lại mã PIN mới",
+    "saving": "Đang lưu…",
+    "help": "Không dùng ngày sinh hay dãy số dễ đoán. Giftie chỉ lưu mã đã được mã hoá.",
+    "tooEasy": "Mã PIN này dễ đoán quá, chọn mã khác nhé.",
+    "mismatch": "Hai lần nhập chưa khớp. Nhập lại mã mới nhé.",
+    "error": "Chưa lưu được mã PIN. Thử lại nhé."
   }
 }

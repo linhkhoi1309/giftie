@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router-dom'
+import type { TFunction } from 'i18next'
+import { Link, useParams } from 'react-router-dom'
 import { CardRenderer } from '../components/card/CardRenderer'
 import { OrderStatusChip } from '../components/orders/OrderStatusChip'
 import { CardStudio } from '../components/sheets/CardStudio'
@@ -221,6 +222,33 @@ export default function OrderDetailPage() {
             </div>
           </Section>
         )}
+
+        {o.recipientId && o.status !== 'pending_approval' && o.status !== 'cancelled' && recipient.data && (
+          <Section title={t('orderDetail.email')}>
+            {o.email?.status === 'sent' ? (
+              <p className="text-sm">📧 {t('orderDetail.emailSent', { email: o.email.to })}</p>
+            ) : recipient.data.email ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm text-muted">
+                  {o.email?.status === 'failed' ? t('orderDetail.emailFailed') : t('orderDetail.emailManual')}
+                </p>
+                <a
+                  href={giftMailto(recipient.data.email, me.data?.name ?? '', recipient.data.name, cardUrl, t)}
+                  className="flex min-h-10 items-center justify-center rounded-full border border-brand/30 px-3 text-sm font-semibold text-brand"
+                >
+                  ✉️ {t('orderDetail.emailSend', { email: recipient.data.email })}
+                </a>
+              </div>
+            ) : (
+              <p className="text-sm text-muted">
+                {t('orderDetail.emailNone', { name: recipient.data.name })}{' '}
+                <Link to={`/people/${o.recipientId}`} className="font-semibold text-brand">
+                  {t('people.addEmail')}
+                </Link>
+              </p>
+            )}
+          </Section>
+        )}
       </div>
 
       {o.card && (
@@ -250,4 +278,11 @@ function Line({ label, amount, className = '' }: { label: string; amount: number
       <dd className="tabular-nums">{formatVnd(amount)}</dd>
     </div>
   )
+}
+
+// The sender's own mail app, prefilled, when Giftie's email API didn't send it (not set up, or it failed)
+function giftMailto(to: string, from: string, name: string, cardUrl: string | undefined, t: TFunction): string {
+  const subject = t('orderDetail.mailSubject', { name: from })
+  const body = t('orderDetail.mailBody', { name, from, link: cardUrl ?? '' })
+  return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
 }

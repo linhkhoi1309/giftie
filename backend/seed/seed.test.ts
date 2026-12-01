@@ -72,3 +72,16 @@ describe.each(NOWS)('personas at %s', (now) => {
     expect(slugs).toContain('SLUG#demo')
   })
 })
+
+describe('a self-signed-up account', () => {
+  it('opens with an empty People list, a 5M demo wallet whose ledger adds up, vouchers and a welcome note', () => {
+    const now = new Date('2026-12-01T03:00:00Z')
+    const p = buildPersona('ngoc.tran@gmail.com', userToday(0, now), now)
+    expect(p.profile).toMatchObject({ id: 'ngoc.tran@gmail.com', name: 'ngoc.tran', onboarded: false, walletBalance: 5_000_000 })
+    expect(p.recipients).toEqual([])
+    expect(ledgerWithBalances(p).at(-1)?.balanceAfter).toBe(5_000_000)
+    expect(p.vouchers.length).toBeGreaterThan(0)
+    expect(personaItems(p).some((i) => i.sk === 'NOTIF#n-welcome')).toBe(true)
+    expect(buildPersona('ngoc.tran@gmail.com', userToday(0, now), now, 'Ngọc').profile.name).toBe('Ngọc')
+  })
+})

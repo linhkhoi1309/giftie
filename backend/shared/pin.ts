@@ -1,6 +1,7 @@
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import demo from '../../src/shared/demo-accounts.json'
-import { TABLE_NAME, doc, getItem, pk, sk, updateItem } from './db'
+import { TABLE_NAME, doc, getItem, pk, putItem, sk, updateItem } from './db'
 import { HttpError } from './http'
 
 // PIN attempt limit: after MAX_TRIES wrong PINs in a row, every PIN check (payments, raising a limit) is refused
@@ -22,6 +23,42 @@ const pinLocked = (until: string) =>
 
 const guardKey = (userId: string) => ({ pk: pk.user(userId), sk: sk('PINGUARD') })
 
+// ---------- the user's own PIN ----------
+// Self-signed-up accounts choose their own 6-digit PIN (onboarding, Settings); it is stored only as a salted scrypt
+// hash. The seeded demo accounts keep the public demo PIN until they set one.
+
+interface StoredPin {
+  salt: string
+  hash: string
+}
+
+const pinKey = (userId: string) => ({ pk: pk.user(userId), sk: sk('PIN') })
+export const isDemoUser = (userId: string) => demo.accounts.some((a) => a.username === userId)
+export const validPin = (pin: unknown): pin is string => typeof pin === 'string' && /^\d{6}$/.test(pin)
+
+export function hashPin(pin: string, salt = randomBytes(16).toString('hex')): StoredPin {
+  return { salt, hash: scryptSync(pin, salt, 32).toString('hex') }
+}
+
+export function pinMatches(pin: string, stored: StoredPin): boolean {
+  const given = Buffer.from(hashPin(pin, stored.salt).hash, 'hex')
+  const want = Buffer.from(stored.hash, 'hex')
+  return given.length === want.length && timingSafeEqual(given, want)
+}
+
+export const pinNotSet = () => new HttpError(409, 'pin_not_set', 'Create your payment PIN first')
+
+export async function hasPin(userId: string): Promise<boolean> {
+  return isDemoUser(userId) || !!(await getItem<StoredPin>(pinKey(userId)))
+}
+
+// First PIN: no current one needed. Changing it: the current PIN, with the same wrong-PIN lock as payments.
+export async function setPin(userId: string, pin: unknown, currentPin: unknown, now = new Date()): Promise<void> {
+  if (!validPin(pin)) throw new HttpError(400, 'invalid_pin', 'The PIN must be 6 digits')
+  if (await hasPin(userId)) await checkPin(userId, currentPin, now)
+  await putItem(pinKey(userId), 'PIN', hashPin(pin), userId)
+}
+
 // What a wrong PIN leads to, given the failure count after counting it
 export function afterWrongPin(failures: number, now: Date): PinGuard | undefined {
   if (failures < MAX_TRIES) return undefined
@@ -32,7 +69,10 @@ export async function checkPin(userId: string, pin: unknown, now = new Date()): 
   const guard = await getItem<PinGuard>(guardKey(userId))
   if (guard?.lockedUntil && guard.lockedUntil > now.toISOString()) throw pinLocked(guard.lockedUntil)
 
-  if (pin === demo.pin) {
+  const stored = await getItem<StoredPin>(pinKey(userId))
+  if (!stored && !isDemoUser(userId)) throw pinNotSet()
+  const ok = stored ? typeof pin === 'string' && pinMatches(pin, stored) : pin === demo.pin
+  if (ok) {
     if (guard?.failures) await updateItem(guardKey(userId), { failures: 0 })
     return
   }

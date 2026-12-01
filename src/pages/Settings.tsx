@@ -6,6 +6,8 @@ import { BackendStatus } from '../components/shell/BackendStatus'
 import { Avatar, ErrorState, SkeletonList } from '../components/shell/States'
 import { PageHeader } from '../components/shell/TopBar'
 import { LimitSheet, type LimitField } from '../components/sheets/LimitSheet'
+import { PinSetup } from '../components/sheets/PinSetup'
+import { Sheet } from '../components/sheets/Sheet'
 import { features } from '../features'
 import { setLanguage } from '../i18n'
 import { api } from '../lib/api'
@@ -37,6 +39,7 @@ export default function SettingsPage() {
   const queryClient = useQueryClient()
   const [limit, setLimit] = useState<LimitField | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [pinSheet, setPinSheet] = useState(false)
 
   useEffect(() => {
     if (location.hash && me.data) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' })
@@ -122,7 +125,9 @@ export default function SettingsPage() {
               <Avatar name={m.name} size={40} />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{m.name}</span>
-                <span className="block text-xs text-muted">@{auth.username}</span>
+                <span className="block truncate text-xs text-muted">
+                  {auth.username.includes('@') ? auth.username : `@${auth.username}`}
+                </span>
               </span>
               {authEnabled && (
                 <button
@@ -134,8 +139,27 @@ export default function SettingsPage() {
                 </button>
               )}
             </div>
+            {authEnabled && (
+              <button
+                type="button"
+                onClick={() => setPinSheet(true)}
+                className="flex items-center justify-between border-t border-line py-3 text-left text-sm"
+              >
+                <span>🔑 {m.pinSet === false ? t('pin.createAction') : t('pin.changeAction')}</span>
+                <span className="text-muted" aria-hidden>
+                  ›
+                </span>
+              </button>
+            )}
           </Section>
         )}
+        <Sheet
+          open={pinSheet}
+          onClose={() => setPinSheet(false)}
+          title={m.pinSet === false ? t('pin.createAction') : t('pin.changeAction')}
+        >
+          {pinSheet && <PinSetup change={m.pinSet !== false} onDone={() => setPinSheet(false)} />}
+        </Sheet>
 
         <Section id="limits" title={t('settings.limits')}>
           {limitRow('txnCap')}

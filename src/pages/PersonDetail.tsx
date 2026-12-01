@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { MemoryItem } from '../components/people/MemoryItem'
 import { Avatar, ErrorState, SkeletonList } from '../components/shell/States'
 import { PageHeader } from '../components/shell/TopBar'
-import { ApiFailure } from '../lib/api'
+import { ApiFailure, api } from '../lib/api'
 import { formatShortDate, parseDate } from '../lib/dates'
 import { formatVnd, lowerFirst } from '../lib/format'
 import { orderTitle } from '../lib/orders'
@@ -97,6 +98,7 @@ export default function PersonDetailPage() {
                 <dd className="text-right">{r.address}</dd>
               </div>
             )}
+            <EmailRow id={r.id} email={r.email} />
           </dl>
           {r.interests.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -175,5 +177,64 @@ export default function PersonDetailPage() {
         </Section>
       </div>
     </>
+  )
+}
+
+// Where the gift email with the card link goes (REFINEMENT.md): shown, added or changed in place
+function EmailRow({ id, email }: { id: string; email?: string }) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState(email ?? '')
+  const save = useMutation({
+    mutationFn: () => api('PATCH /recipients/:id', { params: { id }, body: { email: value.trim().toLowerCase() } }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['recipients'] })
+      setEditing(false)
+    },
+  })
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!save.isPending) save.mutate()
+  }
+
+  if (!editing)
+    return (
+      <div className="flex items-center justify-between gap-4">
+        <dt className="shrink-0 text-muted">{t('people.email')}</dt>
+        <dd className="flex min-w-0 items-center gap-2">
+          {email && <span className="truncate">{email}</span>}
+          <button type="button" onClick={() => setEditing(true)} className="shrink-0 font-semibold text-brand">
+            {email ? t('people.edit') : `+ ${t('people.addEmail')}`}
+          </button>
+        </dd>
+      </div>
+    )
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2">
+      <label className="flex flex-col gap-1">
+        <span className="text-muted">{t('people.email')}</span>
+        <input
+          type="email"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          autoFocus
+          autoCapitalize="none"
+          maxLength={120}
+          placeholder="ten@gmail.com"
+          className="h-10 rounded-xl border border-line bg-surface px-3 text-base"
+        />
+      </label>
+      {save.isError && <p className="text-xs text-danger">{t('people.emailError')}</p>}
+      <div className="flex justify-end gap-3">
+        <button type="button" onClick={() => setEditing(false)} className="text-muted">
+          {t('settings.cancel')}
+        </button>
+        <button type="submit" disabled={save.isPending} className="font-semibold text-brand disabled:opacity-60">
+          {t('people.save')}
+        </button>
+      </div>
+    </form>
   )
 }

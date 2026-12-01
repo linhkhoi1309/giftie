@@ -63,10 +63,11 @@ export function personaJobs(p: Persona, today: string, at: string): Item[] {
   return jobs.map((j) => jobPut(p.profile.id, j).Put!.Item as Item)
 }
 
-// Restores one demo user to their seeded state, keeping only their time-machine offset at 0
-export async function resetUser(userId: string, now = new Date()): Promise<{ deleted: number; written: number }> {
+// Restores one demo user to their seeded state, keeping only their time-machine offset at 0. Any other
+// (self-signed-up) user starts over as a fresh account under the given name; GET /me also uses this to open one.
+export async function resetUser(userId: string, now = new Date(), name?: string): Promise<{ deleted: number; written: number }> {
   const today = userToday(0, now)
-  const persona = buildPersona(userId, today, now)
+  const persona = buildPersona(userId, today, now, name)
   const puts = [...personaItems(persona), ...personaJobs(persona, today, now.toISOString())]
 
   const existing = await queryPartition(pk.user(userId))
@@ -78,7 +79,8 @@ export async function resetUser(userId: string, now = new Date()): Promise<{ del
 
   // Don't delete what we're about to rewrite: a delete and a put of one key can't share a batch
   const keep = new Set(puts.map((i) => `${i.pk}|${i.sk}`))
-  const deletes = [...existing, ...fundItems].filter((i) => !keep.has(`${i.pk}|${i.sk}`))
+  // The user's own PIN survives a reset: it's theirs, not demo data
+  const deletes = [...existing, ...fundItems].filter((i) => !keep.has(`${i.pk}|${i.sk}`) && i.sk !== sk('PIN'))
   await batchWrite([], deletes)
   await batchWrite(puts)
   return { deleted: deletes.length, written: puts.length }

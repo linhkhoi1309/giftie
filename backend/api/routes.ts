@@ -10,6 +10,7 @@ import type {
   Order,
   PublicCard,
   Recipient,
+  UserProfile,
 } from '../../src/shared/contracts'
 import { loadCatalog } from '../agent/catalog'
 import { generateText } from '../shared/bedrock'
@@ -17,12 +18,13 @@ import { composeCard } from '../shared/cardWriter'
 import { ConditionFailed, deleteItem, newId, updateItem } from '../shared/db'
 import * as funds from '../shared/funds'
 import { HttpError, notFound } from '../shared/http'
+import { isEmail } from '../shared/email'
 import { budgetInsight } from '../shared/insights'
 import { checkLinkSafety } from '../shared/linkSafety'
 import { CardRejected, writeCheckedCard } from '../shared/moderation'
 import { jobKey } from '../shared/jobs'
 import { advanceOrders, approveOrder } from '../shared/orders'
-import { checkPin } from '../shared/pin'
+import { checkPin, hasPin, setPin } from '../shared/pin'
 import { addPerson, type NewPerson } from '../shared/people'
 import { createOccasion, reminderJobId } from '../shared/reminders'
 import * as repo from '../shared/repo'
@@ -62,9 +64,25 @@ function recipientFields(b: Record<string, unknown>, partial: boolean): Partial<
     deliveryArea: v.optStr(b.deliveryArea, 'deliveryArea', 40),
     interests: b.interests === undefined ? (partial ? undefined : []) : v.strArray(b.interests, 'interests', 20, 60),
     notes: v.optStr(b.notes, 'notes', 500),
+    email: optEmail(b.email),
   }
   return fields
 }
+
+// Where the gift email goes; '' clears it on PATCH
+function optEmail(raw: unknown): string | undefined {
+  const s = v.optStr(raw, 'email', 120)?.trim().toLowerCase()
+  if (s === undefined) return undefined
+  if (s && !isEmail(s)) throw new HttpError(400, 'invalid_email', 'email is not a valid address')
+  return s
+}
+
+// Opens a self-signed-up user's account on their first call (sign-up saves the name before anything else runs)
+async function ensureAccount(userId: string, name?: string) {
+  if (!(await repo.findStoredProfile(userId))) await resetUser(userId, new Date(), name)
+}
+
+const withPinSet = async (userId: string, p: UserProfile): Promise<UserProfile> => ({ ...p, pinSet: await hasPin(userId) })
 
 async function recipientOr404(userId: string, id: string) {
   const r = await repo.getRecipient(userId, id)
@@ -85,11 +103,18 @@ async function withCard(userId: string, order: Order) {
 
 export const routes: Routes = {
   // ---------- profile, wallet ----------
-  'GET /me': ({ user }) => repo.getProfile(user.userId),
+  // A self-signed-up user's first call opens their account: demo wallet, vouchers, welcome note (seed/personas.ts)
+  'GET /me': async ({ user }) => {
+    await ensureAccount(user.userId)
+    return withPinSet(user.userId, await repo.getProfile(user.userId))
+  },
 
   'PATCH /me': async ({ user, body }) => {
     const b = v.obj(body)
+    const name = v.optStr(b.name, 'name', 40)?.trim()
+    await ensureAccount(user.userId, name)
     const changes = {
+      ...(name ? { name } : {}),
       language: v.optOneOf(b.language, 'language', ['vi', 'en'] as const),
       txnCap: v.optInt(b.txnCap, 'txnCap', 0, 50_000_000),
       monthlyCap: v.optInt(b.monthlyCap, 'monthlyCap', 0, 200_000_000),
@@ -102,7 +127,15 @@ export const routes: Routes = {
       (changes.txnCap !== undefined && changes.txnCap > current.txnCap) ||
       (changes.monthlyCap !== undefined && changes.monthlyCap > current.monthlyCap)
     if (raising) await checkPin(user.userId, b.pin)
-    return repo.updateProfile(user.userId, changes)
+    return withPinSet(user.userId, await repo.updateProfile(user.userId, changes))
+  },
+
+  // Create the payment PIN (onboarding), or change it with the current one (Settings)
+  'POST /me/pin': async ({ user, body }) => {
+    const b = v.obj(body)
+    await ensureAccount(user.userId)
+    await setPin(user.userId, b.pin, b.currentPin)
+    return withPinSet(user.userId, await repo.getProfile(user.userId))
   },
 
   'GET /ledger': ({ user }) => repo.listLedger(user.userId),
@@ -398,9 +431,10 @@ export const routes: Routes = {
   },
 
   'POST /demo/reset': async ({ user }) => {
-    const { onboarded } = await repo.getStoredProfile(user.userId)
-    await resetUser(user.userId)
-    return onboarded ? repo.updateProfile(user.userId, { onboarded: true }) : repo.getProfile(user.userId)
+    const { onboarded, name } = await repo.getStoredProfile(user.userId)
+    await resetUser(user.userId, new Date(), name)
+    const fresh = onboarded ? await repo.updateProfile(user.userId, { onboarded: true }) : await repo.getProfile(user.userId)
+    return withPinSet(user.userId, fresh)
   },
 }
 

@@ -310,6 +310,13 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
       }
     return me
   },
+  // Mock mode is the demo account: changing its PIN only checks the current one
+  'POST /me/pin': (_, body) => {
+    const { pin, currentPin } = body as { pin: string; currentPin?: string }
+    if (!/^d{6}$/.test(pin)) throw fail(400, 'invalid_pin')
+    if (currentPin !== demo.pin) throw fail(403, 'wrong_pin')
+    return me
+  },
   // Time machine (PLAN.md §4.4): shifts the user's "today"; jumping fires the reminder that would be due
   'POST /demo/time': (_, body) => {
     const { action } = body as { action: 'jump_next_occasion' | 'plus_day' | 'reset' }

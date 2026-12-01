@@ -2,13 +2,17 @@ import { useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { PinSetup } from '../components/sheets/PinSetup'
+import { useIsDemoAccount } from '../lib/auth'
 import { api } from '../lib/api'
+import { useMe } from '../lib/queries'
 import demo from '../shared/demo-accounts.json'
 
 const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : '/')
 
 // Onboarding carousel (DESIGN.md §4.1, P2): shown once after the first login, skippable.
-// 1 what Giftie does · 2 you always approve · 3 this is a demo (and where the demo tools are)
+// 1 what Giftie does · 2 you always approve · 3 this is a demo (and where the demo tools are). A new account then
+// creates its payment PIN (REFINEMENT.md); skipping the slides doesn't skip that.
 export default function WelcomePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -17,14 +21,18 @@ export default function WelcomePage() {
   const next = safeNext(params.get('next'))
   const [index, setIndex] = useState(0)
   const track = useRef<HTMLDivElement>(null)
+  const me = useMe()
+  const isDemo = useIsDemoAccount()
+  const [pinStep, setPinStep] = useState(false)
 
-  const finish = useMutation({
+  const done = useMutation({
     mutationFn: () => api('PATCH /me', { body: { onboarded: true } }),
     onSettled: (fresh) => {
       if (fresh) queryClient.setQueryData(['me'], fresh)
       navigate(next, { replace: true }) // never trap the user here, even if saving failed
     },
   })
+  const finish = { isPending: done.isPending, mutate: () => (me.data?.pinSet === false ? setPinStep(true) : done.mutate()) }
 
   const slides: { icon: string; title: string; body: string; extra: ReactNode }[] = [
     {
@@ -64,12 +72,24 @@ export default function WelcomePage() {
         <ul className="flex w-full flex-col gap-1.5 rounded-xl bg-surface p-3 text-left text-sm shadow-card">
           <li>⏩ {t('welcome.s3Time')}</li>
           <li>🔄 {t('welcome.s3Reset')}</li>
-          <li>🔑 {t('welcome.s3Pin', { pin: demo.pin })}</li>
+          {isDemo && <li>🔑 {t('welcome.s3Pin', { pin: demo.pin })}</li>}
         </ul>
       ),
     },
   ]
   const last = index === slides.length - 1
+
+  if (pinStep)
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-5 bg-gradient-to-b from-brand-soft to-canvas px-8 text-center">
+        <span className="grid size-24 place-items-center rounded-full bg-surface text-5xl shadow-card" aria-hidden>
+          🔑
+        </span>
+        <h1 className="text-2xl font-bold">{t('pin.createTitle')}</h1>
+        <p className="text-muted">{t('pin.createBody')}</p>
+        <PinSetup onDone={() => done.mutate()} />
+      </div>
+    )
 
   function goTo(i: number) {
     const el = track.current

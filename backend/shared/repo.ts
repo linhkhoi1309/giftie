@@ -68,6 +68,9 @@ export function defaultProfile(userId: string): StoredProfile {
 
 const profileKey = (userId: string) => ({ pk: pk.user(userId), sk: sk('PROFILE') })
 
+// undefined for a user who signed up but hasn't opened the app yet
+export const findStoredProfile = (userId: string) => getItem<StoredProfile>(profileKey(userId))
+
 export async function getStoredProfile(userId: string): Promise<StoredProfile> {
   const stored = await getItem<StoredProfile>(profileKey(userId))
   if (stored) return stored

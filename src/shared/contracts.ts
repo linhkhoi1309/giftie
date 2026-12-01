@@ -157,6 +157,7 @@ export interface UserProfile {
   today: string // the user's shifted date, so the UI never computes it
   toneSamples: string[]
   onboarded: boolean
+  pinSet?: boolean // from GET/PATCH /me: false until a self-signed-up user creates their payment PIN
 }
 
 export interface Memory {
@@ -177,6 +178,7 @@ export interface Recipient {
   interests: string[]
   memories: Memory[]
   notes?: string
+  email?: string // where the gift email with the card link goes (REFINEMENT.md)
 }
 
 export interface Occasion {
@@ -245,6 +247,15 @@ export interface Order {
   groupFundId?: string
   employeeIds?: string[] // P2 bulk order (B4.10): one e-gift code per employee, one approval for all
   createdAt: string
+  email?: GiftEmail // the email to the recipient after payment
+}
+
+// The gift email after payment (REFINEMENT.md): sent by the email API, failed, or never configured (the app then
+// offers "Send by email" from the sender's own mail app)
+export interface GiftEmail {
+  to: string
+  status: 'sent' | 'failed' | 'not_configured'
+  at: string
 }
 
 export interface Card {
@@ -406,9 +417,13 @@ export interface ApiRoutes {
   'GET /me': { req: void; res: UserProfile }
   // Raising txnCap or monthlyCap needs `pin` (403 wrong_pin); lowering them, the gift budget and language don't
   'PATCH /me': {
-    req: Partial<Pick<UserProfile, 'language' | 'txnCap' | 'monthlyCap' | 'monthlyGiftBudget' | 'onboarded'>> & { pin?: string }
+    req: Partial<Pick<UserProfile, 'name' | 'language' | 'txnCap' | 'monthlyCap' | 'monthlyGiftBudget' | 'onboarded'>> & {
+      pin?: string
+    }
     res: UserProfile
   }
+  // Create the payment PIN (no currentPin needed the first time), or change it (403 wrong_pin, 400 invalid_pin)
+  'POST /me/pin': { req: { pin: string; currentPin?: string }; res: UserProfile }
   'GET /ledger': { req: void; res: LedgerEntry[] }
   'GET /vouchers': { req: void; res: Voucher[] }
   'POST /wallet/topup/momo': { req: { amount: number }; res: { payUrl: string; orderId: string } }

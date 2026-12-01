@@ -1,6 +1,8 @@
 import { useId, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useIsDemoAccount } from '../../lib/auth'
 import demo from '../../shared/demo-accounts.json'
+
 
 export const PIN_LENGTH = 6
 
@@ -12,15 +14,18 @@ export function PinField({
   onChange,
   error,
   ref,
+  demoHint = true,
 }: {
   label: string
   value: string
   onChange: (pin: string) => void
   error?: string | null
   ref?: Ref<HTMLInputElement>
+  demoHint?: boolean // off while choosing a new PIN
 }) {
   const { t } = useTranslation()
   const inputId = useId()
+  const isDemo = useIsDemoAccount()
   return (
     <div className="flex flex-col items-center gap-2 pt-1">
       <label htmlFor={inputId} className="text-sm font-semibold">
@@ -57,7 +62,7 @@ export function PinField({
           {error}
         </p>
       )}
-      <p className="text-xs text-muted">{t('confirm.demoPin', { pin: demo.pin })}</p>
+      {isDemo && demoHint && <p className="text-xs text-muted">{t('confirm.demoPin', { pin: demo.pin })}</p>}
     </div>
   )
 }

@@ -16,6 +16,7 @@ import { generateText } from '../shared/bedrock'
 import { VERSE_STYLES, composeCard } from '../shared/cardWriter'
 import { userToday } from '../shared/clock'
 import { newId, updateItem } from '../shared/db'
+import { isEmail } from '../shared/email'
 import * as funds from '../shared/funds'
 import { HttpError } from '../shared/http'
 import { budgetInsight } from '../shared/insights'
@@ -100,7 +101,7 @@ const listRecipients: Tool = {
   run: async (_, { userId }) => {
     const people = await repo.listRecipients(userId)
     return {
-      result: people.map(({ id, name, relationship, kinshipTerm, birthday, interests, deliveryArea }) => ({
+      result: people.map(({ id, name, relationship, kinshipTerm, birthday, interests, deliveryArea, email }) => ({
         id,
         name,
         relationship,
@@ -108,6 +109,7 @@ const listRecipients: Tool = {
         birthday,
         interests,
         deliveryArea,
+        hasEmail: !!email,
       })),
       summary: `${people.length} người`,
     }
@@ -1079,6 +1081,7 @@ type PersonArgs = {
   interests?: string[]
   deliveryArea?: string
   address?: string
+  email?: string
   notes?: string
 }
 
@@ -1096,6 +1099,7 @@ const saveRecipient: Tool<PersonArgs> = {
       interests: { type: 'array', items: { type: 'string', maxLength: 40 }, maxItems: 10 },
       deliveryArea: { type: 'string', enum: ['HCM', 'HN', 'DN'] },
       address: { type: 'string', maxLength: 200 },
+      email: { type: 'string', maxLength: 120, description: 'only if the user gave it: the gift email with the card link goes there' },
       notes: { type: 'string', maxLength: 300, description: 'allergies, dislikes, rules (no alcohol…)' },
     },
     required: ['name', 'relationship'],
@@ -1105,6 +1109,9 @@ const saveRecipient: Tool<PersonArgs> = {
   run: async (input, { userId, profile, lang }) => {
     if (input.birthday && !/^\d{4}-\d{2}-\d{2}$/.test(input.birthday))
       return { result: { error: 'birthday must be YYYY-MM-DD (use 2000 if the year is unknown)' }, summary: 'invalid date' }
+    const email = input.email?.trim().toLowerCase() || undefined
+    if (email && !isEmail(email))
+      return { result: { error: 'email is not a valid address; ask the user to check it, or save without it' }, summary: 'invalid email' }
     // Already saved under that name: use them instead of a duplicate
     const existing = (await repo.listRecipients(userId)).find((r) => fold(r.name) === fold(input.name.trim()))
     if (existing)
@@ -1120,6 +1127,7 @@ const saveRecipient: Tool<PersonArgs> = {
       interests: input.interests ?? [],
       deliveryArea: input.deliveryArea,
       address: input.address,
+      email,
       notes: input.notes,
     })
     const reminder = occasion && nextReminder(occasion, profile.today)

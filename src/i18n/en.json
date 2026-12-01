@@ -86,29 +86,49 @@
   },
   "login": {
     "title": "Log in",
-    "tryDemo": "Try a demo account",
-    "manual": "Log in with username and password",
-    "username": "Username",
     "password": "Password",
-    "signingIn": "Logging in…",
-    "persona": {
-      "solo": {
-        "title": "{{name}}: the thoughtful son",
-        "body": "Mom's birthday gift, lục bát card, voucher optimizer"
-      },
-      "organizer": {
-        "title": "{{name}}: the office organizer",
-        "body": "Group gift fund, link + QR, remind unpaid"
-      },
-      "budget": {
-        "title": "{{name}}: the over-committed giver",
-        "body": "Over-cap warnings, reminders, time machine"
-      }
-    },
     "error": {
-      "wrong_credentials": "Wrong username or password.",
-      "network": "You're offline. Try again when connected.",
-      "unknown": "Couldn't log in. Please try again."
+      "wrong_credentials": "Wrong email or password.",
+      "network": "No connection. Try again later.",
+      "unknown": "That didn't work. Try again later.",
+      "not_confirmed": "This email isn't confirmed yet.",
+      "email_taken": "This email already has an account. Sign in, or use Forgot password.",
+      "weak_password": "The password needs at least 8 characters.",
+      "invalid_email": "That doesn't look like an email address.",
+      "wrong_code": "That code isn't right.",
+      "expired_code": "The code has expired. Tap \"Send a new code\".",
+      "too_many": "Too many attempts. Wait a moment and try again."
+    },
+    "name": "Your name",
+    "email": "Email",
+    "code": "Verification code (6 digits)",
+    "newPassword": "New password",
+    "passwordHelp": "At least 8 characters.",
+    "working": "Working…",
+    "forgot": "Forgot password?",
+    "resend": "Send a new code",
+    "noAccount": "No account yet?",
+    "toSignUp": "Create one",
+    "haveAccount": "Already have an account?",
+    "toSignIn": "Sign in",
+    "heading": {
+      "signIn": "Sign in",
+      "signUp": "Create your account",
+      "confirm": "Confirm your email",
+      "forgot": "Forgot password",
+      "reset": "Set a new password"
+    },
+    "submit": {
+      "signIn": "Sign in",
+      "signUp": "Create account",
+      "confirm": "Confirm",
+      "forgot": "Send reset code",
+      "reset": "Change password and sign in"
+    },
+    "notice": {
+      "codeSent": "Giftie just sent a 6-digit code to {{email}}. Check your Spam folder too.",
+      "confirmed": "Email confirmed. Sign in to get started.",
+      "resetSent": "If {{email}} has an account, a reset code was sent there."
     }
   },
   "public": {
@@ -235,7 +255,12 @@
     "areaOtherHelp": "Outside the delivery area: Giftie suggests e-gifts.",
     "optional": "optional",
     "save": "Save",
-    "saveError": "Couldn’t save. Please try again."
+    "saveError": "Couldn’t save. Please try again.",
+    "email": "Email",
+    "emailHelp": "After payment, Giftie emails the card link to this address.",
+    "addEmail": "Add email",
+    "edit": "Edit",
+    "emailError": "That doesn't look like an email address."
   },
   "states": {
     "errorTitle": "Couldn't load this",
@@ -348,7 +373,9 @@
       "price_changed": "The price changed (a voucher just expired). Ask Giftie for a new quote.",
       "slot_unavailable": "This delivery slot has passed. Pick another time.",
       "busy": "The wallet is busy, try again in a moment.",
-      "unknown": "Couldn't complete the payment. Try again."
+      "unknown": "Couldn't complete the payment. Try again.",
+      "pin_not_set": "You haven't created a payment PIN yet. Go to Settings → Create payment PIN.",
+      "invalid_pin": "The PIN is exactly 6 digits."
     }
   },
   "status": {
@@ -413,7 +440,15 @@
     "paidWith": "Paid from the demo wallet, confirmed with your PIN.",
     "card": "Card",
     "cardLocked": "The gift was delivered, so the card can't be edited any more.",
-    "editCardTitle": "Edit card for {{name}}"
+    "editCardTitle": "Edit card for {{name}}",
+    "email": "Email to the recipient",
+    "emailSent": "Emailed the card link to {{email}}.",
+    "emailFailed": "Giftie couldn't send the email. You can send it from your own mail app.",
+    "emailManual": "Send the card link from your own mail app.",
+    "emailSend": "Email {{email}}",
+    "emailNone": "No email for {{name}} yet.",
+    "mailSubject": "{{name}} sent you a gift 🎁",
+    "mailBody": "Hi {{name}},\n\n{{from}} just sent you a gift. Open your card here: {{link}}\n\n— Sent with Giftie"
   },
   "groups": {
     "title": "Group gifts",
@@ -663,5 +698,19 @@
     "prompt": "Birthday gifts for employees: {{names}}. One e-gift each, up to {{budget}} per the policy.",
     "settingsRow": "Company workspace",
     "settingsRowHelp": "Birthday gifts for employees, one approval for the group"
+  },
+  "pin": {
+    "createTitle": "Create your payment PIN",
+    "createBody": "You enter this PIN every time you pay or approve a fund. Giftie never pays on its own.",
+    "createAction": "Create payment PIN",
+    "changeAction": "Change payment PIN",
+    "current": "Enter your current PIN",
+    "new": "Enter a new PIN (6 digits)",
+    "repeat": "Enter the new PIN again",
+    "saving": "Saving…",
+    "help": "Don't use your birthday or an easy sequence. Giftie only stores it encrypted.",
+    "tooEasy": "That PIN is too easy to guess. Pick another one.",
+    "mismatch": "The two entries don't match. Enter the new PIN again.",
+    "error": "Couldn't save the PIN. Try again."
   }
 }

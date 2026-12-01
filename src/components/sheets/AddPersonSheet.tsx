@@ -34,6 +34,7 @@ function AddPerson({ onClose, onSaved }: { onClose: () => void; onSaved: (r: Rec
   const [interests, setInterests] = useState('')
   const [area, setArea] = useState<string>('HCM')
   const [address, setAddress] = useState('')
+  const [email, setEmail] = useState('')
 
   const save = useMutation({
     mutationFn: () =>
@@ -50,6 +51,7 @@ function AddPerson({ onClose, onSaved }: { onClose: () => void; onSaved: (r: Rec
             .slice(0, 10),
           deliveryArea: area || undefined,
           address: address.trim() || undefined,
+          email: email.trim().toLowerCase() || undefined,
         },
       }),
     onSuccess: (r) => {
@@ -154,6 +156,23 @@ function AddPerson({ onClose, onSaved }: { onClose: () => void; onSaved: (r: Rec
             placeholder={t('people.interestsPlaceholder')}
             className={field}
           />
+        </label>
+
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          <span>
+            {t('people.email')} <span className="font-normal text-muted">({t('people.optional')})</span>
+          </span>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="off"
+            autoCapitalize="none"
+            maxLength={120}
+            placeholder="ten@gmail.com"
+            className={field}
+          />
+          <span className="text-xs font-normal text-muted">{t('people.emailHelp')}</span>
         </label>
 
         <div className="flex flex-col gap-2 text-sm font-medium">
