@@ -1,3 +1,4 @@
+import type { Message } from '@aws-sdk/client-bedrock-runtime'
 import type { UiBlock } from '../../src/shared/contracts'
 import { fold } from './catalog'
 import type { Nudge } from './loop'
@@ -55,12 +56,21 @@ const GIFT_TALK = /\b(qua|tang|mua|gift|present|buy)\b/
 const FUND_TOOLS = ['create_group_fund', 'get_group_fund']
 const SOLO_CHECKOUT = ['optimize_vouchers', 'get_delivery_slots', 'request_approval']
 
+// What the user wrote earlier in this chat (oldest first), without the app's own notes, for nudgesFor's `recent`
+export const userTexts = (history: Message[]): string[] =>
+  history
+    .filter((m) => m.role === 'user')
+    .flatMap((m) => (m.content ?? []).flatMap((b) => (b.text && !b.text.startsWith('(') ? [b.text] : [])))
+
+// `recent`: the user's previous messages in this chat, newest last. Since a fund no longer needs names, the pick
+// that follows a group ask ("Lấy bộ nồi") doesn't say "nhóm" itself; the ask before it does.
 export const nudgesFor =
-  (message: string) =>
+  (message: string, recent: string[] = []) =>
   (turn: Turn): Nudge | undefined => {
     const text = fold(message.trim())
     const picked = GIFT_PICK.test(text)
-    if (GROUP_GIFT.test(text)) {
+    const group = GROUP_GIFT.test(text) || (picked && recent.slice(-2).some((m) => GROUP_GIFT.test(fold(m))))
+    if (group) {
       // Eval new-group-fund 29/11: create_group_fund failed on a guessed id and Nova ended the turn without the card
       if (turn.toolsUsed.includes('create_group_fund') && !turn.blocks.some((b) => b.kind === 'group_fund'))
         return {
@@ -71,18 +81,18 @@ export const nudgesFor =
       // Eval new-group-fund: after the pick and the names, Nova answered in text instead of creating the fund
       if (picked && !turn.toolsUsed.length)
         return {
-          text: `${NOTE} the user picked the gift and named who is chipping in. Call create_group_fund now with the productIds, the recipientId and the members.)`,
+          text: `${NOTE} the user picked the gift for the group. Call create_group_fund now with the productIds and the recipientId; add members only if the user named them (the link lets anyone join).)`,
           tool: 'create_group_fund',
         }
       // Eval new-group-fund: Nova asked "who's in the group?" before showing any gift
       if (!turn.toolsUsed.length)
         return {
-          text: `${NOTE} this is a group gift. Show gift ideas first: call search_catalog with the group's total budget, then present_options. Ask who is chipping in only after they pick a gift.)`,
+          text: `${NOTE} this is a group gift. Show gift ideas first: call search_catalog with the group's total budget, then present_options. Don't ask who is chipping in: the fund's link lets anyone join.)`,
           tool: 'search_catalog',
         }
       // A group gift has no price card, slot picker or approval card: the fund prices and buys it
       if (turn.toolsUsed.some((t) => SOLO_CHECKOUT.includes(t)))
-        return `${NOTE} this is a group gift: don't price it, pick a slot or ask for approval. Once the gift and the members are known, call create_group_fund; otherwise ask for what's missing in one short question.)`
+        return `${NOTE} this is a group gift: don't price it, pick a slot or ask for approval. Once the gift is picked, call create_group_fund; otherwise ask which gift in one short question.)`
       if (!turn.toolsUsed.includes('search_catalog')) return undefined
     }
     const first = showSearchedGifts(turn)

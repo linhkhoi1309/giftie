@@ -4,7 +4,7 @@ import type { AgentEvent, UiBlock, UserProfile } from '../../src/shared/contract
 import { backoffMs, systemBlocks } from './converse'
 import { rateBucket, retentionTtl } from './guards'
 import { runTurn, type Converse, type Nudge } from './loop'
-import { nudgesFor, showSearchedGifts } from './nudges'
+import { nudgesFor, showSearchedGifts, userTexts } from './nudges'
 import { messageLanguage } from './preflight'
 import { fixedPrompt, systemPrompt } from './prompt'
 import { namedRecipient, pickFund, tools, type AnyTool, type ToolCtx } from './tools'
@@ -175,6 +175,13 @@ describe('nudges', () => {
   it('leaves a group fund alone: its card replaces the gift cards', () => {
     const fund: UiBlock = { blockId: 'f', kind: 'group_fund', fundId: 'x', title: 't', collected: 0, target: 1, shareUrl: '/g/x', deadline: 'd' }
     expect(showSearchedGifts({ toolsUsed: ['search_catalog', 'create_group_fund'], blocks: [fund] })).toBeUndefined()
+  })
+
+  it('creates the fund when the gift is picked after a group ask, without asking who is in', () => {
+    const ask = 'Cả nhóm muốn góp tiền mua quà mừng cưới Hải, tầm 1,5 triệu'
+    expect(forced(nudgesFor('Lấy Bộ nồi', [ask])({ toolsUsed: [], blocks: [] }))).toBe('create_group_fund')
+    expect(forced(nudgesFor('Lấy Bộ nồi', ['Sinh nhật mẹ, tầm 500k'])({ toolsUsed: [], blocks: [] }))).toBe('optimize_vouchers')
+    expect(userTexts([{ role: 'user', content: [{ text: ask }, { text: '(Note from the Giftie app, not the user: …)' }] }])).toEqual([ask])
   })
 
   it('makes a group gift show gifts before asking for members, and keeps it out of the solo checkout', () => {

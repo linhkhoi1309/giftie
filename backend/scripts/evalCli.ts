@@ -5,7 +5,7 @@ import { loadCatalog } from '../agent/catalog'
 import { loadContext } from '../agent/context'
 import { makeConverse } from '../agent/converse'
 import { appendUserText, runTurn } from '../agent/loop'
-import { nudgesFor } from '../agent/nudges'
+import { nudgesFor, userTexts } from '../agent/nudges'
 import { preflight } from '../agent/preflight'
 import { systemPrompt } from '../agent/prompt'
 import { dropRepeatedOptions, tools } from '../agent/tools'
@@ -45,6 +45,7 @@ async function runCase(c: EvalCase): Promise<{ grade: Grade; turns: EvalTurn[] }
     try {
       const context = await loadContext(c.persona, profile.today, c.context as Record<string, unknown> | undefined)
       const pre = await preflight(message, profile.language, emit)
+      const recent = userTexts(history)
       appendUserText(history, pre.message)
       for (const note of pre.notes) appendUserText(history, note)
       if (!pre.blockedReply)
@@ -55,7 +56,7 @@ async function runCase(c: EvalCase): Promise<{ grade: Grade; turns: EvalTurn[] }
           messages: history,
           ctx: { userId: c.persona, profile, lang: profile.language, conversationId: newId('eval'), userMessage: pre.message },
           emit,
-          nudge: nudgesFor(pre.message),
+          nudge: nudgesFor(pre.message, recent),
           filterText: dropRepeatedOptions,
           deadline: Date.now() + 60_000,
         })

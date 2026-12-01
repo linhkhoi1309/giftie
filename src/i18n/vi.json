@@ -524,7 +524,10 @@
       "not_approved": "Cần duyệt kế hoạch trước.",
       "nothing_affordable": "Không có món nào vừa số tiền đã góp."
     },
-    "askGiftie": "Hỏi Giftie"
+    "askGiftie": "Hỏi Giftie",
+    "openJoin": "Ai có link đều góp được · {{count}} người đã góp",
+    "joined": "Người đã góp ({{count}})",
+    "noneYet": "Chưa ai góp. Gửi link vào nhóm nhé."
   },
   "contribute": {
     "pageTitle": "Góp quà: {{title}}",
@@ -555,7 +558,8 @@
       "name_taken": "Tên này là của người tạo quỹ. Bạn nhập tên của mình nhé.",
       "not_approved": "Người tạo quỹ chưa duyệt kế hoạch quà, bạn quay lại sau nhé."
     },
-    "wishAdded": "Lời chúc của bạn đã được thêm vào thiệp chung gửi {{name}}."
+    "wishAdded": "Lời chúc của bạn đã được thêm vào thiệp chung gửi {{name}}.",
+    "openJoin": "Ai có link đều góp được · {{count}} người đã góp. Nhập tên của bạn bên dưới."
   },
   "calendar": {
     "weekdays": "T2,T3,T4,T5,T6,T7,CN",

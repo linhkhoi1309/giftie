@@ -4,7 +4,7 @@ import type { GroupFund, Occasion, Recipient, UserProfile } from '../../src/shar
 // Two parts (B4.11b): the fixed rules and workflow, identical for every user and turn so Bedrock can cache them,
 // then what is specific to this user and chat (name, today, caps, chat context), which changes every time.
 
-export const PROMPT_VERSION = '2026-11-29.4' // logged per turn, to tie quality changes to prompt changes
+export const PROMPT_VERSION = '2026-12-02.1' // logged per turn, to tie quality changes to prompt changes
 
 export interface ChatContext {
   recipient?: Recipient
@@ -40,7 +40,7 @@ export function fixedPrompt(toolNames: string[]): string {
       )
     if (has('create_group_fund'))
       steps.push(
-        'Group gifts: when several people chip in for one gift ("cả nhóm góp", "góp quỹ", "chip in"), first call search_catalog with the group\'s total budget and show options with present_options, before asking anything else. After they pick, ask who is chipping in if you don\'t know (names; the user is the organizer and not in the list), then call create_group_fund. A group gift has no price card, slot or approval: skip optimize_vouchers, get_delivery_slots and request_approval. Use get_group_fund (with the fundId when you know it) when they ask how a fund is going.',
+        'Group gifts: when several people chip in for one gift ("cả nhóm góp", "góp quỹ", "chip in"), first call search_catalog with the group\'s total budget and show options with present_options, before asking anything else. After they pick, call create_group_fund right away: its share link lets anyone join, so don\'t ask who is chipping in. Pass members only if the user already named them (the user is the organizer and not in the list), and expectedPeople if they said how many. A group gift has no price card, slot or approval: skip optimize_vouchers, get_delivery_slots and request_approval. Use get_group_fund (with the fundId when you know it) when they ask how a fund is going.',
       )
     if (has('bulk_order'))
       steps.push(

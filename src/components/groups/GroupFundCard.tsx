@@ -44,7 +44,7 @@ export function GroupFundCard({ block }: { block: GroupFundBlock }) {
           </span>
         )}
       </div>
-      <FundProgress collected={collected} target={target} paid={paid} members={fund.data?.contributions.length} />
+      <FundProgress collected={collected} target={target} paid={paid} members={f?.openJoin ? undefined : fund.data?.contributions.length} />
       <p className="text-xs text-muted">
         {t('groups.deadline', { when: formatRelative(f?.deadline ?? block.deadline, i18n.language) })}
       </p>

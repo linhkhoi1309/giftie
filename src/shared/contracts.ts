@@ -286,6 +286,9 @@ export interface GroupFund {
   deadlineAction?: DeadlineAction
   orderId?: string
   publicSlug: string
+  // Created without a member list (REFINEMENT.md): anyone with the link joins under their own name
+  openJoin?: boolean
+  suggestedShare?: number // what the contribute page suggests per person
 }
 
 export interface Contribution {
@@ -387,6 +390,7 @@ export interface PublicFund {
   recipientName: string
   contributions: Pick<Contribution, 'name' | 'amount' | 'status'>[]
   suggestedAmount: number
+  openJoin?: boolean
 }
 
 export interface FundDetail {

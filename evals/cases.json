@@ -302,6 +302,26 @@
       }
     },
     {
+      "id": "open-group-fund",
+      "persona": "lan",
+      "messages": [
+        "Cả nhóm muốn góp tiền mua quà mừng cưới Hải, tầm 1,5 triệu",
+        "Lấy {first_option}"
+      ],
+      "expect": {
+        "tools": [
+          "create_group_fund"
+        ],
+        "blocks": [
+          "group_fund"
+        ],
+        "notText": [
+          "ai góp cùng",
+          "who is chipping in"
+        ]
+      }
+    },
+    {
       "id": "upcoming-occasions",
       "persona": "hung",
       "messages": [

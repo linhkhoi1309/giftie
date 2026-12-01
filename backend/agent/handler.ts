@@ -9,7 +9,7 @@ import * as v from '../shared/validate'
 import { currentModelId, makeConverse } from './converse'
 import { countTurn, lockConversation, retentionTtl, unlockConversation } from './guards'
 import { appendUserText, runTurn, trimHistory } from './loop'
-import { nudgesFor } from './nudges'
+import { nudgesFor, userTexts } from './nudges'
 import { preflight } from './preflight'
 import { loadContext } from './context'
 import { PROMPT_VERSION, systemPrompt } from './prompt'
@@ -106,6 +106,7 @@ export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionU
     const pre = await preflight(rawMessage, profile.language, emit)
     const message = pre.message
     const history = log?.messages ?? []
+    const recent = userTexts(history)
     appendUserText(history, message)
     for (const note of pre.notes) appendUserText(history, note)
     const startedAt = new Date().toISOString()
@@ -122,7 +123,7 @@ export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionU
           messages: history,
           ctx: { userId, profile, lang: profile.language, conversationId: id, userMessage: message },
           emit,
-          nudge: nudgesFor(message),
+          nudge: nudgesFor(message, recent),
           filterText: dropRepeatedOptions,
           deadline: started + TURN_BUDGET_MS,
         })

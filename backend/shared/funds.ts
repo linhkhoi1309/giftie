@@ -160,7 +160,11 @@ export async function publicFund(owner: string, fund: GroupFund): Promise<Public
     repo.listContributions(fund.id),
     fund.recipientId ? repo.getRecipient(owner, fund.recipientId) : undefined,
   ])
-  const perPerson = contributions.find((c) => c.status === 'unpaid')?.amount ?? contributions[0]?.amount ?? 200_000
+  const remaining = Math.max(0, fund.targetAmount - fund.collected)
+  const share =
+    contributions.find((c) => c.status === 'unpaid')?.amount ?? fund.suggestedShare ?? contributions[0]?.amount ?? 200_000
+  // Never suggest more than what's still missing (rounded up to 10k)
+  const perPerson = remaining > 0 ? Math.min(share, Math.ceil(remaining / 10_000) * 10_000) : share
   return {
     fund: {
       title: fund.title,
@@ -174,6 +178,7 @@ export async function publicFund(owner: string, fund: GroupFund): Promise<Public
     recipientName: recipient?.name ?? '',
     contributions: contributions.map(({ name, amount, status }) => ({ name, amount, status })),
     suggestedAmount: perPerson,
+    openJoin: fund.openJoin,
   }
 }
 
@@ -183,7 +188,10 @@ export interface NewFund {
   title: string
   recipientId: string
   items: { productId: string; quantity?: number }[]
-  members: string[] // the other people chipping in (demo people); the organizer isn't one of them
+  // The other people chipping in, if the organizer named them (the organizer isn't one of them). Without names the
+  // fund is open: anyone with the link joins under their own name (REFINEMENT.md).
+  members?: string[]
+  expectedPeople?: number // "about 6 of us": only for the suggested share
   perPerson?: number
   deadlineDate?: string // YYYY-MM-DD on the user's clock; default 3 days from today
 }
@@ -197,13 +205,17 @@ export async function createFund(owner: string, input: NewFund, catalog: Product
   if (!recipient) throw new HttpError(400, 'unknown_recipient', 'Group gifts only go to people saved in the profile')
   const cart = cartFromCatalog(input.items, catalog, true)
   if ('unknown' in cart) throw new HttpError(400, 'unknown_products', `Unknown products: ${cart.unknown.join(', ')}`)
-  const members = [...new Set(input.members.map((m) => m.trim()).filter(Boolean))].slice(0, 20)
-  if (members.length < 2) throw new HttpError(400, 'too_few_members', 'A group fund needs at least 2 other people')
+  const members = [...new Set((input.members ?? []).map((m) => m.trim()).filter(Boolean))].slice(0, 20)
+  const openJoin = members.length === 0
 
   const today = userToday(profile.timeOffsetDays, now)
   const quote = quoteOrder(cart, vouchers, undefined, now)
-  // Enough per person to cover the plan with shipping, rounded up to 10k
-  const perPerson = input.perPerson ?? Math.ceil((quote.total + 20_000) / members.length / 10_000) * 10_000
+  // Enough to cover the plan with shipping, rounded up to 10k: split over the named members, or over the expected
+  // headcount (default 5) just to suggest a share when the fund is open
+  const roundUp = (n: number) => Math.ceil(n / 10_000) * 10_000
+  const heads = members.length || Math.min(50, Math.max(2, input.expectedPeople ?? 5))
+  const perPerson = input.perPerson ?? roundUp((quote.total + 20_000) / heads)
+  const target = openJoin ? Math.max(roundUp(quote.total + 20_000), input.perPerson ? perPerson * heads : 0) : perPerson * members.length
   const date = input.deadlineDate && input.deadlineDate > today ? input.deadlineDate : addDays(today, 3)
   const at = now.toISOString()
   const items = cart.items.map(({ productId, name, price, quantity }) => ({ productId, name, price, quantity }))
@@ -213,13 +225,15 @@ export async function createFund(owner: string, input: NewFund, catalog: Product
     title: input.title.slice(0, 60),
     recipientId: recipient.id,
     giftPlan: { summary: `${items.map((i) => i.name).join(' + ')} + thiệp chung`, items },
-    targetAmount: perPerson * members.length,
+    targetAmount: target,
     collected: 0,
     approvedMaxPrice: 0,
     approvalAt: '', // set by the organizer's PIN pre-approval
     status: 'collecting',
     deadline: deadlineAt(date),
     publicSlug: newId('quy').slice(4),
+    ...(openJoin ? { openJoin: true } : {}),
+    suggestedShare: perPerson,
   }
   const contributions: Contribution[] = members.map((name, i) => ({
     id: `c-${fund.id}-${i + 1}`,
@@ -240,7 +254,15 @@ export async function createFund(owner: string, input: NewFund, catalog: Product
     ...contributions.map(
       (c): TransactItem => ({ Put: { TableName: TABLE_NAME, Item: item(contribKey(fund.id, c.id), 'CONTRIB', c, owner) } }),
     ),
-    feedPut(owner, fund.id, 'created', `${profile.name} đã tạo quỹ: ${members.length} người × ${vnd(perPerson)}`, at),
+    feedPut(
+      owner,
+      fund.id,
+      'created',
+      openJoin
+        ? `${profile.name} đã tạo quỹ: mục tiêu ${vnd(target)}, ai có link đều góp được`
+        : `${profile.name} đã tạo quỹ: ${members.length} người × ${vnd(perPerson)}`,
+      at,
+    ),
   ])
   return { fund, contributions, planTotal: quote.total, recipient }
 }
@@ -348,7 +370,11 @@ export async function contributePublic(slug: string, body: { name: string; amoun
   return publicFund(hit.owner, fund)
 }
 
-// Demo: every unpaid member pays, `gapMs` apart, so the organizer's screen (polling) sees the bar fill up
+// Demo colleagues who open the link of an open fund (no member list) and join
+export const DEMO_TEAMMATES = ['Long', 'Vy', 'Thắng', 'Hoa', 'Nam', 'Linh', 'Quân', 'Mai']
+
+// Demo: every unpaid member pays, `gapMs` apart, so the organizer's screen (polling) sees the bar fill up. An open
+// fund has no unpaid members: demo colleagues join from the link with the suggested share until it's full.
 export async function simulateTeammates(
   owner: string,
   fundId: string,
@@ -359,11 +385,23 @@ export async function simulateTeammates(
   const fund = await fundOr404(owner, fundId)
   if (!isOpen(fund)) throw notCollecting()
   if (!fund.approvalAt) throw notApproved()
-  const unpaid = (await repo.listContributions(fundId)).filter((c) => c.status === 'unpaid')
-  for (const [i, c] of unpaid.entries()) {
+  const contributions = await repo.listContributions(fundId)
+  const unpaid = contributions.filter((c) => c.status === 'unpaid')
+  const taken = new Set(contributions.map((c) => c.name.toLowerCase()))
+  const joiners = unpaid.length
+    ? unpaid
+    : DEMO_TEAMMATES.filter((n) => !taken.has(n.toLowerCase()) && !takesOrganizerName(n, fund)).map((name) => ({
+        name,
+        amount: fund.suggestedShare ?? 200_000,
+      }))
+  let collected = fund.collected
+  for (const [i, c] of joiners.entries()) {
     if (i) await sleep(gapMs)
+    // A joiner pays at most what's still missing, so an open fund lands exactly on 100%
+    const amount = unpaid.length ? c.amount : Math.min(c.amount, Math.max(10_000, fund.targetAmount - collected))
     try {
-      const now = await payInto(owner, fundId, c.name, c.amount, { simulated: true, catalog })
+      const now = await payInto(owner, fundId, c.name, amount, { simulated: true, catalog })
+      collected = now.collected
       if (!isOpen(now)) break
     } catch (err) {
       if ((err as HttpError).code === 'not_collecting') break

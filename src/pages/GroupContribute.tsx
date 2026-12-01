@@ -100,9 +100,10 @@ export default function GroupContributePage() {
           collected={fund.collected}
           target={fund.targetAmount}
           paid={paidPeople.length}
-          members={contributions.length}
+          members={data.openJoin ? undefined : contributions.length}
           size="lg"
         />
+        {data.openJoin && <p className="text-sm text-muted">🔗 {t('contribute.openJoin', { count: paidPeople.length })}</p>}
         <div className="flex flex-wrap gap-1.5">
           {/* Not paid yet: tap your own name to fill the form */}
           {contributions.map((c, i) =>

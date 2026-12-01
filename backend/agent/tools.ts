@@ -1261,7 +1261,8 @@ type FundArgs = {
   title: string
   recipientId: string
   items: { productId: string; quantity?: number }[]
-  members: string[]
+  members?: string[]
+  expectedPeople?: number
   perPerson?: number
   deadline?: string
 }
@@ -1280,7 +1281,7 @@ const fundBlock = (f: GroupFund): UiBlock => ({
 const createGroupFund: Tool<FundArgs> = {
   name: 'create_group_fund',
   description:
-    "Start a group gift (chip-in fund) when several people buy one gift together, e.g. the team for the boss's birthday. Give the plan's productIds (from search_catalog), the recipientId, the other members' names (2–20, not the user), optionally the amount per person and the deadline date. The app shows the fund card where the organizer pre-approves the plan and the most Giftie may spend with their PIN, then shares the link. At 100% Giftie orders the plan automatically within that limit. Ends your turn.",
+    "Start a group gift (chip-in fund) when several people buy one gift together, e.g. the team for the boss's birthday. Give the plan's productIds (from search_catalog) and the recipientId. Members are optional: pass their names (not the user) only if the user named them; otherwise leave members out and the share link lets anyone join under their own name. Pass expectedPeople if they said roughly how many, and optionally the amount per person and the deadline date. Don't ask who is in before calling it. The app shows the fund card where the organizer pre-approves the plan and the most Giftie may spend with their PIN, then shares the link. At 100% Giftie orders the plan automatically within that limit. Ends your turn.",
   input: {
     type: 'object',
     properties: {
@@ -1295,14 +1296,16 @@ const createGroupFund: Tool<FundArgs> = {
           required: ['productId'],
         },
       },
-      members: { type: 'array', items: { type: 'string', maxLength: 40 }, maxItems: 20 },
-      perPerson: { type: 'integer', minimum: 10000, maximum: 5000000, description: 'VND per person; default: plan ÷ members' },
+      members: { type: 'array', items: { type: 'string', maxLength: 40 }, maxItems: 20, description: 'only names the user gave' },
+      expectedPeople: { type: 'integer', minimum: 2, maximum: 50, description: 'roughly how many will chip in, if said' },
+      perPerson: { type: 'integer', minimum: 10000, maximum: 5000000, description: 'VND per person; default: plan ÷ people' },
       deadline: { type: 'string', maxLength: 10, description: 'YYYY-MM-DD; default in 3 days' },
     },
-    required: ['title', 'recipientId', 'items', 'members'],
+    required: ['title', 'recipientId', 'items'],
   },
   label: (lang) => vi(lang, 'Tạo quỹ góp chung', 'Creating the group fund'),
-  summarize: (i) => `${i.title} · ${i.members.length} người · ${i.items.map((x) => x.productId).join(', ')}`,
+  summarize: (i) =>
+    `${i.title} · ${i.members?.length ? `${i.members.length} người` : 'ai có link đều góp'} · ${i.items.map((x) => x.productId).join(', ')}`,
   run: async (input, { userId, lang, userMessage }) => {
     // Nova sometimes skips list_recipients and guesses the id ("r-hai", "Hải"; eval new-group-fund): resolve a
     // saved person by that name, the fund's title ("Mừng cưới Hải") or the message, before turning the user away
@@ -1321,6 +1324,7 @@ const createGroupFund: Tool<FundArgs> = {
           recipientId,
           items: input.items,
           members: input.members,
+          expectedPeople: input.expectedPeople,
           perPerson: input.perPerson,
           deadlineDate: input.deadline,
         },
@@ -1330,7 +1334,8 @@ const createGroupFund: Tool<FundArgs> = {
         result: {
           fundId: fund.id,
           members: contributions.map((c) => c.name),
-          perPerson: contributions[0]?.amount,
+          openJoin: !!fund.openJoin,
+          perPerson: fund.suggestedShare,
           target: fund.targetAmount,
           planPrice: planTotal,
           deadline: fund.deadline,
@@ -1342,8 +1347,8 @@ const createGroupFund: Tool<FundArgs> = {
         endTurn: true,
         say: vi(
           lang,
-          `Đã tạo quỹ cho ${recipient.name}. Bạn duyệt trước kế hoạch quà bằng PIN, rồi gửi link cho mọi người góp nhé.`,
-          `The fund for ${recipient.name} is ready. Pre-approve the plan with your PIN, then share the link.`,
+          `Đã tạo quỹ cho ${recipient.name}. Bạn duyệt trước kế hoạch quà bằng PIN, rồi gửi link vào nhóm: ai có link đều góp được.`,
+          `The fund for ${recipient.name} is ready. Pre-approve the plan with your PIN, then share the link: anyone with it can chip in.`,
         ),
         guardrails: [
           { label: 'Chỉ giao cho người đã lưu', output: `${recipient.name} có trong danh bạ` },

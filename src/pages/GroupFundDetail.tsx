@@ -128,9 +128,10 @@ export default function GroupFundDetailPage() {
             collected={f.collected}
             target={f.targetAmount}
             paid={paid.length}
-            members={d.contributions.length}
+            members={f.openJoin ? undefined : d.contributions.length}
             size="lg"
           />
+          {f.openJoin && <p className="text-sm text-muted">🔗 {t('groups.openJoin', { count: paid.length })}</p>}
           <p className="text-sm text-muted">
             ⏰ {t('groups.deadlineAt', { when: deadlineText })}
             {collecting && ` · ${formatRelative(f.deadline, i18n.language, now)}`}
@@ -240,7 +241,14 @@ export default function GroupFundDetailPage() {
 
         {features.combinedGroupCard && <GroupCardSection detail={d} />}
 
-        <Section title={t('groups.contributors', { paid: paid.length, members: d.contributions.length })}>
+        <Section
+          title={
+            f.openJoin
+              ? t('groups.joined', { count: paid.length })
+              : t('groups.contributors', { paid: paid.length, members: d.contributions.length })
+          }
+        >
+          {f.openJoin && d.contributions.length === 0 && <p className="text-sm text-muted">{t('groups.noneYet')}</p>}
           <ul className="flex flex-col divide-y divide-line">
             {d.contributions.map((c) => (
               <li key={c.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
