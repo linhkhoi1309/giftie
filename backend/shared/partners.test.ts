@@ -12,6 +12,7 @@ import {
   visibleProducts,
   voucherDiscounts,
 } from './partners'
+import { item, strip } from './db'
 import { findSlot, slotsFor } from './slots'
 
 const shop = (over: Partial<Partner> = {}): Partner => ({
@@ -70,7 +71,7 @@ describe('commission and settlement (docs/PARTNERS.md §9.1)', () => {
       { label: 'Phí giao', amount: 20_000 },
       { label: 'FREESHIP', amount: -20_000, voucherId: 'v-freeship20' },
     ]
-    const own: Voucher = { ...offers[1], id: 'v-freeship20', owner: undefined, type: 'free_ship' }
+    const own: Voucher = { ...offers[1], id: 'v-freeship20', funder: undefined, type: 'free_ship' }
     expect(voucherDiscounts(lines, [...offers, own])).toEqual([
       { voucherId: 'o-hoa10', amount: 50_000, funder: 'shop', free_ship: false },
       { voucherId: 'v-freeship20', amount: 20_000, funder: 'giftie', free_ship: true },
@@ -155,5 +156,22 @@ describe('seed shops', () => {
     expect(members).toEqual([expect.objectContaining({ userId: 'hoamoclan', partnerId: 'hoa-moc-lan', role: 'owner' })])
     expect(partners.every((p) => !p.delivery.areas.includes('DN'))).toBe(true) // Đà Nẵng: e-gifts only
     expect(slugify('Hoa Mộc Lan')).toBe('hoa-moc-lan')
+  })
+})
+
+describe('offers survive the database layer', () => {
+  // Regression: `owner` is the data layer's own attribute (dropped by strip, overwritten by item), so a voucher's
+  // funding lived in a field that never came back and every shop voucher was booked as Giftie's
+  it("keeps who funds an offer through item() and strip()", () => {
+    const [hoa, xmas] = seedOffers(new Date('2026-12-03T00:00:00Z'))
+    const back = [hoa, xmas].map((v) => strip<Voucher>(item({ pk: 'CATALOG', sk: `OFFER#${v.id}` }, 'OFFER', v)))
+    expect(back.map((v) => v.funder)).toEqual(['shop', 'giftie'])
+    const lines = [
+      { label: 'Hoa', amount: 690_000 },
+      { label: 'HOA10', amount: -69_000, voucherId: hoa.id },
+    ]
+    expect(voucherDiscounts(lines, back)[0]).toMatchObject({ funder: 'shop', amount: 69_000 })
+    expect(settlement({ subtotal: 690_000, shipping: 20_000, items: [], voucherDiscounts: voucherDiscounts(lines, back) }, undefined, 'flowers'))
+      .toMatchObject({ base: 621_000, commission: 74_520, shopNet: 566_480 })
   })
 })

@@ -239,7 +239,8 @@ export interface Voucher {
   expiresAt: string
   // Offers everyone can use (docs/PARTNERS.md §3.2), next to the user's own wallet vouchers: funded by a shop or by
   // Giftie, reviewed by an admin, with a budget, a usage cap and a per-user limit
-  owner?: 'partner' | 'giftie'
+  // Who pays the discount. Not called `owner`: the data layer keeps that attribute for the owning user and drops it
+  funder?: 'shop' | 'giftie'
   partnerId?: string
   status?: ReviewStatus | 'expired'
   startsAt?: string

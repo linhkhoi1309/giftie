@@ -189,7 +189,7 @@ export const partnerRoutes: Routes = {
     const o: Voucher = {
       ...(withScope(offerInput(v.obj(body), false), shop.name) as Voucher),
       id: newId('o'),
-      owner: 'partner',
+      funder: 'shop',
       partnerId: shop.id,
       status: 'pending',
       usedCount: 0,
@@ -440,7 +440,7 @@ export const partnerRoutes: Routes = {
 
   'GET /admin/vouchers': async ({ user }) => {
     requireAdmin(user)
-    return (await listOffers()).filter((o) => o.owner === 'giftie')
+    return (await listOffers()).filter((o) => o.funder === 'giftie')
   },
 
   // Giftie-funded offers are live at once (an admin made them)
@@ -449,7 +449,7 @@ export const partnerRoutes: Routes = {
     const o: Voucher = {
       ...(withScope(offerInput(v.obj(body) as Record<string, unknown> & Partial<OfferInput>, false)) as Voucher),
       id: newId('o'),
-      owner: 'giftie',
+      funder: 'giftie',
       status: 'active',
       usedCount: 0,
       discountGiven: 0,
@@ -463,7 +463,7 @@ export const partnerRoutes: Routes = {
   'PATCH /admin/vouchers/:id': async ({ user, params, body }) => {
     requireAdmin(user)
     const o = await getItem<Voucher>(offerKey(params.id))
-    if (!o || o.owner !== 'giftie') throw notFound()
+    if (!o || o.funder !== 'giftie') throw notFound()
     const b = v.obj(body)
     const fields = offerInput(b, true)
     const status = v.optOneOf(b.status, 'status', ['active', 'paused'] as const)

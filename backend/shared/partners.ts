@@ -116,7 +116,7 @@ export function voucherDiscounts(lines: PriceLine[], vouchers: Voucher[]): NonNu
   return lines.flatMap((l) => {
     const v = l.voucherId ? vouchers.find((x) => x.id === l.voucherId) : undefined
     if (!v) return []
-    return [{ voucherId: v.id, amount: -l.amount, funder: v.owner === 'partner' ? 'shop' : 'giftie', free_ship: v.type === 'free_ship' }]
+    return [{ voucherId: v.id, amount: -l.amount, funder: v.funder === 'shop' ? 'shop' : 'giftie', free_ship: v.type === 'free_ship' }]
   })
 }
 
@@ -347,7 +347,7 @@ export function usableOffers(offers: Voucher[], partners: Partner[], usedByUser:
       v.status === 'active' &&
       (!v.startsAt || v.startsAt <= iso) &&
       v.expiresAt >= iso &&
-      (v.owner !== 'partner' || (v.partnerId && activeShops.has(v.partnerId))) &&
+      (v.funder !== 'shop' || (v.partnerId && activeShops.has(v.partnerId))) &&
       (v.usageCap === undefined || (v.usedCount ?? 0) < v.usageCap) &&
       (v.budget === undefined || (v.discountGiven ?? 0) < v.budget) &&
       (v.perUserLimit === undefined || (usedByUser.get(v.id) ?? 0) < v.perUserLimit),
@@ -373,7 +373,7 @@ export async function vouchersFor(userId: string, now = new Date()): Promise<Vou
 // over its cap when two orders pay at once) and a redemption for the shop's report
 export function redemptionWrites(userId: string, order: Order, offers: Voucher[], at: string): TransactItem[] {
   return (order.voucherDiscounts ?? []).flatMap((d) => {
-    const v = offers.find((x) => x.id === d.voucherId && x.owner)
+    const v = offers.find((x) => x.id === d.voucherId && x.funder)
     if (!v) return []
     const r: Redemption = { id: newId('rd'), voucherId: v.id, code: v.code, orderId: order.id, userId, discount: d.amount, at }
     const conditions = ['#st = :active']
