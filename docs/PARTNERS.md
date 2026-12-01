@@ -75,7 +75,7 @@ A partner-only site with the same desktop layout as `/admin`. Sections:
 
 ## 5. What changes for users and the agent
 - **Catalog:** only active products of active shops. Search, gift cards, the agent and the evals work as today.
-- **Cart from several shops:** one order, one payment, one approval card, split into **one shipment per shop**. Each shipment has its own slot, delivery fee and status. Order detail shows each shipment's timeline.
+- **Cart from several shops:** in the first version, **one shop per order**: items from two shops become two orders, each with its own approval card (see §9.3). Later: one order, one payment, one approval card, split into **one shipment per shop**, each with its own slot, delivery fee, status and timeline.
 - **Vouchers:** a shop voucher discounts only that shop's items (as `scope.merchant` does today), and Giftie vouchers apply to the whole order.
 - **Slots:** from the shop's windows. If two shops in one order can't share a slot, each shipment gets its own pick.
 - **Failed deliveries and refunds** reach the user as inbox items with reschedule or refund choices.
@@ -111,10 +111,71 @@ DynamoDB keys: `PARTNER#<id>` partitions for products, vouchers, members, settin
 
 Each step keeps the eval suite green: the agent's tools change underneath, not its behaviour.
 
-## 9. Open questions
-- **Commission model:** per shop or per category, and is it charged on the voucher discount too?
-- **Acceptance window and penalties:** what happens to shops that often miss it?
-- **Mixed carts:** should an order with physical items from two shops be allowed, or limited to one shop per order at first (simpler)?
-- **Stock:** does it reserve at approval or at payment, and what happens to a pending order when stock runs out?
-- **Printed cards:** does the shop print the card and include it in the parcel, or is it digital only?
-- **Partner payments:** real payouts need MoMo merchant accounts and KYC for each shop.
+## 9. Open questions (with recommended answers)
+
+The rates and time limits below are suggested starting points for the pitch and the first version, not market research; adjust them once real shops are signed.
+
+### 9.1 Commission model
+*Question: per shop or per category, and is it charged on the voucher discount too?*
+
+**Recommendation: a rate per category, with a per-shop override, charged on what the customer actually paid for the shop's items.**
+- **Default rates by category:** for example, e-gifts and vouchers 8% (no delivery work for Giftie to support), flowers, cakes and physical gifts 12%, experiences 15%. An admin can set a different rate for a shop (a launch partner, a big brand).
+- **Shop vouchers:** commission is charged on the price after the shop's own voucher. The shop chose to give the discount, and charging on the full price would make shops avoid vouchers.
+- **Giftie vouchers:** commission is charged on the price before the Giftie voucher. Giftie pays for its own voucher, so the shop shouldn't earn less because of it.
+- **Delivery fees** pass through to the shop with no commission, since the shop does the delivery.
+- **Worked example:** a 500,000₫ cake, minus a 50,000₫ shop voucher, plus a 20,000₫ delivery fee. Commission is 12% × 450,000₫ = 54,000₫, and the shop receives 450,000 − 54,000 + 20,000 = 416,000₫.
+
+### 9.2 Acceptance window and penalties
+*Question: what happens to shops that often miss it?*
+
+**Recommendation: a short acceptance window, automatic refunds for the user, and penalties based on ranking rather than fines.**
+- **Window:** 30 minutes during the shop's opening hours, and always at least 2 hours before the slot starts. An order paid outside opening hours waits until opening.
+- **Missed window:** the order is auto-cancelled and fully refunded, and Giftie immediately offers the user similar gifts from other shops that can still make the slot. The user never waits on a silent shop.
+- **Tracked per shop over 30 days:** acceptance rate, on-time delivery rate and failed deliveries, shown to the shop in the portal and to admins on the dashboard.
+- **Consequences, in steps:**
+  - below 90% acceptance: a warning in the portal
+  - below 80%: the shop's products rank lower in search and the agent's suggestions
+  - below 70%, or 3 failed deliveries in a week: an admin review, and possibly a temporary pause
+- **No money fines at first:** they're hard to justify with few shops, and lower ranking already hurts a shop's sales.
+
+### 9.3 Mixed carts
+*Question: should an order with physical items from two shops be allowed, or limited to one shop per order at first?*
+
+**Recommendation: one shop per order in the first version; split shipments (§5) in a later version.**
+- Almost every gift is one item from one shop, so the limit rarely matters.
+- One shop per order keeps the order states, the delivery slot, refunds and payouts simple: one order equals one shipment equals one payout line.
+- **If a user picks items from two shops,** Giftie prepares **two orders, each with its own approval card**. The agent says so in one sentence ("Hai món từ hai cửa hàng nên mình tách thành hai đơn" — "Two items from two shops, so I've split them into two orders").
+- **Group funds:** a plan's items must come from one shop. `create_group_fund` checks this.
+- Move to one order with several shipments when the data shows users regularly combine shops.
+
+### 9.4 Stock
+*Question: does stock reserve at approval or at payment, and what happens to a pending order when stock runs out?*
+
+**Recommendation: no reservation; check stock when the approval card is created, and take it at payment in the same transaction.**
+- **Approval card:** checks that stock is available and shows "Chỉ còn 2" (only 2 left) when it's low. Nothing is held, because gifts sell slowly and holding stock for unpaid orders would block other buyers.
+- **Payment:** the stock decrease is one more conditional write in the payment transaction (`stock >= quantity`), next to the balance and ledger writes (SPEC M4). If it fails, payment is refused with `out_of_stock`, no money moves, and the agent offers similar gifts.
+- **Pending orders:** re-checked at payment like prices are today (SPEC M2), so an order whose stock ran out simply can't be paid.
+- **Unlimited products** (e-gift codes from a pool, made-to-order cakes) skip the check.
+- **After payment,** if the shop can't fulfil the order, it rejects it from the order queue. That means a full refund, and it counts against the shop's acceptance rate.
+
+### 9.5 Printed cards
+*Question: does the shop print the card and include it in the parcel, or is it digital only?*
+
+**Recommendation: digital by default, with printing as an option a shop can turn on.**
+- **Every gift gets the digital card:** the `/c/:slug` link with the envelope animation, plus the gift email. It always works, costs the shop nothing, and can be edited until delivery.
+- **Shops can turn on "In thiệp kèm quà"** (print the card with the gift). The order then includes a print-ready card (PDF, A6) with a QR code linking to the digital card, and the sender sees "Thiệp in kèm quà" at checkout.
+- Florists and bakeries already include cards, so this fits how they work. The QR keeps the animated card and any money transfer reachable.
+- **A card edited after the shop has printed it** updates only the digital version. The order shows "đã in" (printed) so the sender knows.
+
+### 9.6 Partner payments
+*Question: real payouts need MoMo merchant accounts and KYC for each shop.*
+
+**Decision (Khôi): simulated payment using our wallet.**
+
+**Recommendation for the demo:** each shop gets a **simulated partner wallet** with its own ledger, reusing today's `PaymentProvider` and ledger code (SPEC M4, M8).
+- **Payout:** when an order is delivered (or the e-gift is sent), the shop's wallet is credited with what it earns (§9.1 example: 416,000₫) and Giftie's commission is recorded as a separate ledger entry.
+- **Refunds** before delivery never reach the shop. A refund after delivery (a dispute) is debited from the shop's wallet.
+- **Portal:** a "Rút tiền" (withdraw) button simulates a weekly payout to the shop's bank account. It's only a ledger entry, and no real money moves.
+- **Money check:** `checkMoney` (SPEC §7) is extended so that, for every order, the user's payment = the shop's credit + Giftie's commission + Giftie-funded discounts. It runs on the admin dashboard like today.
+
+**For production:** MoMo merchant accounts ("MoMo for Business") with KYC for each shop, payouts on a schedule (e.g. weekly, 7 days after delivery, leaving time for disputes), and invoices for the commission.
