@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { OrderStatusChip } from '../components/orders/OrderStatusChip'
 import { ErrorState, SkeletonList } from '../components/shell/States'
-import { Button, Card, Field, Input, Pill, Select, Table, Tile, WebBody, WebHeader, td, th } from '../components/web/Web'
+import { Button, Card, Field, Input, Pager, Pill, SearchBox, Select, Table, Tile, WebBody, WebHeader, td, th, usePaged } from '../components/web/Web'
 import { ApiFailure, api } from '../lib/api'
 import { formatShortDate } from '../lib/dates'
 import { formatRelative, formatVnd, formatVndShort } from '../lib/format'
@@ -338,6 +338,7 @@ function Products({ shop }: { shop: Partner }) {
     (a: { id: string; action: 'submit' | 'pause' | 'resume' }) => api('PATCH /partner/products/:id', { params: { id: a.id }, body: { action: a.action } }),
     'partner',
   )
+  const paged = usePaged(products.data ?? [], (p) => [p.name, p.category, ...p.tags])
   if (products.isPending) return <SkeletonList rows={5} />
   if (products.isError) return <ErrorState onRetry={() => void products.refetch()} />
   return (
@@ -356,9 +357,12 @@ function Products({ shop }: { shop: Partner }) {
       <Card
         title={t('partner.productsTitle', { count: products.data.length })}
         actions={
-          <Button tone="brand" onClick={() => setEditing({ input: blankProduct(shop) })}>
-            + {t('partner.newProduct')}
-          </Button>
+          <>
+            <SearchBox value={paged.query} onChange={paged.setQuery} placeholder={t('partner.searchProducts')} />
+            <Button tone="brand" onClick={() => setEditing({ input: blankProduct(shop) })}>
+              + {t('partner.newProduct')}
+            </Button>
+          </>
         }
       >
         <p className="mb-3 text-xs text-muted">{t('partner.reviewNote')}</p>
@@ -374,7 +378,7 @@ function Products({ shop }: { shop: Partner }) {
             </>
           }
         >
-          {products.data.map((p) => (
+          {paged.rows.map((p) => (
             <tr key={p.id} className="hover:bg-canvas">
               <td className={td}>
                 <span className="font-medium">{p.name}</span>
@@ -411,6 +415,7 @@ function Products({ shop }: { shop: Partner }) {
             </tr>
           ))}
         </Table>
+        <Pager {...paged} />
         <ErrorLine err={act.error} />
       </Card>
     </>

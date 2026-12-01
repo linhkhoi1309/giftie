@@ -961,7 +961,8 @@
     "remove": "Xoá",
     "addStaff": "Thêm nhân viên",
     "addStaffHint": "Họ đăng ký (hoặc đăng nhập) Giftie bằng email này để vào cổng đối tác.",
-    "add": "Thêm"
+    "add": "Thêm",
+    "searchProducts": "Tìm sản phẩm"
   },
   "adminShops": {
     "tabs": {
@@ -990,7 +991,6 @@
     },
     "suspend": "Tạm ngưng",
     "reactivate": "Mở lại",
-    "reasonPrompt": "Lý do (ghi vào nhật ký):",
     "accounts": "Tài khoản ({{count}})",
     "search": "Tìm tên hoặc email",
     "disabled": "Đã khoá",
@@ -1003,7 +1003,6 @@
     "nothingToReview": "Không có gì chờ duyệt",
     "approve": "Duyệt",
     "reject": "Từ chối",
-    "rejectPrompt": "Lý do từ chối (cửa hàng sẽ thấy):",
     "editOfLive": "sửa sản phẩm đang bán",
     "newProduct": "sản phẩm mới",
     "changes": "Thay đổi",
@@ -1013,11 +1012,30 @@
     "disputesHelp": "Người dùng có thể tự chọn giao lại hoặc hoàn tiền. Hoàn tiền ở đây khi họ liên hệ hỗ trợ.",
     "noDisputes": "Không có sự cố",
     "refund": "Hoàn tiền",
-    "refundPrompt": "Hoàn {{amount}} vào ví người dùng. Lý do:",
     "audit": "Nhật ký thao tác",
     "who": "Ai",
     "action": "Thao tác",
     "target": "Đối tượng",
-    "reason": "Lý do"
+    "reason": "Lý do",
+    "searchShops": "Tìm cửa hàng hoặc email",
+    "searchReview": "Tìm tên, mã hoặc cửa hàng",
+    "searchAudit": "Tìm người, thao tác hoặc đối tượng",
+    "reasonLabel": "Lý do (bắt buộc, ghi vào nhật ký)",
+    "reasonOptional": "Ghi chú (tuỳ chọn)",
+    "rejectLabel": "Lý do từ chối (cửa hàng sẽ thấy)",
+    "confirmSuspend": "Tạm ngưng {{name}}? Sản phẩm và voucher của cửa hàng bị ẩn trong vòng 1 phút; các đơn đang có vẫn được giao.",
+    "confirmReactivate": "Mở lại {{name}}? Sản phẩm và voucher đã duyệt sẽ hiện lại.",
+    "confirmDisable": "Khoá tài khoản {{name}} ({{id}})? Họ không dùng được ứng dụng và trợ lý nữa. Số dư ví và các đơn đang giao được giữ nguyên.",
+    "confirmEnable": "Mở khoá tài khoản {{name}} ({{id}})?",
+    "confirmReject": "Từ chối mục này? Cửa hàng sẽ thấy lý do và có thể sửa rồi gửi lại.",
+    "confirmRefund": "Hoàn {{amount}} vào ví của {{user}}. Nếu {{shop}} đã nhận tiền, số này bị trừ vào số dư cửa hàng. Không thể hoàn tác.",
+    "refundAmount": "Hoàn {{amount}}"
+  },
+  "web": {
+    "cancel": "Huỷ",
+    "noResults": "Không có kết quả",
+    "page": "Trang {{page}}/{{pages}} · {{total}} mục",
+    "prev": "Trang trước",
+    "next": "Trang sau"
   }
 }

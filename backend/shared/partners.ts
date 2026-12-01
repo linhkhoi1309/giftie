@@ -418,7 +418,7 @@ export async function audit(e: Omit<AuditEntry, 'id' | 'at'>): Promise<void> {
 }
 
 export const listAudit = async () =>
-  (await queryModel<AuditEntry>(pk.audit, 'AUDIT')).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 200)
+  (await queryModel<AuditEntry>(pk.audit, 'AUDIT')).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 1000)
 
 // ---------- access ----------
 

@@ -1,69 +1,162 @@
-import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { OrderStatusChip } from '../components/orders/OrderStatusChip'
-import { ErrorState, SkeletonList } from '../components/shell/States'
-import { Button, Card, Field, Input, Pill, Select, Table, td, th } from '../components/web/Web'
-import { ApiFailure, api } from '../lib/api'
-import { formatRelative, formatVnd } from '../lib/format'
-import { useAct, useAdminAudit, useAdminDisputes, useAdminPartners, useAdminReview, useAdminVouchers } from '../lib/partnerQueries'
-import type { AdminUserRow, OfferInput, Partner, ProductCategory, Voucher } from '../shared/contracts'
-import { OfferForm, OfferRows, offerToInput } from './Partner'
+import { Fragment, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { OrderStatusChip } from "../components/orders/OrderStatusChip";
+import { ErrorState, SkeletonList } from "../components/shell/States";
+import {
+  Button,
+  Card,
+  ConfirmPanel,
+  Field,
+  Input,
+  Pager,
+  Pill,
+  SearchBox,
+  Select,
+  Table,
+  td,
+  th,
+  usePaged,
+} from "../components/web/Web";
+import { ApiFailure, api } from "../lib/api";
+import { formatRelative, formatVnd } from "../lib/format";
+import {
+  useAct,
+  useAdminAudit,
+  useAdminDisputes,
+  useAdminPartners,
+  useAdminReview,
+  useAdminVouchers,
+} from "../lib/partnerQueries";
+import type {
+  AdminUserRow,
+  OfferInput,
+  Partner,
+  ProductCategory,
+  Voucher,
+} from "../shared/contracts";
+import { OfferForm, OfferRows, offerToInput } from "./Partner";
 
 // The admin's tabs for shops, accounts, review, Giftie vouchers, disputes and the audit log (docs/PARTNERS.md §4).
 // Every change asks for a reason where it affects someone else, and lands in the audit log.
 
-const CATEGORIES: ProductCategory[] = ['flowers', 'cakes', 'tea_coffee', 'plants', 'cosmetics', 'gadgets', 'experiences', 'egift', 'fashion', 'toys']
+const CATEGORIES: ProductCategory[] = [
+  "flowers",
+  "cakes",
+  "tea_coffee",
+  "plants",
+  "cosmetics",
+  "gadgets",
+  "experiences",
+  "egift",
+  "fashion",
+  "toys",
+];
 
 const ErrorLine = ({ err }: { err: unknown }) =>
   err ? (
-    <p className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">{err instanceof ApiFailure ? err.body.message : String(err)}</p>
-  ) : null
+    <p className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">
+      {err instanceof ApiFailure ? err.body.message : String(err)}
+    </p>
+  ) : null;
 
 // ---------- shops ----------
 
 export function AdminPartners() {
-  const { t } = useTranslation()
-  const partners = useAdminPartners()
-  const [form, setForm] = useState({ name: '', category: 'flowers' as ProductCategory, ownerEmail: '', commissionPct: '' })
+  const { t } = useTranslation();
+  const partners = useAdminPartners();
+  const [form, setForm] = useState({
+    name: "",
+    category: "flowers" as ProductCategory,
+    ownerEmail: "",
+    commissionPct: "",
+  });
   const create = useAct(
     () =>
-      api('POST /admin/partners', {
+      api("POST /admin/partners", {
         body: {
           name: form.name.trim(),
           category: form.category,
           ownerEmail: form.ownerEmail.trim().toLowerCase(),
-          ...(form.commissionPct ? { commissionPct: Number(form.commissionPct) } : {}),
+          ...(form.commissionPct
+            ? { commissionPct: Number(form.commissionPct) }
+            : {}),
         },
       }),
-    'admin',
-  )
+    "admin",
+  );
   const patch = useAct(
-    (a: { id: string; body: { status?: 'active' | 'suspended'; commissionPct?: number | null; reason?: string } }) =>
-      api('PATCH /admin/partners/:id', { params: { id: a.id }, body: a.body as never }),
-    'admin',
-  )
-  if (partners.isPending) return <SkeletonList rows={5} />
-  if (partners.isError) return <ErrorState onRetry={() => void partners.refetch()} />
-  const setStatus = (p: Partner, status: 'active' | 'suspended') => {
-    const reason = status === 'suspended' ? window.prompt(t('adminShops.reasonPrompt')) : ''
-    if (status === 'suspended' && !reason) return
-    patch.mutate({ id: p.id, body: { status, reason: reason || undefined } })
-  }
+    (a: {
+      id: string;
+      body: {
+        status?: "active" | "suspended";
+        commissionPct?: number | null;
+        reason?: string;
+      };
+    }) =>
+      api("PATCH /admin/partners/:id", {
+        params: { id: a.id },
+        body: a.body as never,
+      }),
+    "admin",
+  );
+  const paged = usePaged(partners.data ?? [], (p) => [
+    p.name,
+    p.ownerEmail,
+    p.id,
+    p.category,
+  ]);
+  const [asking, setAsking] = useState<{
+    id: string;
+    status: "active" | "suspended";
+  } | null>(null);
+  if (partners.isPending) return <SkeletonList rows={5} />;
+  if (partners.isError)
+    return <ErrorState onRetry={() => void partners.refetch()} />;
+  const setStatus = (
+    p: Partner,
+    status: "active" | "suspended",
+    reason: string,
+  ) =>
+    patch.mutate(
+      { id: p.id, body: { status, reason: reason || undefined } },
+      { onSuccess: () => setAsking(null) },
+    );
   return (
     <>
-      <Card title={t('adminShops.invite')}>
+      <Card title={t("adminShops.invite")}>
         <form
           onSubmit={(e) => {
-            e.preventDefault()
-            create.mutate(undefined, { onSuccess: () => setForm({ ...form, name: '', ownerEmail: '', commissionPct: '' }) })
+            e.preventDefault();
+            create.mutate(undefined, {
+              onSuccess: () =>
+                setForm({
+                  ...form,
+                  name: "",
+                  ownerEmail: "",
+                  commissionPct: "",
+                }),
+            });
           }}
           className="grid items-end gap-3 md:grid-cols-[2fr_1fr_2fr_1fr_auto]"
         >
-          <Field label={t('adminShops.shopName')}>
-            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={60} required />
+          <Field label={t("adminShops.shopName")}>
+            <Input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              maxLength={60}
+              required
+            />
           </Field>
-          <Field label={t('partner.f.category')}>
-            <Select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as ProductCategory })}>
+          <Field label={t("partner.f.category")}>
+            <Select
+              value={form.category}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  category: e.target.value as ProductCategory,
+                })
+              }
+            >
               {CATEGORIES.map((c) => (
                 <option key={c} value={c}>
                   {t(`categories.${c}`, { defaultValue: c })}
@@ -71,275 +164,556 @@ export function AdminPartners() {
               ))}
             </Select>
           </Field>
-          <Field label={t('adminShops.ownerEmail')}>
-            <Input type="email" value={form.ownerEmail} onChange={(e) => setForm({ ...form, ownerEmail: e.target.value })} required />
+          <Field label={t("adminShops.ownerEmail")}>
+            <Input
+              type="email"
+              value={form.ownerEmail}
+              onChange={(e) => setForm({ ...form, ownerEmail: e.target.value })}
+              required
+            />
           </Field>
-          <Field label={t('adminShops.commission')}>
+          <Field label={t("adminShops.commission")}>
             <Input
               type="number"
               min={0}
               max={50}
               placeholder="8–15"
               value={form.commissionPct}
-              onChange={(e) => setForm({ ...form, commissionPct: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, commissionPct: e.target.value })
+              }
             />
           </Field>
-          <Button type="submit" tone="brand" disabled={create.isPending} className="h-10">
-            + {t('adminShops.create')}
+          <Button
+            type="submit"
+            tone="brand"
+            disabled={create.isPending}
+            className="h-10"
+          >
+            + {t("adminShops.create")}
           </Button>
         </form>
-        <p className="mt-2 text-xs text-muted">{t('adminShops.inviteHelp')}</p>
+        <p className="mt-2 text-xs text-muted">{t("adminShops.inviteHelp")}</p>
         <ErrorLine err={create.error} />
       </Card>
-      <Card title={t('adminShops.shops', { count: partners.data.length })}>
+      <Card
+        title={t("adminShops.shops", { count: partners.data.length })}
+        actions={
+          <SearchBox
+            value={paged.query}
+            onChange={paged.setQuery}
+            placeholder={t("adminShops.searchShops")}
+          />
+        }
+      >
         <Table
           head={
             <>
-              <th className={th}>{t('adminShops.shop')}</th>
-              <th className={th}>{t('adminShops.owner')}</th>
-              <th className={th}>{t('partner.col.areas')}</th>
-              <th className={`${th} text-right`}>{t('adminShops.commission')}</th>
-              <th className={`${th} text-right`}>{t('partner.balance')}</th>
-              <th className={th}>{t('partner.col.status')}</th>
+              <th className={th}>{t("adminShops.shop")}</th>
+              <th className={th}>{t("adminShops.owner")}</th>
+              <th className={th}>{t("partner.col.areas")}</th>
+              <th className={`${th} text-right`}>
+                {t("adminShops.commission")}
+              </th>
+              <th className={`${th} text-right`}>{t("partner.balance")}</th>
+              <th className={th}>{t("partner.col.status")}</th>
               <th className={th} />
             </>
           }
         >
-          {partners.data.map((p) => (
-            <tr key={p.id} className="hover:bg-canvas">
-              <td className={td}>
-                <span className="font-medium">{p.name}</span>
-                <span className="block text-xs text-muted">
-                  {t(`categories.${p.category}`, { defaultValue: p.category })}
-                  {p.autoFulfil ? ' · 🤖 demo' : ''}
-                  {p.printsCards ? ' · 🖨️' : ''}
-                </span>
-              </td>
-              <td className={`${td} text-xs`}>{p.ownerEmail || '—'}</td>
-              <td className={`${td} text-xs`}>{p.delivery.areas.join(', ') || t('partner.eGift')}</td>
-              <td className={`${td} text-right tabular-nums`}>
-                <Input
-                  type="number"
-                  min={0}
-                  max={50}
-                  defaultValue={p.commissionPct ?? ''}
-                  placeholder={t('adminShops.byCategory')}
-                  className="ml-auto h-8 w-24 text-right"
-                  onBlur={(e) => {
-                    const next = e.target.value === '' ? null : Number(e.target.value)
-                    if (next !== (p.commissionPct ?? null)) patch.mutate({ id: p.id, body: { commissionPct: next } })
-                  }}
-                />
-              </td>
-              <td className={`${td} text-right tabular-nums`}>{formatVnd(p.balance)}</td>
-              <td className={td}>
-                <Pill status={p.status} label={t(`adminShops.status.${p.status}`)} />
-              </td>
-              <td className={`${td} text-right`}>
-                {p.status === 'suspended' ? (
-                  <Button tone="ghost" onClick={() => setStatus(p, 'active')}>
-                    {t('adminShops.reactivate')}
-                  </Button>
-                ) : (
-                  <Button tone="ghost" className="text-danger" onClick={() => setStatus(p, 'suspended')}>
-                    {t('adminShops.suspend')}
-                  </Button>
-                )}
-              </td>
-            </tr>
+          {paged.rows.map((p) => (
+            <Fragment key={p.id}>
+              <tr className="hover:bg-canvas">
+                <td className={td}>
+                  <span className="font-medium">{p.name}</span>
+                  <span className="block text-xs text-muted">
+                    {t(`categories.${p.category}`, {
+                      defaultValue: p.category,
+                    })}
+                    {p.autoFulfil ? " · 🤖 demo" : ""}
+                    {p.printsCards ? " · 🖨️" : ""}
+                  </span>
+                </td>
+                <td className={`${td} text-xs`}>{p.ownerEmail || "—"}</td>
+                <td className={`${td} text-xs`}>
+                  {p.delivery.areas.join(", ") || t("partner.eGift")}
+                </td>
+                <td className={`${td} text-right tabular-nums`}>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={50}
+                    defaultValue={p.commissionPct ?? ""}
+                    placeholder={t("adminShops.byCategory")}
+                    className="ml-auto h-8 w-24 text-right"
+                    onBlur={(e) => {
+                      const next =
+                        e.target.value === "" ? null : Number(e.target.value);
+                      if (next !== (p.commissionPct ?? null))
+                        patch.mutate({
+                          id: p.id,
+                          body: { commissionPct: next },
+                        });
+                    }}
+                  />
+                </td>
+                <td className={`${td} text-right tabular-nums`}>
+                  {formatVnd(p.balance)}
+                </td>
+                <td className={td}>
+                  <Pill
+                    status={p.status}
+                    label={t(`adminShops.status.${p.status}`)}
+                  />
+                </td>
+                <td className={`${td} text-right`}>
+                  {p.status === "suspended" ? (
+                    <Button
+                      tone="ghost"
+                      onClick={() => setAsking({ id: p.id, status: "active" })}
+                    >
+                      {t("adminShops.reactivate")}
+                    </Button>
+                  ) : (
+                    <Button
+                      tone="ghost"
+                      className="text-danger"
+                      onClick={() =>
+                        setAsking({ id: p.id, status: "suspended" })
+                      }
+                    >
+                      {t("adminShops.suspend")}
+                    </Button>
+                  )}
+                </td>
+              </tr>
+              {asking?.id === p.id && (
+                <tr>
+                  <td colSpan={7} className="px-3 pb-3">
+                    {asking.status === "suspended" ? (
+                      <ConfirmPanel
+                        message={t("adminShops.confirmSuspend", {
+                          name: p.name,
+                        })}
+                        confirmLabel={t("adminShops.suspend")}
+                        reasonLabel={t("adminShops.reasonLabel")}
+                        busy={patch.isPending}
+                        onConfirm={(reason) =>
+                          setStatus(p, "suspended", reason)
+                        }
+                        onCancel={() => setAsking(null)}
+                      />
+                    ) : (
+                      <ConfirmPanel
+                        tone="brand"
+                        message={t("adminShops.confirmReactivate", {
+                          name: p.name,
+                        })}
+                        confirmLabel={t("adminShops.reactivate")}
+                        reasonLabel={t("adminShops.reasonOptional")}
+                        reasonRequired={false}
+                        busy={patch.isPending}
+                        onConfirm={(reason) => setStatus(p, "active", reason)}
+                        onCancel={() => setAsking(null)}
+                      />
+                    )}
+                  </td>
+                </tr>
+              )}
+            </Fragment>
           ))}
         </Table>
+        <Pager {...paged} />
         <ErrorLine err={patch.error} />
       </Card>
     </>
-  )
+  );
 }
 
 // ---------- accounts ----------
 
 export function AdminAccounts({ rows }: { rows: AdminUserRow[] }) {
-  const { t, i18n } = useTranslation()
-  const [query, setQuery] = useState('')
+  const { t, i18n } = useTranslation();
+  const paged = usePaged(rows, (r) => [r.userId, r.name]);
+  const [asking, setAsking] = useState<string | null>(null);
   const toggle = useAct(
     (a: { userId: string; disable: boolean; reason?: string }) =>
-      api(a.disable ? 'POST /admin/accounts/:userId/disable' : 'POST /admin/accounts/:userId/enable', {
-        params: { userId: a.userId },
-        body: { reason: a.reason },
-      }),
-    'admin',
-  )
-  const q = query.trim().toLowerCase()
-  const shown = rows.filter((r) => !q || r.userId.toLowerCase().includes(q) || r.name.toLowerCase().includes(q))
+      api(
+        a.disable
+          ? "POST /admin/accounts/:userId/disable"
+          : "POST /admin/accounts/:userId/enable",
+        {
+          params: { userId: a.userId },
+          body: { reason: a.reason },
+        },
+      ),
+    "admin",
+  );
+  const run = (userId: string, disable: boolean, reason: string) =>
+    toggle.mutate(
+      { userId, disable, reason: reason || undefined },
+      { onSuccess: () => setAsking(null) },
+    );
   return (
     <Card
-      title={t('adminShops.accounts', { count: rows.length })}
-      actions={<Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('adminShops.search')} className="h-9 w-64" />}
+      title={t("adminShops.accounts", { count: rows.length })}
+      actions={
+        <SearchBox
+          value={paged.query}
+          onChange={paged.setQuery}
+          placeholder={t("adminShops.search")}
+        />
+      }
     >
       <Table
         head={
           <>
-            <th className={th}>{t('admin.account')}</th>
-            <th className={`${th} text-right`}>{t('admin.wallet')}</th>
-            <th className={`${th} text-right`}>{t('admin.orders')}</th>
-            <th className={`${th} text-right`}>{t('admin.lastActive')}</th>
-            <th className={th}>{t('partner.col.status')}</th>
+            <th className={th}>{t("admin.account")}</th>
+            <th className={`${th} text-right`}>{t("admin.wallet")}</th>
+            <th className={`${th} text-right`}>{t("admin.orders")}</th>
+            <th className={`${th} text-right`}>{t("admin.lastActive")}</th>
+            <th className={th}>{t("partner.col.status")}</th>
             <th className={th} />
           </>
         }
       >
-        {shown.map((u) => (
-          <tr key={u.userId} className="hover:bg-canvas">
-            <td className={td}>
-              <span className="font-medium">{u.name}</span>{' '}
-              {u.demo && <span className="rounded bg-canvas px-1.5 py-0.5 text-[10px] text-muted">demo</span>}
-              <span className="block text-xs text-muted">{u.userId}</span>
-            </td>
-            <td className={`${td} text-right tabular-nums`}>{formatVnd(u.wallet)}</td>
-            <td className={`${td} text-right tabular-nums`}>{u.orders}</td>
-            <td className={`${td} text-right text-xs text-muted`}>{u.lastActive ? formatRelative(u.lastActive, i18n.language) : '—'}</td>
-            <td className={td}>
-              <Pill status={u.disabled ? 'suspended' : 'active'} label={u.disabled ? t('adminShops.disabled') : t('adminShops.enabled')} />
-            </td>
-            <td className={`${td} text-right`}>
-              {u.disabled ? (
-                <Button tone="ghost" onClick={() => toggle.mutate({ userId: u.userId, disable: false })}>
-                  {t('adminShops.enable')}
-                </Button>
-              ) : (
+        {paged.rows.map((u) => (
+          <Fragment key={u.userId}>
+            <tr className="hover:bg-canvas">
+              <td className={td}>
+                <span className="font-medium">{u.name}</span>{" "}
+                {u.demo && (
+                  <span className="rounded bg-canvas px-1.5 py-0.5 text-[10px] text-muted">
+                    demo
+                  </span>
+                )}
+                <span className="block text-xs text-muted">{u.userId}</span>
+              </td>
+              <td className={`${td} text-right tabular-nums`}>
+                {formatVnd(u.wallet)}
+              </td>
+              <td className={`${td} text-right tabular-nums`}>{u.orders}</td>
+              <td className={`${td} text-right text-xs text-muted`}>
+                {u.lastActive
+                  ? formatRelative(u.lastActive, i18n.language)
+                  : "—"}
+              </td>
+              <td className={td}>
+                <Pill
+                  status={u.disabled ? "suspended" : "active"}
+                  label={
+                    u.disabled
+                      ? t("adminShops.disabled")
+                      : t("adminShops.enabled")
+                  }
+                />
+              </td>
+              <td className={`${td} text-right`}>
                 <Button
                   tone="ghost"
-                  className="text-danger"
-                  onClick={() => {
-                    const reason = window.prompt(t('adminShops.reasonPrompt'))
-                    if (reason) toggle.mutate({ userId: u.userId, disable: true, reason })
-                  }}
+                  className={u.disabled ? "" : "text-danger"}
+                  onClick={() => setAsking(u.userId)}
                 >
-                  {t('adminShops.disable')}
+                  {u.disabled
+                    ? t("adminShops.enable")
+                    : t("adminShops.disable")}
                 </Button>
-              )}
-            </td>
-          </tr>
+              </td>
+            </tr>
+            {asking === u.userId && (
+              <tr>
+                <td colSpan={6} className="px-3 pb-3">
+                  {u.disabled ? (
+                    <ConfirmPanel
+                      tone="brand"
+                      message={t("adminShops.confirmEnable", {
+                        name: u.name,
+                        id: u.userId,
+                      })}
+                      confirmLabel={t("adminShops.enable")}
+                      reasonLabel={t("adminShops.reasonOptional")}
+                      reasonRequired={false}
+                      busy={toggle.isPending}
+                      onConfirm={(reason) => run(u.userId, false, reason)}
+                      onCancel={() => setAsking(null)}
+                    />
+                  ) : (
+                    <ConfirmPanel
+                      message={t("adminShops.confirmDisable", {
+                        name: u.name,
+                        id: u.userId,
+                      })}
+                      confirmLabel={t("adminShops.disable")}
+                      reasonLabel={t("adminShops.reasonLabel")}
+                      busy={toggle.isPending}
+                      onConfirm={(reason) => run(u.userId, true, reason)}
+                      onCancel={() => setAsking(null)}
+                    />
+                  )}
+                </td>
+              </tr>
+            )}
+          </Fragment>
         ))}
       </Table>
-      <p className="mt-3 text-xs text-muted">{t('adminShops.disableHelp')}</p>
+      <Pager {...paged} />
+      <p className="mt-3 text-xs text-muted">{t("adminShops.disableHelp")}</p>
       <ErrorLine err={toggle.error} />
     </Card>
-  )
+  );
 }
 
 // ---------- review queue ----------
 
+type Decide = (
+  a: { kind: "product" | "voucher"; id: string; ok: boolean; reason?: string },
+  done: () => void,
+) => void;
+
+// Approve at once; reject only with a reason the shop will see
+function ReviewButtons({
+  kind,
+  id,
+  busy,
+  decide,
+}: {
+  kind: "product" | "voucher";
+  id: string;
+  busy: boolean;
+  decide: Decide;
+}) {
+  const { t } = useTranslation();
+  const [rejecting, setRejecting] = useState(false);
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <span className="flex gap-1">
+        <Button
+          tone="brand"
+          disabled={busy}
+          onClick={() => decide({ kind, id, ok: true }, () => {})}
+        >
+          ✓ {t("adminShops.approve")}
+        </Button>
+        <Button
+          tone="danger"
+          disabled={busy}
+          onClick={() => setRejecting(true)}
+        >
+          {t("adminShops.reject")}
+        </Button>
+      </span>
+      {rejecting && (
+        <ConfirmPanel
+          message={t("adminShops.confirmReject")}
+          confirmLabel={t("adminShops.reject")}
+          reasonLabel={t("adminShops.rejectLabel")}
+          busy={busy}
+          onConfirm={(reason) =>
+            decide({ kind, id, ok: false, reason }, () => setRejecting(false))
+          }
+          onCancel={() => setRejecting(false)}
+        />
+      )}
+    </div>
+  );
+}
+
 export function AdminReview() {
-  const { t } = useTranslation()
-  const review = useAdminReview()
-  const decide = useAct(
-    (a: { kind: 'product' | 'voucher'; id: string; ok: boolean; reason?: string }) =>
+  const { t } = useTranslation();
+  const review = useAdminReview();
+  const mutation = useAct(
+    (a: {
+      kind: "product" | "voucher";
+      id: string;
+      ok: boolean;
+      reason?: string;
+    }) =>
       a.ok
-        ? api('POST /admin/review/:kind/:id/approve', { params: { kind: a.kind, id: a.id } })
-        : api('POST /admin/review/:kind/:id/reject', { params: { kind: a.kind, id: a.id }, body: { reason: a.reason ?? '' } }),
-    'admin',
-  )
-  if (review.isPending) return <SkeletonList rows={4} />
-  if (review.isError) return <ErrorState onRetry={() => void review.refetch()} />
-  const shopName = (id?: string) => review.data.partners.find((p) => p.id === id)?.name ?? id ?? 'Giftie'
-  const buttons = (kind: 'product' | 'voucher', id: string) => (
-    <span className="flex justify-end gap-1">
-      <Button tone="brand" disabled={decide.isPending} onClick={() => decide.mutate({ kind, id, ok: true })}>
-        ✓ {t('adminShops.approve')}
-      </Button>
-      <Button
-        tone="danger"
-        disabled={decide.isPending}
-        onClick={() => {
-          const reason = window.prompt(t('adminShops.rejectPrompt'))
-          if (reason) decide.mutate({ kind, id, ok: false, reason })
-        }}
-      >
-        {t('adminShops.reject')}
-      </Button>
-    </span>
-  )
-  const { products, vouchers } = review.data
+        ? api("POST /admin/review/:kind/:id/approve", {
+            params: { kind: a.kind, id: a.id },
+          })
+        : api("POST /admin/review/:kind/:id/reject", {
+            params: { kind: a.kind, id: a.id },
+            body: { reason: a.reason ?? "" },
+          }),
+    "admin",
+  );
+  const decide: Decide = (a, done) => mutation.mutate(a, { onSuccess: done });
+  const shopName = (id?: string) =>
+    review.data?.partners.find((p) => p.id === id)?.name ?? id ?? "Giftie";
+  const products = usePaged(
+    review.data?.products ?? [],
+    (p) => [p.name, p.pending?.name, shopName(p.partnerId), p.category],
+    10,
+  );
+  const vouchers = usePaged(
+    review.data?.vouchers ?? [],
+    (v) => [v.code, v.title, shopName(v.partnerId)],
+    10,
+  );
+  if (review.isPending) return <SkeletonList rows={4} />;
+  if (review.isError)
+    return <ErrorState onRetry={() => void review.refetch()} />;
   return (
     <>
-      <Card title={t('adminShops.reviewProducts', { count: products.length })}>
-        {!products.length ? (
-          <p className="text-sm text-muted">✓ {t('adminShops.nothingToReview')}</p>
+      <Card
+        title={t("adminShops.reviewProducts", {
+          count: review.data.products.length,
+        })}
+        actions={
+          <SearchBox
+            value={products.query}
+            onChange={products.setQuery}
+            placeholder={t("adminShops.searchReview")}
+          />
+        }
+      >
+        {!review.data.products.length ? (
+          <p className="text-sm text-muted">
+            ✓ {t("adminShops.nothingToReview")}
+          </p>
         ) : (
-          <ul className="flex flex-col divide-y divide-line">
-            {products.map((p) => {
-              const shown = { ...p, ...p.pending }
-              return (
-                <li key={p.id} className="flex flex-wrap items-start gap-4 py-3">
+          <>
+            <ul className="flex flex-col divide-y divide-line">
+              {products.rows.map((p) => {
+                const shown = { ...p, ...p.pending };
+                return (
+                  <li
+                    key={p.id}
+                    className="flex flex-wrap items-start gap-4 py-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium">
+                        {shown.name}{" "}
+                        <span className="text-sm text-muted">
+                          · {formatVnd(shown.price)}
+                        </span>
+                      </p>
+                      <p className="text-xs text-muted">
+                        {shopName(p.partnerId)} ·{" "}
+                        {t(`categories.${shown.category}`, {
+                          defaultValue: shown.category,
+                        })}{" "}
+                        ·{" "}
+                        {p.pending
+                          ? t("adminShops.editOfLive")
+                          : t("adminShops.newProduct")}
+                      </p>
+                      <p className="mt-1 text-sm">{shown.description}</p>
+                      {p.pending && (
+                        <p className="mt-1 text-xs text-muted">
+                          {t("adminShops.changes")}:{" "}
+                          {Object.keys(p.pending).join(", ")}
+                        </p>
+                      )}
+                    </div>
+                    <ReviewButtons
+                      kind="product"
+                      id={p.id}
+                      busy={mutation.isPending}
+                      decide={decide}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+            <Pager {...products} />
+          </>
+        )}
+      </Card>
+      <Card
+        title={t("adminShops.reviewVouchers", {
+          count: review.data.vouchers.length,
+        })}
+        actions={
+          <SearchBox
+            value={vouchers.query}
+            onChange={vouchers.setQuery}
+            placeholder={t("adminShops.searchReview")}
+          />
+        }
+      >
+        {!review.data.vouchers.length ? (
+          <p className="text-sm text-muted">
+            ✓ {t("adminShops.nothingToReview")}
+          </p>
+        ) : (
+          <>
+            <ul className="flex flex-col divide-y divide-line">
+              {vouchers.rows.map((v) => (
+                <li
+                  key={v.id}
+                  className="flex flex-wrap items-start gap-4 py-3"
+                >
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">
-                      {shown.name} <span className="text-sm text-muted">· {formatVnd(shown.price)}</span>
+                      <span className="font-mono">{v.code}</span> · {v.title}
                     </p>
                     <p className="text-xs text-muted">
-                      {shopName(p.partnerId)} · {t(`categories.${shown.category}`, { defaultValue: shown.category })} ·{' '}
-                      {p.pending ? t('adminShops.editOfLive') : t('adminShops.newProduct')}
+                      {shopName(v.partnerId)} ·{" "}
+                      {v.type === "percent"
+                        ? `−${v.value}%`
+                        : `−${formatVnd(v.value)}`}
+                      {v.minSpend
+                        ? ` · ${t("partner.from")} ${formatVnd(v.minSpend)}`
+                        : ""}
+                      {v.budget
+                        ? ` · ${t("partner.f.budget")} ${formatVnd(v.budget)}`
+                        : ""}{" "}
+                      · {t("partner.until")} {v.expiresAt.slice(0, 10)}
                     </p>
-                    <p className="mt-1 text-sm">{shown.description}</p>
-                    {p.pending && (
-                      <p className="mt-1 text-xs text-muted">
-                        {t('adminShops.changes')}: {Object.keys(p.pending).join(', ')}
-                      </p>
-                    )}
                   </div>
-                  {buttons('product', p.id)}
+                  <ReviewButtons
+                    kind="voucher"
+                    id={v.id}
+                    busy={mutation.isPending}
+                    decide={decide}
+                  />
                 </li>
-              )
-            })}
-          </ul>
+              ))}
+            </ul>
+            <Pager {...vouchers} />
+          </>
         )}
       </Card>
-      <Card title={t('adminShops.reviewVouchers', { count: vouchers.length })}>
-        {!vouchers.length ? (
-          <p className="text-sm text-muted">✓ {t('adminShops.nothingToReview')}</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-line">
-            {vouchers.map((v) => (
-              <li key={v.id} className="flex flex-wrap items-start gap-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium">
-                    <span className="font-mono">{v.code}</span> · {v.title}
-                  </p>
-                  <p className="text-xs text-muted">
-                    {shopName(v.partnerId)} · {v.type === 'percent' ? `−${v.value}%` : `−${formatVnd(v.value)}`}
-                    {v.minSpend ? ` · ${t('partner.from')} ${formatVnd(v.minSpend)}` : ''}
-                    {v.budget ? ` · ${t('partner.f.budget')} ${formatVnd(v.budget)}` : ''} · {t('partner.until')} {v.expiresAt.slice(0, 10)}
-                  </p>
-                </div>
-                {buttons('voucher', v.id)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-      <ErrorLine err={decide.error} />
+      <ErrorLine err={mutation.error} />
     </>
-  )
+  );
 }
 
 // ---------- Giftie vouchers ----------
 
-const in30 = () => new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
+const in30 = () =>
+  new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 
 export function AdminVouchers() {
-  const { t } = useTranslation()
-  const vouchers = useAdminVouchers()
-  const [editing, setEditing] = useState<{ id?: string; input: OfferInput } | null>(null)
+  const { t } = useTranslation();
+  const vouchers = useAdminVouchers();
+  const [editing, setEditing] = useState<{
+    id?: string;
+    input: OfferInput;
+  } | null>(null);
   const save = useAct(
     (e: { id?: string; input: OfferInput }) =>
-      e.id ? api('PATCH /admin/vouchers/:id', { params: { id: e.id }, body: e.input }) : api('POST /admin/vouchers', { body: e.input }),
-    'admin',
-  )
+      e.id
+        ? api("PATCH /admin/vouchers/:id", {
+            params: { id: e.id },
+            body: e.input,
+          })
+        : api("POST /admin/vouchers", { body: e.input }),
+    "admin",
+  );
   const status = useAct(
-    (a: { id: string; status: 'active' | 'paused' }) => api('PATCH /admin/vouchers/:id', { params: { id: a.id }, body: { status: a.status } }),
-    'admin',
-  )
-  if (vouchers.isPending) return <SkeletonList rows={4} />
-  if (vouchers.isError) return <ErrorState onRetry={() => void vouchers.refetch()} />
+    (a: { id: string; status: "active" | "paused" }) =>
+      api("PATCH /admin/vouchers/:id", {
+        params: { id: a.id },
+        body: { status: a.status },
+      }),
+    "admin",
+  );
+  if (vouchers.isPending) return <SkeletonList rows={4} />;
+  if (vouchers.isError)
+    return <ErrorState onRetry={() => void vouchers.refetch()} />;
   return (
     <>
       {editing && (
@@ -349,124 +723,198 @@ export function AdminVouchers() {
           saving={save.isPending}
           error={save.error}
           onCancel={() => setEditing(null)}
-          onSave={(input) => save.mutate({ id: editing.id, input }, { onSuccess: () => setEditing(null) })}
+          onSave={(input) =>
+            save.mutate(
+              { id: editing.id, input },
+              { onSuccess: () => setEditing(null) },
+            )
+          }
         />
       )}
       <Card
-        title={t('adminShops.giftieVouchers')}
+        title={t("adminShops.giftieVouchers")}
         actions={
           <Button
             tone="brand"
             onClick={() =>
               setEditing({
-                input: { code: '', title: '', type: 'fixed', value: 30_000, minSpend: 200_000, stackable: true, expiresAt: in30(), perUserLimit: 1 },
+                input: {
+                  code: "",
+                  title: "",
+                  type: "fixed",
+                  value: 30_000,
+                  minSpend: 200_000,
+                  stackable: true,
+                  expiresAt: in30(),
+                  perUserLimit: 1,
+                },
               })
             }
           >
-            + {t('partner.newVoucher')}
+            + {t("partner.newVoucher")}
           </Button>
         }
       >
-        <p className="mb-3 text-xs text-muted">{t('adminShops.giftieVoucherHelp')}</p>
+        <p className="mb-3 text-xs text-muted">
+          {t("adminShops.giftieVoucherHelp")}
+        </p>
         <OfferRows
           offers={vouchers.data}
-          onEdit={(o: Voucher) => setEditing({ id: o.id, input: offerToInput(o) })}
-          onStatus={(o, a) => status.mutate({ id: o.id, status: a === 'pause' ? 'paused' : 'active' })}
+          onEdit={(o: Voucher) =>
+            setEditing({ id: o.id, input: offerToInput(o) })
+          }
+          onStatus={(o, a) =>
+            status.mutate({
+              id: o.id,
+              status: a === "pause" ? "paused" : "active",
+            })
+          }
         />
         <ErrorLine err={status.error} />
       </Card>
     </>
-  )
+  );
 }
 
 // ---------- disputes ----------
 
 export function AdminDisputes() {
-  const { t, i18n } = useTranslation()
-  const disputes = useAdminDisputes()
+  const { t, i18n } = useTranslation();
+  const disputes = useAdminDisputes();
+  const [asking, setAsking] = useState<string | null>(null);
   const refund = useAct(
-    (a: { userId: string; orderId: string; reason: string; amount?: number }) => api('POST /admin/refunds', { body: a }),
-    'admin',
-  )
-  if (disputes.isPending) return <SkeletonList rows={4} />
-  if (disputes.isError) return <ErrorState onRetry={() => void disputes.refetch()} />
+    (a: { userId: string; orderId: string; reason: string; amount?: number }) =>
+      api("POST /admin/refunds", { body: a }),
+    "admin",
+  );
+  if (disputes.isPending) return <SkeletonList rows={4} />;
+  if (disputes.isError)
+    return <ErrorState onRetry={() => void disputes.refetch()} />;
   return (
-    <Card title={t('adminShops.disputes', { count: disputes.data.length })}>
-      <p className="mb-3 text-xs text-muted">{t('adminShops.disputesHelp')}</p>
+    <Card title={t("adminShops.disputes", { count: disputes.data.length })}>
+      <p className="mb-3 text-xs text-muted">{t("adminShops.disputesHelp")}</p>
       {!disputes.data.length ? (
-        <p className="text-sm text-muted">✓ {t('adminShops.noDisputes')}</p>
+        <p className="text-sm text-muted">✓ {t("adminShops.noDisputes")}</p>
       ) : (
         <ul className="flex flex-col divide-y divide-line">
-          {disputes.data.map((o) => (
-            <li key={`${o.owner}-${o.id}`} className="flex flex-wrap items-start gap-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 font-medium">
-                  <OrderStatusChip status={o.status} /> {o.items.map((i) => i.name).join(', ')} · {formatVnd(o.total)}
-                </p>
-                <p className="text-xs text-muted">
-                  {o.partnerName} · {o.owner} → {o.recipientName ?? '—'} · {formatRelative(o.statusHistory.at(-1)?.at ?? o.createdAt, i18n.language)}
-                </p>
-                {o.failReason && <p className="mt-1 text-sm text-danger">⚠️ {o.failReason}</p>}
-              </div>
-              <Button
-                tone="danger"
-                disabled={refund.isPending}
-                onClick={() => {
-                  const reason = window.prompt(t('adminShops.refundPrompt', { amount: formatVnd(o.total) }))
-                  if (reason) refund.mutate({ userId: o.owner, orderId: o.id, reason })
-                }}
-              >
-                ↩ {t('adminShops.refund')}
-              </Button>
-            </li>
-          ))}
+          {disputes.data.map((o) => {
+            const key = `${o.owner}-${o.id}`;
+            return (
+              <li key={key} className="flex flex-col gap-2 py-3">
+                <div className="flex flex-wrap items-start gap-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-2 font-medium">
+                      <OrderStatusChip status={o.status} />{" "}
+                      {o.items.map((i) => i.name).join(", ")} ·{" "}
+                      {formatVnd(o.total)}
+                    </p>
+                    <p className="text-xs text-muted">
+                      {o.partnerName} · {o.owner} → {o.recipientName ?? "—"} ·{" "}
+                      {formatRelative(
+                        o.statusHistory.at(-1)?.at ?? o.createdAt,
+                        i18n.language,
+                      )}
+                    </p>
+                    {o.failReason && (
+                      <p className="mt-1 text-sm text-danger">
+                        ⚠️ {o.failReason}
+                      </p>
+                    )}
+                  </div>
+                  <Button
+                    tone="danger"
+                    disabled={refund.isPending}
+                    onClick={() => setAsking(key)}
+                  >
+                    ↩ {t("adminShops.refund")}
+                  </Button>
+                </div>
+                {asking === key && (
+                  <ConfirmPanel
+                    message={t("adminShops.confirmRefund", {
+                      amount: formatVnd(o.total),
+                      user: o.owner,
+                      shop: o.partnerName ?? "",
+                    })}
+                    confirmLabel={t("adminShops.refundAmount", {
+                      amount: formatVnd(o.total),
+                    })}
+                    reasonLabel={t("adminShops.reasonLabel")}
+                    busy={refund.isPending}
+                    onConfirm={(reason) =>
+                      refund.mutate(
+                        { userId: o.owner, orderId: o.id, reason },
+                        { onSuccess: () => setAsking(null) },
+                      )
+                    }
+                    onCancel={() => setAsking(null)}
+                  />
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       <ErrorLine err={refund.error} />
     </Card>
-  )
+  );
 }
 
 // ---------- audit log ----------
 
 export function AdminAudit() {
-  const { t, i18n } = useTranslation()
-  const audit = useAdminAudit()
-  if (audit.isPending) return <SkeletonList rows={6} />
-  if (audit.isError) return <ErrorState onRetry={() => void audit.refetch()} />
+  const { t, i18n } = useTranslation();
+  const audit = useAdminAudit();
+  const paged = usePaged(
+    audit.data ?? [],
+    (a) => [a.actorId, a.action, a.target, a.reason, a.partnerId],
+    25,
+  );
+  if (audit.isPending) return <SkeletonList rows={6} />;
+  if (audit.isError) return <ErrorState onRetry={() => void audit.refetch()} />;
   return (
-    <Card title={t('adminShops.audit')}>
-      {!audit.data.length ? (
-        <p className="text-sm text-muted">—</p>
-      ) : (
-        <Table
-          head={
-            <>
-              <th className={th}>{t('admin.when')}</th>
-              <th className={th}>{t('adminShops.who')}</th>
-              <th className={th}>{t('adminShops.action')}</th>
-              <th className={th}>{t('adminShops.target')}</th>
-              <th className={th}>{t('adminShops.reason')}</th>
-            </>
-          }
-        >
-          {audit.data.map((a) => (
-            <tr key={a.id}>
-              <td className={`${td} text-xs whitespace-nowrap text-muted`}>{formatRelative(a.at, i18n.language)}</td>
-              <td className={`${td} text-xs`}>
-                {a.actorId}
-                <span className="block text-muted">
-                  {a.actorRole}
-                  {a.partnerId ? ` · ${a.partnerId}` : ''}
-                </span>
-              </td>
-              <td className={`${td} font-mono text-xs`}>{a.action}</td>
-              <td className={`${td} max-w-[16rem] truncate text-xs`}>{a.target}</td>
-              <td className={`${td} max-w-[20rem] text-xs`}>{a.reason ?? ''}</td>
-            </tr>
-          ))}
-        </Table>
-      )}
+    <Card
+      title={t("adminShops.audit")}
+      actions={
+        <SearchBox
+          value={paged.query}
+          onChange={paged.setQuery}
+          placeholder={t("adminShops.searchAudit")}
+        />
+      }
+    >
+      <Table
+        head={
+          <>
+            <th className={th}>{t("admin.when")}</th>
+            <th className={th}>{t("adminShops.who")}</th>
+            <th className={th}>{t("adminShops.action")}</th>
+            <th className={th}>{t("adminShops.target")}</th>
+            <th className={th}>{t("adminShops.reason")}</th>
+          </>
+        }
+      >
+        {paged.rows.map((a) => (
+          <tr key={a.id}>
+            <td className={`${td} text-xs whitespace-nowrap text-muted`}>
+              {formatRelative(a.at, i18n.language)}
+            </td>
+            <td className={`${td} text-xs`}>
+              {a.actorId}
+              <span className="block text-muted">
+                {a.actorRole}
+                {a.partnerId ? ` · ${a.partnerId}` : ""}
+              </span>
+            </td>
+            <td className={`${td} font-mono text-xs`}>{a.action}</td>
+            <td className={`${td} max-w-[16rem] truncate text-xs`}>
+              {a.target}
+            </td>
+            <td className={`${td} max-w-[20rem] text-xs`}>{a.reason ?? ""}</td>
+          </tr>
+        ))}
+      </Table>
+      <Pager {...paged} />
     </Card>
-  )
+  );
 }

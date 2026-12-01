@@ -961,7 +961,8 @@
     "remove": "Remove",
     "addStaff": "Add staff",
     "addStaffHint": "They sign up (or sign in) to Giftie with this email to open the portal.",
-    "add": "Add"
+    "add": "Add",
+    "searchProducts": "Search products"
   },
   "adminShops": {
     "tabs": {
@@ -990,7 +991,6 @@
     },
     "suspend": "Suspend",
     "reactivate": "Reactivate",
-    "reasonPrompt": "Reason (goes in the audit log):",
     "accounts": "Accounts ({{count}})",
     "search": "Search name or email",
     "disabled": "Disabled",
@@ -1003,7 +1003,6 @@
     "nothingToReview": "Nothing to review",
     "approve": "Approve",
     "reject": "Reject",
-    "rejectPrompt": "Why reject it (the shop sees this)?",
     "editOfLive": "edit of a live product",
     "newProduct": "new product",
     "changes": "Changes",
@@ -1013,11 +1012,30 @@
     "disputesHelp": "Users can pick a new time or a refund themselves. Refund here when they contact support.",
     "noDisputes": "No disputes",
     "refund": "Refund",
-    "refundPrompt": "Refund {{amount}} to the user’s wallet. Reason:",
     "audit": "Audit log",
     "who": "Who",
     "action": "Action",
     "target": "Target",
-    "reason": "Reason"
+    "reason": "Reason",
+    "searchShops": "Search shop or email",
+    "searchReview": "Search name, code or shop",
+    "searchAudit": "Search who, action or target",
+    "reasonLabel": "Reason (required, goes in the audit log)",
+    "reasonOptional": "Note (optional)",
+    "rejectLabel": "Why reject it (the shop sees this)",
+    "confirmSuspend": "Suspend {{name}}? Its products and vouchers are hidden within a minute; open orders are still delivered.",
+    "confirmReactivate": "Reactivate {{name}}? Its approved products and vouchers show again.",
+    "confirmDisable": "Disable {{name}} ({{id}})? They can no longer use the app or the assistant. Their wallet and open deliveries are kept.",
+    "confirmEnable": "Enable {{name}} ({{id}}) again?",
+    "confirmReject": "Reject this? The shop sees the reason and can fix and resubmit.",
+    "confirmRefund": "Refund {{amount}} to {{user}}’s wallet. If {{shop}} was already paid, it comes off the shop’s balance. This can’t be undone.",
+    "refundAmount": "Refund {{amount}}"
+  },
+  "web": {
+    "cancel": "Cancel",
+    "noResults": "No results",
+    "page": "Page {{page}} of {{pages}} · {{total}} items",
+    "prev": "Previous page",
+    "next": "Next page"
   }
 }
