@@ -464,5 +464,5 @@ The agent is a separate URL (`VITE_AGENT_URL`, §4.1).
   - push notifications (inbox only)
   - AI-generated card images (Stability needs an AWS Marketplace subscription; theme-matched pre-made backgrounds are used instead)
 - **Agent:** probabilistic. Nudges and server checks cover the known failure patterns, but new conversation shapes can still go off-script; money safety never depends on the model (M1–M4).
-- **Operations:** manual deploys from CloudShell, a single sandbox account and environment, no alarms or dashboards.
+- **Operations:** manual deploys from CloudShell, a single sandbox account and environment. Monitoring (`infra/monitoring.sh`): CloudWatch dashboard `giftie`, 14 alarms, metrics from the app's log lines, 30-day log retention; the alarms don't notify anyone yet, and there is no uptime check or tracing.
 - **Before a real launch:** a real payment provider and merchant integration, real identity (MoMo account linking), monitoring and alerting, a load-tested capacity plan above the 10-Lambda limit, staging + CI deploys, backups, and a privacy and payments compliance review.
