@@ -5,6 +5,7 @@ import { batchWrite, gsi, item, pk, queryModel, queryPartition, sk, strip, type 
 import { deadlineJob, isOpen } from '../shared/funds'
 import { jobPut, type Job } from '../shared/jobs'
 import { deliveryJob } from '../shared/orders'
+import { settlement } from '../shared/partners'
 import { reminderJob } from '../shared/reminders'
 import { catalog, seedOffers, seedPartners, shopId } from './catalog'
 import { buildPersona, type Persona } from './personas'
@@ -35,11 +36,21 @@ export function personaItems(p: Persona): Item[] {
     item({ pk: pk.user(u), sk: sk('PROFILE') }, 'PROFILE', p.profile, u),
     ...p.recipients.map((r) => own('RECIPIENT', r.id, r)),
     ...p.occasions.map((o) => own('OCCASION', o.id, o)),
-    // Seed orders belong to the shop of their first item and sit in its queue (docs/PARTNERS.md)
+    // Seed orders belong to the shop of their first item and sit in its queue (docs/PARTNERS.md). A delivered one was
+    // settled on delivery, as live orders are (partners.ts settleOrder), so refunds on it show the after-delivery split;
+    // that history counts as paid out before the shop's wallet started, so no shop ledger rows are written for it.
     ...p.orders.map((o) => {
-      const merchant = catalog.find((x) => x.id === o.items[0]?.productId)?.merchant
+      const product = catalog.find((x) => x.id === o.items[0]?.productId)
+      const merchant = product?.merchant
       const partnerId = merchant ? shopId(merchant) : undefined
-      const withShop = partnerId ? { ...o, partnerId, partnerName: merchant, autoFulfil: o.autoFulfil ?? true } : o
+      const deliveredAt = o.statusHistory.findLast((h) => h.status === 'delivered')?.at ?? o.createdAt
+      const settled =
+        partnerId && o.status === 'delivered' && !o.settled
+          ? (({ shopNet, commission }) => ({ settled: { shopNet, commission, at: deliveredAt } }))(
+              settlement(o, undefined, product?.category ?? 'egift'),
+            )
+          : {}
+      const withShop = partnerId ? { ...o, ...settled, partnerId, partnerName: merchant, autoFulfil: o.autoFulfil ?? true } : o
       return own('ORDER', o.id, withShop, partnerId ? { gsi1pk: gsi.shop(partnerId), gsi1sk: o.createdAt } : {})
     }),
     ...p.cards.map((c) => own('CARD', c.id, c, { gsi1pk: gsi.slug(c.publicSlug), gsi1sk: 'CARD' })),

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { Order } from '../../src/shared/contracts'
 import { userToday } from '../shared/clock'
+import { checkMoney } from '../shared/moneyCheck'
 import { deriveProfile } from '../shared/repo'
 import { INJECTION_PRODUCT_ID, catalog, voucherDefs } from './catalog'
 import { SEEDED_USERS, buildPersona } from './personas'
@@ -32,6 +34,17 @@ describe('catalog', () => {
 describe.each(NOWS)('personas at %s', (now) => {
   const today = userToday(0, now)
   const personas = SEEDED_USERS.map((u) => buildPersona(u, today, now))
+
+  // Seeded delivered orders are settled like live ones (admin round 2/12: refunds offered no after-delivery split),
+  // and what the shop got must still match what the user paid plus Giftie's vouchers
+  it('settles every delivered shop order, and the money check passes on what is written', () => {
+    for (const p of personas) {
+      const orders = personaItems(p).filter((i) => i.model === 'ORDER') as unknown as Order[]
+      for (const o of orders.filter((o) => o.status === 'delivered' && o.partnerId)) expect(o.settled, o.id).toBeDefined()
+      const funds = p.funds.map(({ fund, contributions }) => ({ fund, contributions }))
+      expect(checkMoney({ userId: p.profile.id, walletBalance: p.profile.walletBalance, ledger: ledgerWithBalances(p), orders, funds })).toEqual([])
+    }
+  })
 
   it('each ledger adds up to the wallet balance (money consistency check, PLAN.md §9)', () => {
     for (const p of personas) {

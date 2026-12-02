@@ -76,3 +76,8 @@ export function isRealDate(s: string): boolean {
   const d = new Date(`${s}T00:00:00Z`)
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s
 }
+
+// A voucher's end, "1/1/2027" (vi) or "01/01/2027" (en): it ends at 23:59 Vietnam time that day, so the day is read
+// there, not in the viewer's time zone
+export const formatEndDate = (iso: string, lang: string) =>
+  new Date(iso).toLocaleDateString(lang === 'en' ? 'en-GB' : 'vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })

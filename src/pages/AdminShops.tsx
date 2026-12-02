@@ -20,6 +20,7 @@ import {
   usePaged,
 } from "../components/web/Web";
 import { api } from "../lib/api";
+import { formatEndDate } from "../lib/dates";
 import { formatRelative, formatVnd } from "../lib/format";
 import {
   useAct,
@@ -516,7 +517,7 @@ function ReviewButtons({
 }
 
 export function AdminReview() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const review = useAdminReview();
   const mutation = useAct(
     (a: {
@@ -657,7 +658,7 @@ export function AdminReview() {
                       {v.budget
                         ? ` · ${t("partner.f.budget")} ${formatVnd(v.budget)}`
                         : ""}{" "}
-                      · {t("partner.until")} {v.expiresAt.slice(0, 10)}
+                      · {t("partner.until")} {formatEndDate(v.expiresAt, i18n.language)}
                     </p>
                   </div>
                   <ReviewButtons
@@ -889,9 +890,12 @@ function DisputeRow({ o }: { o: ShopOrder }) {
 export function AdminAudit() {
   const { t, i18n } = useTranslation();
   const audit = useAdminAudit();
+  // "order.refund.held" → "Hoàn tiền (từ tiền Giftie đang giữ)"; a code without a translation shows as stored
+  const actionLabel = (code: string) =>
+    t(`auditAction.${code.replaceAll(".", "_")}`, { defaultValue: code });
   const paged = usePaged(
     audit.data ?? [],
-    (a) => [a.actorId, a.action, a.target, a.reason, a.partnerId],
+    (a) => [a.actorId, a.action, actionLabel(a.action), a.target, a.reason, a.partnerId],
     25,
   );
   if (audit.isPending) return <SkeletonList rows={6} />;
@@ -930,7 +934,10 @@ export function AdminAudit() {
                 {a.partnerId ? ` · ${a.partnerId}` : ""}
               </span>
             </td>
-            <td className={`${td} font-mono text-xs`}>{a.action}</td>
+            {/* Plain words for the action; the stored code stays in the tooltip for support */}
+            <td className={`${td} text-xs`} title={a.action}>
+              {actionLabel(a.action)}
+            </td>
             <td className={`${td} max-w-[16rem] truncate text-xs`}>
               {a.target}
             </td>

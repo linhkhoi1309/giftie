@@ -123,6 +123,14 @@ function deliveredOrder(
     recipientId: o.recipientId,
     items: o.items,
     voucherIds: o.voucherIds ?? [],
+    // A seed discount came from one of the user's Giftie vouchers, so the shop's settlement still adds up (moneyCheck)
+    ...(discount
+      ? {
+          voucherDiscounts: [
+            { voucherId: o.voucherIds?.[0] ?? 'seed', amount: discount, funder: 'giftie' as const, free_ship: !!o.voucherIds?.[0]?.includes('freeship') },
+          ],
+        }
+      : {}),
     subtotal,
     discount,
     shipping: 0,

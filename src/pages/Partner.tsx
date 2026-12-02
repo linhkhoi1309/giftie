@@ -7,7 +7,7 @@ import { ErrorLine } from '../components/web/ErrorLine'
 import { RefundPanel } from '../components/web/RefundPanel'
 import { Button, Card, ConfirmPanel, Field, Input, Pager, Pill, SearchBox, Select, Table, Tile, WebBody, WebHeader, td, th, usePaged } from '../components/web/Web'
 import { api } from '../lib/api'
-import { formatShortDate } from '../lib/dates'
+import { formatEndDate, formatShortDate } from '../lib/dates'
 import { formatRelative, formatVnd, formatVndShort } from '../lib/format'
 import {
   useAct,
@@ -682,8 +682,6 @@ export const offerToInput = (o: Voucher): OfferInput => ({
 
 export function OfferRows({ offers, onEdit, onStatus }: { offers: Voucher[]; onEdit: (o: Voucher) => void; onStatus: (o: Voucher, a: string) => void }) {
   const { t, i18n } = useTranslation()
-  // "1/1/2027" like the rest of the app (U6); the voucher ends at 23:59 Vietnam time that day
-  const day = (iso: string) => new Date(iso).toLocaleDateString(i18n.language === 'en' ? 'en-GB' : 'vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
   return (
     <Table
       head={
@@ -711,7 +709,7 @@ export function OfferRows({ offers, onEdit, onStatus }: { offers: Voucher[]; onE
             <td className={`${td} text-xs`}>
               {o.type === 'percent' ? `−${o.value}%` : `−${formatVndShort(o.value)}`}
               {o.minSpend ? ` · ${t('partner.from')} ${formatVndShort(o.minSpend)}` : ''} · {t('partner.until')}{' '}
-              {day(o.expiresAt)}
+              {formatEndDate(o.expiresAt, i18n.language)}
             </td>
             <td className={`${td} text-right tabular-nums`}>
               {o.usedCount ?? 0}

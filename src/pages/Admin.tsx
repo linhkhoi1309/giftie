@@ -61,7 +61,8 @@ export default function AdminPage() {
   const disputes = useAdminDisputes(admin)
   const badge: Partial<Record<Tab, number>> = {
     review: admin ? (review.data?.products.length ?? 0) + (review.data?.vouchers.length ?? 0) : 0,
-    disputes: admin ? (disputes.data?.length ?? 0) : 0,
+    // Only what needs action (failed deliveries), not every delivered order a user could still dispute
+    disputes: admin ? (disputes.data?.filter((o) => o.status === 'failed').length ?? 0) : 0,
   }
 
   const header = (
