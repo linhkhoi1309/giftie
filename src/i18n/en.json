@@ -506,7 +506,8 @@
     "newSlot": "Pick a new time",
     "noSlots": "No free times left; you can get your money back.",
     "reschedule": "Deliver again",
-    "refund": "Refund {{amount}}"
+    "refund": "Refund {{amount}}",
+    "partlyRefunded": "{{amount}} already went back to your wallet."
   },
   "groups": {
     "title": "Group gifts",

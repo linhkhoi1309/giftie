@@ -67,7 +67,13 @@ export default function OrderDetailPage() {
   }
 
   const o = order.data
-  const at = (status: OrderStatus) => o.statusHistory.findLast((h) => h.status === status)?.at
+  // The steps follow the current delivery attempt: after a failed delivery and a new slot, "out for delivery" starts
+  // over instead of staying ticked from the attempt that failed. Payment stays from the start.
+  const lastFail = o.statusHistory.findLastIndex((h) => h.status === 'failed')
+  const attempt = o.status === 'failed' || lastFail < 0 ? o.statusHistory : o.statusHistory.slice(lastFail + 1)
+  const at = (status: OrderStatus) =>
+    (status === 'paid' ? o.statusHistory : attempt).findLast((h) => h.status === status)?.at
+  const failures = o.statusHistory.filter((h) => h.status === 'failed')
   const when = (iso: string) =>
     new Date(iso).toLocaleString(i18n.language === 'en' ? 'en-GB' : 'vi-VN', {
       hour: '2-digit',
@@ -146,6 +152,19 @@ export default function OrderDetailPage() {
                   )
                 })}
               </ol>
+              {failures.length > 0 && (
+                <ul className="mt-3 flex flex-col gap-1 border-t border-line pt-3 text-xs text-danger">
+                  {failures.map((f) => (
+                    <li key={f.at} className="flex justify-between gap-2">
+                      <span>
+                        ⚠️ {t('orders.status.failed')}
+                        {f.note ? `: ${f.note}` : ''}
+                      </span>
+                      <span className="shrink-0 tabular-nums text-muted">{when(f.at)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </Section>
           )
         )}

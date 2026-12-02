@@ -17,9 +17,14 @@ import type { Routes } from './router'
 
 const OCCASIONS: OccasionType[] = ['birthday', 'anniversary', 'women_day', 'teacher_day', 'tet', 'wedding', 'farewell', 'thank_you', 'other']
 
-// A shop's vouchers the user can use, and Giftie's, which work in every shop
-const offersFor = (shop: Partner, vouchers: Voucher[]) =>
-  vouchers.filter((x) => !x.scope.merchant || x.scope.merchant === shop.name)
+// The vouchers that can apply to a shop's products: its own and Giftie's, minus ones for categories it doesn't sell
+// and group-gift-only ones (the Shop buys solo gifts)
+const offersFor = (shop: Partner, products: Product[], vouchers: Voucher[]) => {
+  const cats = new Set(products.filter((p) => p.partnerId === shop.id).map((p) => p.category))
+  return vouchers.filter(
+    (x) => (!x.scope.merchant || x.scope.merchant === shop.name) && (!x.scope.category || cats.has(x.scope.category)) && !x.scope.groupOnly,
+  )
+}
 
 function summary(shop: Partner, products: Product[], vouchers: Voucher[]): ShopSummary {
   const own = products.filter((p) => p.partnerId === shop.id)
@@ -80,7 +85,7 @@ export const shopRoutes: Routes = {
     return {
       shop: summary(shop, products, vouchers),
       products: products.filter((p) => p.partnerId === shop.id).sort((a, b) => a.price - b.price),
-      offers: offersFor(shop, vouchers),
+      offers: offersFor(shop, products, vouchers),
     }
   },
 

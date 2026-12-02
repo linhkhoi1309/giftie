@@ -506,7 +506,8 @@
     "newSlot": "Chọn giờ giao lại",
     "noSlots": "Không còn khung giờ trống, bạn có thể nhận lại tiền.",
     "reschedule": "Giao lại",
-    "refund": "Hoàn {{amount}}"
+    "refund": "Hoàn {{amount}}",
+    "partlyRefunded": "Đã hoàn {{amount}} vào ví của bạn."
   },
   "groups": {
     "title": "Quà nhóm",

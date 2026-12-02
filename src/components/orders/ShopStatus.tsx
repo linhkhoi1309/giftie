@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ApiFailure, api } from '../../lib/api'
 import { formatShortDate } from '../../lib/dates'
 import { formatVnd } from '../../lib/format'
+import { refundLeft } from '../../lib/refund'
 import type { Order } from '../../shared/contracts'
 
 // What the shop is doing with an order (docs/PARTNERS.md §5): waiting for it to accept, a failed delivery with
@@ -44,11 +45,17 @@ export function ShopStatus({ order: o }: { order: Order }) {
         {o.failReason && <span className="block text-xs">{o.failReason}</span>}
       </p>
     )
-  if (!failed) return null
+  if (!failed)
+    return (o.refundedAmount ?? 0) > 0 ? (
+      <p className="rounded-[var(--radius-card)] bg-canvas px-4 py-3 text-sm text-muted">
+        ↩ {t('orderDetail.partlyRefunded', { amount: formatVnd(o.refundedAmount!) })}
+      </p>
+    ) : null
   return (
     <section className="flex flex-col gap-3 rounded-[var(--radius-card)] bg-danger-soft p-4 text-sm">
       <p className="font-semibold text-danger">⚠️ {t('orderDetail.failed', { shop })}</p>
       {o.failReason && <p className="text-danger">{o.failReason}</p>}
+      {(o.refundedAmount ?? 0) > 0 && <p>↩ {t('orderDetail.partlyRefunded', { amount: formatVnd(o.refundedAmount!) })}</p>}
       <p>{t('orderDetail.failedChoose')}</p>
       {slots.data && slots.data.length > 0 && (
         <select
@@ -81,7 +88,7 @@ export function ShopStatus({ order: o }: { order: Order }) {
           onClick={() => refund.mutate()}
           className="h-11 flex-1 rounded-full border border-danger/40 bg-surface font-semibold text-danger disabled:opacity-50"
         >
-          {t('orderDetail.refund', { amount: formatVnd(o.total) })}
+          {t('orderDetail.refund', { amount: formatVnd(refundLeft(o)) })}
         </button>
       </div>
       {err && <p className="text-danger">{err instanceof ApiFailure ? err.body.message : String(err)}</p>}
