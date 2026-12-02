@@ -1,5 +1,5 @@
 {
-  "_comment": "Demo logins (PLAN.md B1.1) and the demo wallet PIN (B2.5). Public on purpose: the login page signs judges in with one tap. infra/demo-users.sh creates them in Cognito; the username is the userId in DynamoDB (PLAN.md §5).",
+  "_comment": "Demo logins (PLAN.md B1.1) and the demo wallet PIN (B2.5). Public on purpose: the login page signs judges in with one tap. infra/demo-users.sh creates them in Cognito; the username is the userId in DynamoDB (PLAN.md §5). admins: accounts in the Cognito group admin (the /admin dashboard), added by infra/demo-users.sh.",
   "pin": "123456",
   "password": "Giftie-WGjMW9G36u",
   "accounts": [
@@ -27,6 +27,12 @@
       "username": "hoamoclan",
       "name": "Hoa Mộc Lan",
       "partnerId": "hoa-moc-lan"
+    }
+  ],
+  "admins": [
+    {
+      "username": "admin",
+      "name": "Giftie Admin"
     }
   ]
 }

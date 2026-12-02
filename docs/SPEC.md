@@ -35,6 +35,14 @@ Giftie is an agentic gifting assistant in a MoMo-style e-wallet. The user says w
 | Monthly gift budget | 1,500,000₫ | 800,000₫ | 1,000,000₫ |
 | Story | Mẹ's birthday, Vy (partner), Ba, Chị Hà, Tùng in Đà Nẵng (e-gifts only) | Boss's birthday fund at 60%, a fund near its deadline, 8 employees | Wife Ngân, client anh Tuấn, over-cap demo |
 
+**Judge accounts, one per role** (all created by `infra/demo-users.sh` with the shared demo password in `src/shared/demo-accounts.json`):
+
+| Role | Username | What it shows |
+|---|---|---|
+| User | `khoi` (or `lan`, `hung`) | The user app with a full story: assistant, Shop tab, wallet, people, groups |
+| Shop partner | `hoamoclan` | Owner of Hoa Mộc Lan, a manual shop: the partner portal at `/partner` (order queue, products, vouchers, delivery, payouts, staff) |
+| Admin | `admin` | In the Cognito group `admin`: the dashboard at `/admin` (overview, shops, review, accounts, Giftie vouchers, disputes, audit log) |
+
 The seeded accounts pay with the public demo PIN `123456` and are reset every night (§6.3). The login screen no longer offers them (REFINEMENT.md); they can still sign in by username and password. A self-signed-up account starts empty: no people, a 5,000,000₫ demo wallet (one opening top-up), three common vouchers, a welcome inbox note, the same caps as Khôi, and its own PIN.
 
 ---
