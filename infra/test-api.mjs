@@ -25,7 +25,22 @@ async function call(who, method, path, body) {
   return { status: r.status, body: json }
 }
 
+// The clean-up list is saved after every step, so a run that stops halfway still cleans up (infra/test-api.sh)
+const saveCreated = () => fs.writeFileSync('/tmp/test-api-created.json', JSON.stringify(created))
+function finish(extra) {
+  saveCreated()
+  fs.writeFileSync('/tmp/test-api-results.json', JSON.stringify(results, null, 1))
+  if (extra) console.log(`
+✗ the run stopped: ${extra}`)
+  console.log(`
+${results.length - failed}/${results.length} checks passed`)
+  process.exit(failed || extra ? 1 : 0)
+}
+process.on('uncaughtException', (err) => finish(err.stack))
+process.on('unhandledRejection', (err) => finish(err?.stack ?? String(err)))
+
 function record(id, name, ok, detail = '') {
+  saveCreated()
   results.push({ id, name, ok, detail })
   if (!ok) failed++
   console.log(`${ok ? '✓' : '✗'} ${id.padEnd(6)} ${name}${ok ? '' : `  → ${detail}`}`)
@@ -295,7 +310,7 @@ check('O4', 'the failure is in the history with its reason', (await order(b))?.s
 expect('9.4.10', 'a person with a failed delivery can’t be deleted', await call('khoi', 'DELETE', `/recipients/${qa?.id}`), 409, 'person_busy')
 expect('9.3.1', 'reschedule to a slot that isn’t offered → 409', await call('khoi', 'POST', `/orders/${b}/reschedule`, { slotId: 'slot-2099-01-01-0900' }), 409, 'slot_unavailable')
 const slots = (await call('khoi', 'GET', `/orders/${b}/slots`)).body
-expect('9.3.1', 'reschedule (failed → scheduled)', await call('khoi', 'POST', `/orders/${b}/reschedule`, { slotId: slots[slots.length - 1].slotId }), 200)
+expect('9.3.1', 'reschedule (failed → scheduled)', await call('khoi', 'POST', `/orders/${b}/reschedule`, { slotId: slots?.at?.(-1)?.slotId ?? 'none' }), 200)
 expect('9.3.1', 'user refund only from failed → 409 now', await call('khoi', 'POST', `/orders/${b}/refund`), 409, 'bad_status')
 await act(b, 'out')
 expect('9.4.9', 'delivered', await act(b, 'delivered', { note: 'Đã nhận' }), 200)
@@ -389,7 +404,4 @@ section('§9.3.2 group funds, D14–D15')
   if (notMissed) expect('F3', 'deadline action on a fund that hasn’t missed → 409', await call('lan', 'POST', `/funds/${notMissed.id}/deadline-action`, { action: 'refund' }), 409, 'not_missed')
 }
 
-fs.writeFileSync('/tmp/test-api-created.json', JSON.stringify(created))
-fs.writeFileSync('/tmp/test-api-results.json', JSON.stringify(results, null, 1))
-console.log(`\n${results.length - failed}/${results.length} checks passed`)
-process.exit(failed ? 1 : 0)
+finish()

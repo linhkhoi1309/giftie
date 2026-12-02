@@ -40,6 +40,16 @@ cleanup() {
       aws dynamodb delete-item --table-name "$TABLE_NAME" --key "{\"pk\":{\"S\":\"$pk\"},\"sk\":{\"S\":\"$sk\"}}" && echo "  deleted $sk"
     done
   fi
+  # Any test shop left by an earlier run that stopped halfway: its shop record, products and offers (ids start qa-shop-)
+  for sk in $(aws dynamodb query --table-name "$TABLE_NAME" --key-condition-expression 'pk = :p AND begins_with(sk, :s)' \
+      --expression-attribute-values '{":p":{"S":"PARTNERS"},":s":{"S":"PARTNER#qa-shop-"}}' --query 'Items[].sk.S' --output text); do
+    aws dynamodb delete-item --table-name "$TABLE_NAME" --key "{\"pk\":{\"S\":\"PARTNERS\"},\"sk\":{\"S\":\"$sk\"}}" && echo "  deleted $sk"
+  done
+  for sk in $(aws dynamodb query --table-name "$TABLE_NAME" --key-condition-expression 'pk = :p' \
+      --filter-expression 'begins_with(partnerId, :q)' \
+      --expression-attribute-values '{":p":{"S":"CATALOG"},":q":{"S":"qa-shop-"}}' --query 'Items[].sk.S' --output text); do
+    aws dynamodb delete-item --table-name "$TABLE_NAME" --key "{\"pk\":{\"S\":\"CATALOG\"},\"sk\":{\"S\":\"$sk\"}}" && echo "  deleted $sk"
+  done
   # members by user id too, in case the run stopped before writing the list
   for m in hung khoi; do
     aws dynamodb delete-item --table-name "$TABLE_NAME" --key "{\"pk\":{\"S\":\"PARTNERS\"},\"sk\":{\"S\":\"MEMBER#$m\"}}" >/dev/null 2>&1 || true
