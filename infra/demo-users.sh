@@ -1,6 +1,6 @@
 #!/bin/bash
-# Creates the demo accounts with the shared password from src/shared/demo-accounts.json: the users (khoi, lan, hung),
-# the shop partners (hoamoclan) and the admins (admin, also put in the Cognito group "admin").
+# Creates the demo accounts with the shared password from src/shared/demo-accounts.json: the users (khoi, lan, hung,
+# user@giftie.demo), the shop partner (shop@giftie.demo) and the admin (admin@giftie.demo, in the Cognito group "admin").
 # Idempotent: existing users get their name and password reset. Run after infra/setup.sh:
 #   source infra/node22.sh && bash infra/demo-users.sh
 set -euo pipefail

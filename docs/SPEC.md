@@ -40,7 +40,7 @@ Giftie is an agentic gifting assistant in a MoMo-style e-wallet. The user says w
 | Role (door) | Username | What it shows |
 |---|---|---|
 | User (`/login`) | `user@giftie.demo` | A copy of Khôi's story under its own id (`storyOf: khoi`): assistant, Shop tab, wallet, people, groups; demo PIN; reset nightly. (`khoi`, `lan`, `hung` still exist for the evals and the team) |
-| Shop partner (`/partner/login`) | `shop@giftie.demo` | An owner of Hoa Mộc Lan, a manual shop (with `hoamoclan`): the partner portal at `/partner` (order queue, products, vouchers, delivery, payouts, staff) |
+| Shop partner (`/partner/login`) | `shop@giftie.demo` | The owner of Hoa Mộc Lan, a manual shop: the partner portal at `/partner` (order queue, products, vouchers, delivery, payouts, staff) |
 | Admin (`/admin/login`) | `admin@giftie.demo` | In the Cognito group `admin`: the dashboard at `/admin` (overview, shops, review, accounts, Giftie vouchers, disputes, audit log) |
 
 The `.demo` addresses don't exist: they're only login names (sign-in takes an email or a username), so "forgot password" can't reach them; `infra/demo-users.sh` resets the password instead.
@@ -415,7 +415,7 @@ Removed permanently at the product owner's request: the `/check-link` page, the 
 - **Order states** add `failed` (the shop couldn't deliver: the user picks a new slot or a refund) and `refunded`. A manual shop's paid order waits at `paid` until accepted; the `accept_deadline` job refunds it if nobody accepts in time.
 - **Payouts:** a delivered order credits the shop's wallet with its share, held for 7 days (`PAYOUT_HOLD_DAYS`) so a refund after delivery comes out of money the shop still has; the owner withdraws only what is released (§9.4.11).
 - **Admin:** invites shops, sets commission, suspends shops, disables accounts, reviews products and vouchers, runs Giftie vouchers, refunds failed or delivered orders; everything lands in the audit log.
-- **Demo:** `hoamoclan` is the owner of Hoa Mộc Lan (manual shop). Limits: PARTNERS.md "Limits of this build".
+- **Demo:** `shop@giftie.demo` is the owner of Hoa Mộc Lan (manual shop). Limits: PARTNERS.md "Limits of this build".
 
 ### 5.24 Shop tab (buy without the assistant) ✅
 - **Where:** Home → quick action "🛍️ Cửa hàng" → `/shop`: search over every product (accent-insensitive), category chips, the deals the user can use now (their vouchers, shop offers and Giftie offers), and the partner shops with what they sell, where they deliver and their deals. `/shop/:id` is one shop; tapping a product opens the buy sheet.

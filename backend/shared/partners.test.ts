@@ -185,9 +185,8 @@ describe('seed shops', () => {
     expect(partners.length).toBe(new Set(catalog.map((p) => p.merchant)).size)
     expect(catalog.every((p) => partners.some((s) => s.id === p.partnerId))).toBe(true)
     const hoa = partners.find((p) => p.id === 'hoa-moc-lan')!
-    expect(hoa).toMatchObject({ autoFulfil: false, printsCards: true, status: 'active' })
+    expect(hoa).toMatchObject({ autoFulfil: false, printsCards: true, status: 'active', ownerEmail: 'shop@giftie.demo' })
     expect(members).toEqual([
-      expect.objectContaining({ userId: 'hoamoclan', partnerId: 'hoa-moc-lan', role: 'owner' }),
       expect.objectContaining({ userId: 'shop@giftie.demo', partnerId: 'hoa-moc-lan', role: 'owner' }), // the judge login
     ])
     expect(partners.every((p) => !p.delivery.areas.includes('DN'))).toBe(true) // Đà Nẵng: e-gifts only

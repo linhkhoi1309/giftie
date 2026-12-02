@@ -161,7 +161,7 @@ export default function LoginPage({ portal = 'user' }: { portal?: Portal }) {
 
         {(mode === 'signIn' || mode === 'signUp' || mode === 'forgot' || (mode === 'confirm' && !email)) &&
           field(
-            // Signing in also takes a username: the demo and judge accounts (khoi, hoamoclan, admin) aren't emails
+            // Signing in also takes a username: the demo accounts (khoi, lan, hung) aren't emails
             mode === 'signIn' ? t('login.emailOrUsername') : t('login.email'),
             <input
               type={mode === 'signIn' ? 'text' : 'email'}
