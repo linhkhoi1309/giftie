@@ -5,7 +5,7 @@ import {
   type SelectHTMLAttributes,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { AccountMenu } from "./AccountMenu";
 
 // Building blocks of the desktop web pages (the admin dashboard and the shop partner portal): a sticky header
 // with tabs, cards, bars, table cells and form fields. The phone app keeps its own components.
@@ -17,8 +17,7 @@ export function WebHeader({
   tabs,
   tab,
   onTab,
-  backTo = "/settings",
-  backLabel,
+  portal,
 }: {
   title: string;
   subtitle?: ReactNode;
@@ -26,8 +25,7 @@ export function WebHeader({
   tabs?: { id: string; label: string; badge?: number }[];
   tab?: string;
   onTab?: (id: string) => void;
-  backTo?: string;
-  backLabel: string;
+  portal: "partner" | "admin";
 }) {
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
@@ -42,12 +40,7 @@ export function WebHeader({
           )}
         </div>
         {actions}
-        <Link
-          to={backTo}
-          className="shrink-0 rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white"
-        >
-          {backLabel}
-        </Link>
+        <AccountMenu portal={portal} />
       </div>
       {tabs && (
         <nav

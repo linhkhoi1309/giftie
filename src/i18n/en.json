@@ -1230,5 +1230,11 @@
     "owner": "The shop owner can't be removed.",
     "self": "You can't disable your own account.",
     "shop_exists": "A shop with this name exists."
+  },
+  "account": {
+    "menu": "Account",
+    "language": "Language",
+    "signOut": "Sign out",
+    "roleAdmin": "Giftie admin"
   }
 }

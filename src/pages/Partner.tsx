@@ -67,7 +67,7 @@ export default function PartnerPage() {
       tabs={o ? tabs : undefined}
       tab={tab}
       onTab={(id) => setTab(id as Tab)}
-      backLabel={t('admin.backToApp')}
+      portal="partner"
     />
   )
   if (me.isPending || (isShop && overview.isPending))

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { AccountMenu } from '../components/web/AccountMenu'
 import { OrderStatusChip } from '../components/orders/OrderStatusChip'
 import { ErrorState, SkeletonList } from '../components/shell/States'
 import { formatRelative, formatVnd, formatVndShort } from '../lib/format'
@@ -97,9 +97,7 @@ export default function AdminPage() {
         >
           📈 CloudWatch ↗
         </a>
-        <Link to="/settings" className="rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white">
-          {t('admin.backToApp')}
-        </Link>
+        <AccountMenu portal="admin" />
       </div>
       {admin && (
         <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-6" role="tablist">

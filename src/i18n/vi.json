@@ -1230,5 +1230,11 @@
     "owner": "Không thể xoá chủ cửa hàng.",
     "self": "Bạn không thể tự khoá tài khoản của mình.",
     "shop_exists": "Đã có cửa hàng trùng tên."
+  },
+  "account": {
+    "menu": "Tài khoản",
+    "language": "Ngôn ngữ",
+    "signOut": "Đăng xuất",
+    "roleAdmin": "Quản trị viên Giftie"
   }
 }
