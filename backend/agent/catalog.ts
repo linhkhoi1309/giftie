@@ -20,13 +20,13 @@ export const CATEGORIES: ProductCategory[] = [
 ]
 
 let cache: { at: number; products: Product[] } | undefined
-const CACHE_MS = 5 * 60_000
+const CACHE_MS = 60_000
 
 // Every product as stored (any status), for the partner portal and the admin review queue
 export const loadAllProducts = () => queryModel<Product>(pk.catalog, 'PRODUCT')
 
 // What users and the agent can buy: active products of active shops, delivered where the shop delivers
-// (docs/PARTNERS.md). Products are cached 5 minutes, shops 1 minute.
+// (docs/PARTNERS.md). Products and shops are cached 1 minute, so a product an admin approves (or a shop suspended) reaches users within a minute.
 export async function loadCatalog(): Promise<Product[]> {
   if (!cache || Date.now() - cache.at > CACHE_MS) cache = { at: Date.now(), products: await loadAllProducts() }
   return visibleProducts(cache.products, await loadPartners())

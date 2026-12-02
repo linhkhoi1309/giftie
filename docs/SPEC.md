@@ -1,6 +1,6 @@
 # Giftie — Functional Specification
 
-What the app does, feature by feature, as built at `e0870ce` (1/12/2026). DESIGN.md has the screen layouts and visual style, and PLAN.md has the schedule and decisions. This document gives the behaviour, rules and limits each feature must keep. When code and this spec disagree, fix one of them; don't let them drift.
+What the app does, feature by feature, as built at `2225cae` (2/12/2026). DESIGN.md has the screen layouts and visual style, PLAN.md the schedule and decisions, PARTNERS.md the shop partner design, and TESTING.md how each rule here is tested. This document gives the behaviour, rules and limits each feature must keep; §9 restates them as exact, testable rules (input domains, state machines, decision tables, permissions, error codes). When code and this spec disagree, fix one of them; don't let them drift.
 
 Status: ✅ built and live · 🧪 built with simulated parts · ⛔ not built (listed so nobody assumes it exists).
 
@@ -21,6 +21,8 @@ Giftie is an agentic gifting assistant in a MoMo-style e-wallet. The user says w
 | Recipient | The person a card or gift is for; gets the gift email (§5.21) and opens the e-card link | No, uses a public page |
 | Organizer | A user who starts a group fund and pre-approves its purchase | Yes |
 | HR / company account | A user with employees (Lan) who sends bulk e-gifts | Yes |
+| Shop owner / staff | Works for a partner shop: accepts and delivers its orders, runs its products and vouchers (§5.23). Owner only: delivery settings, staff, withdrawals | Yes (member record) |
+| Admin | Giftie operations: shops, accounts, reviews, Giftie vouchers, disputes and refunds, audit log (§5.22) | Yes (Cognito group `admin`) |
 
 ### 1.2 Demo accounts (seed)
 
@@ -178,7 +180,7 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
 - A greeting plus "Ask Giftie" input, which opens the chat with the text.
 - **Upcoming occasions:** the user's own and shared gifting days, soonest first, each with days left and "Plan gift" (deep link).
 - **Monthly budget widget:** forecast vs the monthly gift budget (§5.14).
-- **Quick actions:** card only, group gift, and "🏢 Quà nhân viên" for company accounts.
+- **Quick actions:** card only, group gift, "🛍️ Cửa hàng" (the Shop tab, §5.24), and "🏢 Quà nhân viên" for company accounts.
 - **Recent orders** with status chips.
 
 ### 5.3 Gift recommendation ✅
@@ -192,7 +194,7 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
   - Elsewhere (e.g. Đà Nẵng) only e-gifts qualify. E-gift cards (category `egift`) then count for any category asked for.
   - A category guess that leaves nothing is dropped.
 - **Gift cards:** name, merchant, price, image or category art, a one-line reason tied to the person, an e-gift badge. Quick replies such as "Rẻ hơn".
-- **Catalog:** 81 seed products across 10 categories (flowers, cakes, tea_coffee, plants, cosmetics, gadgets, experiences, egift, fashion, toys) from made-up merchants. Includes one prompt-injection product for testing S1. 🧪
+- **Catalog:** 126 seed products across 10 categories (flowers, cakes, tea_coffee, plants, cosmetics, gadgets, experiences, egift, fashion, toys) from 40 made-up partner shops. Only `active` products of `active` shops are searchable (§5.23). Includes one prompt-injection product for testing S1. 🧪
 
 ### 5.4 Vouchers and pricing ✅
 - **Combination rules:** at most one store voucher (percent or fixed) plus one shipping voucher (`free_ship`). A non-stackable voucher is used alone.
@@ -200,7 +202,7 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
 - **Choosing:** every valid combination is tried and the lowest total wins; on a tie, fewer vouchers win.
 - **Shipping:** 20,000₫ base for a physical item. The evening slot adds 15,000₫, which vouchers don't cover.
 - **Price card:** lines for subtotal, each discount, shipping and slot fee, plus total and amount saved. Recomputed server-side at payment (M2).
-- **Wallet → Vouchers tab:** lists the user's vouchers with expiry ("expiring soon" uses the shifted date). 15 voucher types in the seed.
+- **Wallet → Vouchers tab:** every voucher the user can see, with its state (§5.25). "Expiring soon" (≤ 3 days) uses the shifted date. 15 personal voucher types in the seed, plus the shared offers HOA10 (shop), GIFTIEXMAS (Giftie) and GIFTIE50 (Giftie, code only).
 - **Top-up (demo):** Wallet → "➕ Nạp tiền": pick 100k–2M (or any amount in steps of 10.000₫), confirm with the PIN, and the demo wallet is credited with a `topup` ledger entry (`POST /wallet/topup`). Capped at 2.000.000₫ a time and a 20.000.000₫ balance. A real MoMo sandbox top-up is not built (§8).
 
 ### 5.5 Delivery 🧪
@@ -247,15 +249,12 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
   - E-gift: `paid → delivered` ("E-gift code sent").
   - Transfer: `paid → delivered` ("Money and card sent").
   - The gift email goes to the recipient (§5.21).
-- **Cancel:** only a pending order can be cancelled (`POST /orders/:id/cancel`). Refunds after payment ⛔ aren't offered.
+- **Cancel:** only a pending order can be cancelled (`POST /orders/:id/cancel`, 409 `not_pending` otherwise).
+- **Refunds after payment** (§5.23, §9.4.6): a shop rejecting, or not accepting in time, refunds in full automatically; a failed delivery lets the user take a refund; a shop can refund a delivered order (all or part); an admin can refund a failed or delivered order (all or part) and choose who pays. Each refund credits the wallet (`refund` ledger entry) in one transaction with the order's refund total.
 
 ### 5.8 Orders ✅
 - **Types:** `gift`, `transfer`, `group`. Bulk employee orders are a `gift` with `employeeIds`.
-- **State machine:**
-  - `pending_approval → paid | cancelled`
-  - `paid → scheduled | delivered`
-  - `scheduled → out_for_delivery → delivered`
-  - Any other transition is refused. Every change is kept in `statusHistory`.
+- **State machine:** the full table is §9.3.1 (`NEXT_STATUS` in `backend/shared/orders.ts`). Any other transition is refused, and every change is kept in `statusHistory`.
 - **Order detail** (`/orders/:id`): status timeline, delivery slot and address, price breakdown, card with "Edit card" until delivery, and a link to the public card.
 - **Wallet → Orders tab:** every order, newest first, with title, icon and status chip.
 
@@ -354,6 +353,7 @@ Removed permanently at the product owner's request: the `/check-link` page, the 
 ### 5.17 Wallet ✅
 - **Header:** demo balance and a monthly spend bar against the monthly cap.
 - **Tabs:** Orders, Ledger (every movement with `balanceAfter`) and Vouchers. The tab is kept in the URL (`?tab=`).
+- **Top-up (demo)** ✅: "➕ Nạp tiền" under the balance (§5.4, rules §9.4.8).
 - **MoMo sandbox top-up** ⛔ isn't built. The `/momo/ipn` path is reserved as public, but no route handles it.
 
 ### 5.18 Settings ✅
@@ -437,23 +437,25 @@ Shapes are in `src/shared/contracts.ts` (the API types, shared by web and backen
 | Job | kind (`delivery_step`, `fund_deadline`, `reminder`), runAt (shifted clock), attempts ≤ 3 |
 
 ### 6.2 REST API (`VITE_API_URL`)
-Every route needs a Cognito token except `/health`, `/public/*` and `/momo/ipn`. Input is validated (`validate.ts`); errors are `{code, message}` with HTTP 400 / 401 / 403 / 404 / 409.
+Every route needs a Cognito token except `/health`, `/public/*` and `/momo/ipn`. Input is validated (`validate.ts`); errors are `{error, message}` with HTTP 400 / 401 / 403 / 404 / 409 / 422 / 429 / 503 (catalogue in §9.7). A disabled account gets 403 `account_disabled` on every route.
 
 | Area | Routes |
 |---|---|
 | Profile | `GET /me` (opens a new account; includes `pinSet`), `PATCH /me` (name, language, caps with PIN when raising, budget, onboarded), `POST /me/pin` (create, or change with `currentPin`) |
-| Wallet | `GET /ledger`, `GET /vouchers` |
+| Wallet | `GET /ledger`, `POST /wallet/topup` (PIN), `GET /vouchers`, `POST /vouchers/redeem` |
 | People | `GET/POST /recipients`, `GET/PATCH/DELETE /recipients/:id`, `DELETE /recipients/:id/memories/:memoryId` |
 | Occasions | `GET/POST /occasions`, `DELETE /occasions/:id` |
 | Insight | `GET /insights/budget` |
-| Orders | `GET /orders`, `GET /orders/:id`, `POST /orders/:id/approve` (PIN), `POST /orders/:id/cancel` |
+| Orders | `GET /orders`, `GET /orders/:id`, `POST /orders/:id/approve` (PIN), `POST /orders/:id/cancel`; after a failed delivery `GET /orders/:id/slots`, `POST /orders/:id/reschedule`, `POST /orders/:id/refund` |
 | Cards | `POST /cards/compose`, `PATCH /cards/:id`, `GET /public/cards/:slug` |
 | Inbox | `GET /notifications`, `POST /notifications/:id/read` |
 | Chats | `GET /conversations`, `GET /conversations/:id` |
 | Funds | `GET /funds`, `GET /funds/:id`, `POST /funds/:id/approve` (PIN), `/remind`, `/simulate`, `/expire`, `/deadline-action`; public `GET /public/funds/:slug`, `POST /public/funds/:slug/contribute` |
 | Team | `GET /team/employees` |
 | Demo | `POST /demo/time`, `POST /demo/reset` |
-| Admin | `GET /admin/overview` (admin group only) |
+| Shop tab | `GET /shop`, `GET /shop/:id`, `POST /shop/quote`, `POST /shop/checkout` |
+| Shop portal (members) | `GET /partner/me`, `GET/POST /partner/products`, `PATCH /partner/products/:id`, `GET/POST /partner/vouchers`, `PATCH /partner/vouchers/:id`, `GET /partner/redemptions`, `GET /partner/orders`, `POST /partner/orders/:owner/:id/:action`, `GET/PUT /partner/settings`, `GET /partner/payouts`, `POST /partner/payouts/withdraw`, `GET/POST /partner/members`, `DELETE /partner/members/:userId` |
+| Admin (group `admin`) | `GET /admin/overview`, `GET/POST /admin/partners`, `PATCH /admin/partners/:id`, `POST /admin/accounts/:userId/disable` and `/enable`, `GET /admin/review`, `POST /admin/review/:kind/:id/approve` and `/reject`, `GET/POST /admin/vouchers`, `PATCH /admin/vouchers/:id`, `GET /admin/disputes`, `POST /admin/refunds`, `GET /admin/audit` |
 
 The agent is a separate URL (`VITE_AGENT_URL`, §4.1).
 
@@ -462,6 +464,7 @@ The agent is a separate URL (`VITE_AGENT_URL`, §4.1).
   - `delivery_step`: moves a parcel along (§5.5).
   - `fund_deadline`: marks a fund `deadline_missed` and asks the organizer, or retries a failed auto-buy. An extended deadline just moves the job.
   - `reminder`: writes the inbox item and re-arms a yearly occasion. It re-reads the occasion, so an edited or deleted one is respected.
+  - `accept_deadline`: a manual shop's paid order still at `paid` when the deadline passes is refunded in full ("<shop> chưa xác nhận đơn kịp thời").
 - **Nightly reset:** in the 03:00 hour VN (§5.19).
 
 ---
@@ -475,18 +478,18 @@ The agent is a separate URL (`VITE_AGENT_URL`, §4.1).
 | Consistency | Money writes are transactional with optimistic locks; status writes are conditional; jobs are idempotent. `infra/check-money.sh` verifies after smoke tests and before judging that the ledger chain, the debits for paid orders, fund collected = contributions paid, and refunds ≤ paid all hold |
 | Capacity | The account allows at most 10 concurrent Lambdas, so about 10 simultaneous chats. Rate limit 40 turns per user per hour. Load test at 8 concurrent chats (B4.13) still to do |
 | Latency | Steps and blocks stream as they happen; a turn stops starting model calls after 60 s; prompt caching on |
-| Quality | 261 unit tests (`npx vitest run` from the repo root). 27 end-to-end agent evals on real Nova (`infra/run-evals.sh`, `evals/cases.json`), required before every agent deploy. Smoke scripts for funds and the agent |
+| Quality | Unit tests (`npx vitest run` from the repo root), including the decision tables and state machines of §9. 28 end-to-end agent evals on real Nova (`infra/run-evals.sh`, `evals/cases.json`), required before every agent deploy. Live API tests against the deployed API (`infra/test-api.sh`, §9 rule by rule). Smoke scripts for funds and the agent. Test design and results: TESTING.md |
 | Accessibility / i18n | vi and en everywhere, including the agent's replies; mobile-first with clear states |
 
 ---
 
 ## 8. Out of scope and known limitations
 
-- **Next: shop partners and admin management** (design only, `docs/PARTNERS.md`): shop partners run their own products, vouchers and deliveries through a partner portal; admins invite and suspend shops, disable users and review shop content.
 - **Simulated:** wallet and ledger, courier and tracking, merchants and catalog, group contributors (no real wallet), employees.
 - **Not built:**
-  - MoMo sandbox top-up
-  - refunds after payment
+  - MoMo sandbox top-up (a demo top-up exists, §5.17)
+  - a payout holding period for shops (a shop can withdraw right after delivery; a later refund can take its balance below zero)
+  - customer-initiated disputes for delivered orders (an admin refunds on request), proof-of-delivery photos, push or email notifications to shops
   - phone verification, MoMo identity linking, social sign-in, MFA, deleting an account
   - gift email for group-fund purchases and bulk employee orders
   - real e-gift code delivery
@@ -495,3 +498,256 @@ The agent is a separate URL (`VITE_AGENT_URL`, §4.1).
 - **Agent:** probabilistic. Nudges and server checks cover the known failure patterns, but new conversation shapes can still go off-script; money safety never depends on the model (M1–M4).
 - **Operations:** manual deploys from CloudShell, a single sandbox account and environment. Monitoring (`infra/monitoring.sh`): CloudWatch dashboard `giftie`, 14 alarms, metrics from the app's log lines, 30-day log retention; the alarms don't notify anyone yet, and there is no uptime check or tracing.
 - **Before a real launch:** a real payment provider and merchant integration, real identity (MoMo account linking), monitoring and alerting, a load-tested capacity plan above the 10-Lambda limit, staging + CI deploys, backups, and a privacy and payments compliance review.
+
+---
+
+## 9. Testable rules
+
+The same behaviour as §1–§8, restated as exact rules a test can check. Each rule has an id (used by TESTING.md and the tests). Amounts are VND integers; "₫" is omitted. Dates are `YYYY-MM-DD` on the user's shifted clock (T1) unless an instant is meant. A rule that says "400" means HTTP 400 with `{error: "bad_request"}` unless another code is named.
+
+### 9.1 Roles and permissions
+
+| Action | Anonymous | User | Shop staff | Shop owner | Admin |
+|---|---|---|---|---|---|
+| `/health`, `/public/*` (card page, fund page, contribute) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Any other route | 401 | ✅ (own data only) | ✅ | ✅ | ✅ |
+| `/partner/*` reads, order actions, products, vouchers | 401 | 403 `forbidden` | ✅ | ✅ | 403 unless also a member |
+| `PUT /partner/settings`, staff add/remove, withdraw | 401 | 403 | 403 `owner_only` | ✅ | 403 unless also the owner |
+| `/admin/*` | 401 | 403 `forbidden` | 403 | 403 | ✅ |
+
+- **P1** A user only ever reads or changes their own partition: another user's order id gives 404, never their data.
+- **P2** A disabled account (admin "Disable") gets 403 `account_disabled` on every API route and an `account_disabled` stream error from the agent. Admins are never blocked. An admin can't disable themselves (409 `self`).
+- **P3** A suspended shop's members can still read (`/partner/me`, orders, products, vouchers, payouts) and act on existing orders, but writes that create or change products, vouchers, settings or staff give 403 `shop_suspended`. Its products and offers disappear for users within a minute (cache).
+- **P4** An invited shop becomes `active` the first time a member opens the portal.
+- **P5** Owner can't be removed from staff (409 `owner`); adding someone who works for another shop gives 409 `member_elsewhere`.
+
+### 9.2 Input domains (boundary values)
+
+Strings are trimmed; an empty or whitespace-only required string is 400; a string longer than its max is 400. Integers must be whole JSON numbers (not strings, not decimals). Unknown fields are ignored. Dates must be real calendar dates (`2026-02-30` is 400).
+
+| Id | Route · field | Valid | Invalid → result |
+|---|---|---|---|
+| D1 | PIN (`/me/pin`, approve, top-up, raise cap) | exactly 6 digits | 5 or 7 digits, letters → 400 `invalid_pin` (set) or 403 `wrong_pin` (check) |
+| D2 | `POST /me/pin` new PIN | not trivial | one repeated digit (`111111`), a run up or down (`123456`, `987654`) → 400 `weak_pin` |
+| D3 | `PATCH /me` name | 1–40 chars | 41 → 400 |
+| D4 | `PATCH /me` txnCap / monthlyCap / monthlyGiftBudget | 0–50,000,000 / 0–200,000,000 / 0–200,000,000 | −1, above max, 1.5, "100" → 400 |
+| D5 | `POST /recipients` name / relationship / kinshipTerm | 1–60 / 1–40 / 1–20 (kinship may be omitted: a default is derived) | empty, over max → 400 |
+| D6 | recipient birthday | a real past or present date | `2026-02-30`, `30/11/2026` → 400 |
+| D7 | recipient email | valid address ≤ 120, stored lower-case | `a@b`, `x` → 400 `invalid_email` |
+| D8 | recipient interests | ≤ 20 items, each 1–60 | 21 items → 400 |
+| D9 | `POST /occasions` title / type / reminderDaysBefore | 1–80 / one of 9 types / 0–60 (default 7) | 61, −1, unknown type → 400 |
+| D10 | `POST /cards/compose` draft | ≤ 1000; required for `polish` and `refine` | polish without draft → 400 |
+| D11 | `PATCH /cards/:id` message | 1–1000 | 1001 → 400; card of a delivered/refunded/cancelled order → 409 `card_locked` |
+| D12 | `POST /wallet/topup` amount | 10,000–2,000,000 in steps of 10,000; balance after ≤ 20,000,000 | 9,999 / 2,000,001 → 400; 15,000 → 400 `bad_amount`; over the balance cap → 409 `balance_cap` |
+| D13 | `POST /vouchers/redeem` code | 1–20 chars, case-insensitive | 21 chars → 400 |
+| D14 | `POST /public/funds/:slug/contribute` name / amount / wish | 1–40 / 10,000–10,000,000 / ≤ 200 | 9,999 → 400; organizer's name → 409 `name_taken` |
+| D15 | `POST /funds/:id/approve` approvedMaxPrice | 10,000–50,000,000 | outside → 400 |
+| D16 | `POST /shop/quote`, `/shop/checkout` items | 1–5 lines, quantity 1–3 (default 1) | 0 lines → 404 `unknown_product`; quantity 4 → 400 |
+| D17 | shop checkout card message | ≤ 1000 | 1001 → 400 |
+| D18 | partner product name / description / price / stock / tags | 1–80 / 1–600 / 10,000–50,000,000 / 0–100,000 or none / ≤ 10 × 1–40 | price 9,999 → 400; area outside the shop's areas → 400 `bad_area` |
+| D19 | offer (shop or Giftie) code | 3–20 letters or digits, upper-cased, unique | `AB`, `HOA-10` → 400 `bad_code`; existing code → 409 `code_taken` |
+| D20 | offer value / maxDiscount / minSpend | 1–5,000,000 (percent 1–90) / 1,000–5,000,000 / 0–50,000,000 | percent 91 → 400 `bad_value` |
+| D21 | offer budget / usageCap / perUserLimit | 10,000–1,000,000,000 / 1–1,000,000 / 1–100 | outside → 400; a code-only offer without a per-user limit gets 1 |
+| D22 | partner settings windows / fee / leadDays / capacity | ≤ 6 windows `HH:MM`, from < to / 0–500,000 / 1–14 / 1–500 | `10:00`–`09:00` → 400 `bad_window` |
+| D23 | refund amount (shop, admin) | 1,000 – what's left to refund | more than left → capped to what's left; 0 left → 409 `not_refundable` |
+| D24 | shop/admin reasons | failed, reject, refund: 1–200 (refund reason required); review reject 1–300 | empty refund reason → 400 `reason_required` |
+| D25 | agent message | 1–2000 chars | 2001 → 400 |
+| D26 | admin new shop name / ownerEmail / commissionPct | 1–60 / email or username 3–40 / 0–50 | existing slug → 409 `shop_exists` |
+
+### 9.3 State machines
+
+#### 9.3.1 Order status (`NEXT_STATUS`)
+
+| From \ To | paid | cancelled | scheduled | out_for_delivery | delivered | failed | refunded |
+|---|---|---|---|---|---|---|---|
+| pending_approval | ✅ PIN | ✅ cancel | | | | | |
+| paid | | | ✅ pay (courier) / accept (shop) | | ✅ e-gift, transfer | | ✅ reject, accept timeout, refund |
+| scheduled | | | | ✅ worker / shop "out" | ✅ shop | ✅ shop | ✅ refund |
+| out_for_delivery | | | | | ✅ worker / shop | ✅ shop | ✅ refund |
+| failed | | | ✅ user reschedule | | | | ✅ refund |
+| delivered | | | | | | | ✅ refund (full) |
+| refunded, cancelled | final | | | | | | |
+
+- **O1** Every transition not in the table is refused: 409 `bad_status` (shop actions) or `not_pending` (approve, cancel).
+- **O2** A partial refund keeps the status; the order becomes `refunded` when `refundedAmount = total`.
+- **O3** Paying a parcel of a manual shop leaves it at `paid` with `acceptBy` = min(now + 30 min, slot start − 2 h), at least now + 5 min; the `accept_deadline` job refunds it if still `paid` then.
+- **O4** `statusHistory` gets one entry per transition, in order, with a note for failures and refunds.
+- **O5** The order page's timeline follows the current delivery attempt (steps after the last failure) and lists every failure with its reason.
+
+#### 9.3.2 Group fund status
+
+`collecting → reached → ordered`; `collecting → deadline_missed → extended (→ collecting rules again) | downgraded | refunded`.
+- **F1** Contributions are accepted only in `collecting` or `extended`, and only once the organizer has pre-approved (409 `not_approved`).
+- **F2** Reaching the target moves to `reached` and auto-buys once (conditional write).
+- **F3** `deadline-action` only from `deadline_missed` (409 `not_missed`); two concurrent choices → one wins.
+
+#### 9.3.3 Product and offer review
+
+`draft → pending → active ↔ paused`, `pending → rejected → pending` (submit). Editing a live product's content keeps it live and puts the change in `pending` until approved or rejected; editing a live offer's terms sends the offer back to `pending`. Invalid actions → 409 `bad_status`.
+
+#### 9.3.4 Shop status
+`invited → active` (first portal visit) `↔ suspended` (admin, with a reason in the UI).
+
+#### 9.3.5 PIN guard
+`ok → (wrong PIN ×5 in a row) → locked 5 min → ok`. A right PIN resets the count. While locked every PIN check is 429 `pin_locked`, even with the right PIN.
+
+#### 9.3.6 Voucher state for one user (`voucherState`)
+See §9.4.3.
+
+### 9.4 Decision tables
+
+#### 9.4.1 Payment approval (`POST /orders/:id/approve`), checked in this order
+
+| # | Condition | Result |
+|---|---|---|
+| 1 | PIN locked | 429 `pin_locked` |
+| 2 | no PIN set and not a demo account | 403 `pin_not_set` |
+| 3 | wrong PIN | 403 `wrong_pin` (5th → locked) |
+| 4 | order missing | 404 |
+| 5 | shop not active | 409 `shop_unavailable` |
+| 6 | status ≠ pending_approval | 409 `not_pending` |
+| 7 | group order | 400 `unsupported_order` |
+| 8 | total > txnCap | 409 `over_txn_cap` |
+| 9 | monthSpent + total > monthlyCap | 409 `over_monthly_cap` |
+| 10 | total > wallet | 409 `insufficient_funds` |
+| 11 | price, vouchers or slot changed | 409 `price_changed` / `slot_unavailable` |
+| 12 | stock gone | 409 `out_of_stock` |
+| — | otherwise | 200: debit, ledger, status (§9.3.1), stock −qty, offer use counted, inbox item, delivery or accept job |
+
+`monthSpent` = this month's (shifted) gift payments, transfers, contributions and auto-buys minus this month's refunds, never below 0. Equal to a cap is allowed (`>` refuses).
+
+#### 9.4.2 Voucher combination (`optimizeVouchers`)
+
+| Voucher | Applies when | Value |
+|---|---|---|
+| percent | not expired; scope matches ≥ 1 item; matching items ≥ minSpend; not groupOnly (unless a group order) | floor(base × value / 100), ≤ maxDiscount, ≤ base |
+| fixed | same | min(value, base) |
+| free_ship | order has shipping; subtotal ≥ minSpend | min(value, base shipping); never the evening slot fee |
+
+At most one store voucher (percent/fixed) + one free_ship. Two together only if both are `stackable`. The lowest total wins; on a tie, fewer vouchers.
+
+#### 9.4.3 Voucher state (Wallet, Shop deals, pricing)
+
+| Checked in order | State | Shown | Usable |
+|---|---|---|---|
+| an offer in draft, pending or rejected | — | hidden | no |
+| expiresAt < now, or status expired | expired | greyed (only if expired ≤ 30 days ago) | no |
+| this user's uses ≥ perUserLimit | used | greyed | no |
+| paused, or its shop isn't active | paused | greyed | no |
+| startsAt > now | upcoming | greyed | no |
+| usedCount ≥ usageCap, or discountGiven ≥ budget | soldOut | greyed | no |
+| otherwise | usable | yes | yes |
+
+A use counts while the order isn't `pending_approval`, `cancelled` or `refunded`. A code-only offer is hidden until the user redeems its code. A full refund gives the use back to the offer's count and budget.
+
+#### 9.4.4 Redeeming a code (`POST /vouchers/redeem`)
+
+| Condition (in order) | Result |
+|---|---|
+| no live offer with that code (case-insensitive) | 404 `unknown_code` (or 409 `already_have` if it's one of the user's own vouchers); counts toward 10 wrong codes / hour → then 429 `too_many_tries` |
+| already redeemed by this user | 409 `already_have` |
+| state expired / used / paused / soldOut | 409 `code_expired` / `code_used` / `code_paused` / `code_sold_out` |
+| public offer | 200, `alreadyPublic: true` |
+| code-only offer | 200, `alreadyPublic: false`; now in the Wallet and applied at checkout |
+
+#### 9.4.5 Delivery eligibility (Shop quote and checkout, `request_approval`)
+
+| Product | Destination area | Result |
+|---|---|---|
+| e-gift (no areas) | any | deliverable, no slot, no shipping |
+| parcel | area in the product's and the shop's areas | deliverable, needs a slot from the shop's windows, ≥ leadDays ahead |
+| parcel | area unknown (no city in the address) | refused: "Ghi rõ thành phố" |
+| parcel | area not served | `deliverable: false`; checkout refused |
+| parcel | no address for recipient (or sender when "to me") | refused: "Chưa có địa chỉ giao" |
+| parcel | slot full (capacityPerWindow) | that slot isn't offered; checkout refused "Khung giờ này đã kín" |
+| any | items from two shops | 409 `mixed_shops` |
+
+The area comes from the typed address (`areaFromAddress`: Hà Nội/HN, Hồ Chí Minh/HCM/Sài Gòn/Thủ Đức, Đà Nẵng), else the recipient's saved area, else the sender's address.
+
+#### 9.4.6 Refunds (`refundOrder`, split by `src/lib/refund.ts`)
+
+| Who | Allowed from | Amount | Who pays |
+|---|---|---|---|
+| shop "reject" | paid | full | held money (shop wasn't paid) |
+| accept timeout (worker) | paid | full | held money |
+| user | failed | what's left | held money |
+| shop "refund" | delivered and settled | 1,000 – what's left, reason required | the shop's proportional share, Giftie the rest |
+| admin | paid, scheduled, out_for_delivery, failed, delivered | 1,000 – what's left, reason required | before settlement: held money; after: shop share (default) or Giftie in full |
+
+- **R1** Shop share after settlement = round(shopNet × refundedAfter / total) − already taken from the shop; Giftie pays amount − shop share (below 0 when Giftie's vouchers had paid the shop more than the user did).
+- **R2** The user's credit, the order's `refundedAmount` and `refundedByShop`, the inbox item and the shop's wallet debit commit together, conditional on the status and refund total read; a concurrent refund retries, never double-refunds.
+- **R3** `refundedAmount` never exceeds `total`; `refundedByShop` never exceeds `settled.shopNet`.
+- **R4** Every refund is in the audit log: `order.refund.held | shop | giftie` (admin), `order.refund` (shop or user).
+
+#### 9.4.7 Settlement (`settlement`)
+
+| Voucher funder | Lowers the shop's base? | Who bears it |
+|---|---|---|
+| shop | yes (store voucher) / shipping (free_ship) | shop |
+| giftie (or the user's own voucher) | no | Giftie |
+
+base = subtotal − shop store vouchers; commission = round(base × pct / 100), pct = shop override, else e-gift 8, experiences 15, others 12; shopNet = base − commission + shipping − shop free-ship. Check: shopNet + commission = paid + Giftie-funded discounts.
+
+#### 9.4.8 Top-up (`POST /wallet/topup`)
+
+| Condition (in order) | Result |
+|---|---|
+| amount not an integer in 10,000–2,000,000 | 400 |
+| amount not a multiple of 10,000 | 400 `bad_amount` |
+| PIN locked / wrong | 429 `pin_locked` / 403 `wrong_pin` |
+| balance + amount > 20,000,000 | 409 `balance_cap` |
+| otherwise | 200, balance + amount, one `topup` ledger entry |
+
+#### 9.4.9 Shop order actions (`POST /partner/orders/:owner/:id/:action`)
+
+| Action | From | To | Needs |
+|---|---|---|---|
+| accept | paid | scheduled | — |
+| reject | paid | refunded (full) | optional reason |
+| out | scheduled | out_for_delivery | — |
+| delivered | scheduled, out_for_delivery | delivered (+ settlement) | optional note |
+| failed | scheduled, out_for_delivery | failed | reason (default "Không giao được") |
+| refund | delivered and settled | refunded or same (partial) | reason; amount optional |
+| printed | any of the shop's orders | same, marks `cardPrintedAt` | — |
+
+An order of another shop → 404. Each action writes the audit log and an inbox item for the user where the user should know (accepted, out, delivered, failed, refunded).
+
+#### 9.4.10 Deleting a person (`DELETE /recipients/:id`)
+
+| The person has | Result |
+|---|---|
+| an order `pending_approval`, `paid`, `scheduled`, `out_for_delivery` or `failed` | 409 `person_busy` |
+| a fund `collecting`, `extended`, `reached` or `deadline_missed` | 409 `person_busy` |
+| otherwise | 200; occasions, reminders and memories go; past orders keep the name |
+
+### 9.5 Money invariants (checked by `infra/check-money.sh`, and by the tests after every money step)
+
+- **I1** Ledger chain: each `balanceAfter` = previous + amount; the last equals the wallet balance.
+- **I2** Every paid wallet order (gift, transfer) has exactly one debit equal to its total; no debit points at an unpaid order.
+- **I3** Refund credits per order = `refundedAmount` ≤ total.
+- **I4** A settled order: shopNet + commission = total + Giftie-funded discounts; `refundedByShop` ≤ shopNet; nothing taken from a shop for an order it wasn't paid for.
+- **I5** Funds: collected = paid contributions; a finished fund has its order or refunded everyone; refunds ≤ paid.
+- **I6** The wallet never goes below 0 and never above 20,000,000 through a top-up.
+
+### 9.6 Usability rules
+
+- **U1** Every screen has loading, empty and error states with a retry.
+- **U2** No browser pop-ups (`alert`, `confirm`, `prompt`); risky actions (refund, suspend, disable, reject, delete a person) confirm inline and say what will happen.
+- **U3** Money amounts are shown as `1.234.000₫` everywhere; the amount on a button is the amount that will move.
+- **U4** Error messages say what to do next, in the UI language; a server error code maps to a translated message.
+- **U5** Touch targets ≥ 40 px on mobile; no horizontal scroll at 360 px width.
+- **U6** After an action, the screen shows its result without a manual refresh (queries invalidated).
+- **U7** Vietnamese and English strings exist for every key (no raw keys like `wallet.topUp.title` on screen).
+
+### 9.7 Error codes
+
+| HTTP | Codes |
+|---|---|
+| 400 | `bad_request`, `invalid_pin`, `weak_pin`, `invalid_email`, `invalid_name`, `bad_amount`, `bad_code`, `bad_value`, `bad_date`, `bad_area`, `bad_window`, `reason_required`, `unknown_recipient`, `unknown_products`, `unsupported_order` |
+| 401 | `unauthorized` |
+| 403 | `forbidden`, `wrong_pin`, `pin_not_set`, `account_disabled`, `shop_suspended`, `owner_only` |
+| 404 | `not_found`, `unknown_product`, `unknown_code` |
+| 409 | `not_pending`, `bad_status`, `changed`, `over_txn_cap`, `over_monthly_cap`, `insufficient_funds`, `price_changed`, `slot_unavailable`, `out_of_stock`, `shop_unavailable`, `mixed_shops`, `cannot_order`, `person_busy`, `card_locked`, `name_taken`, `not_collecting`, `not_approved`, `not_missed`, `nothing_affordable`, `not_refundable`, `nothing_to_withdraw`, `code_taken`, `already_have`, `code_expired`, `code_used`, `code_paused`, `code_sold_out`, `balance_cap`, `shop_exists`, `member_elsewhere`, `owner`, `self` |
+| 422 | `card_rejected` |
+| 429 | `pin_locked`, `too_many_tries`, `rate_limited` (agent) |
+| 503 | `writer_busy` |

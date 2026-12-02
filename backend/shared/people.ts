@@ -116,7 +116,8 @@ export async function syncBirthday(userId: string, before: Recipient, after: Rec
 
 // What still needs this person: an order waiting for the PIN or on its way, or a group fund that isn't finished
 export function busyWith(id: string, orders: Order[], funds: GroupFund[]): 'pending_order' | 'open_fund' | undefined {
-  const live: Order['status'][] = ['pending_approval', 'paid', 'scheduled', 'out_for_delivery']
+  // A failed delivery is still in progress: the user picks a new slot or a refund
+  const live: Order['status'][] = ['pending_approval', 'paid', 'scheduled', 'out_for_delivery', 'failed']
   if (orders.some((o) => o.recipientId === id && live.includes(o.status))) return 'pending_order'
   if (funds.some((f) => f.recipientId === id && (isOpen(f) || f.status === 'reached' || f.status === 'deadline_missed')))
     return 'open_fund'

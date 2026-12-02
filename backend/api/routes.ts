@@ -85,11 +85,12 @@ function optEmail(raw: unknown): string | undefined {
   return s
 }
 
-// Opens a self-signed-up user's account on their first call (sign-up saves the name before anything else runs)
+// Demo top-up limits (SPEC §9.4.8)
 export const TOPUP_MIN = 10_000
 export const TOPUP_MAX = 2_000_000
 export const MAX_BALANCE = 20_000_000
 
+// Opens a self-signed-up user's account on their first call (sign-up saves the name before anything else runs)
 async function ensureAccount(userId: string, name?: string) {
   if (!(await repo.findStoredProfile(userId))) await resetUser(userId, new Date(), name)
 }
@@ -356,8 +357,13 @@ export const routes: Routes = {
     }
   },
 
+  // A card can be edited until its gift is delivered (or the order is refunded or cancelled): after that the recipient
+  // may already have opened it (SPEC §9.2 D11)
   'PATCH /cards/:id': async ({ user, params, body }) => {
     const b = v.obj(body)
+    const order = (await repo.listOrders(user.userId)).find((o) => o.cardId === params.id)
+    if (order && ['delivered', 'refunded', 'cancelled'].includes(order.status))
+      throw new HttpError(409, 'card_locked', 'This card can no longer be changed: the gift was delivered or the order closed')
     try {
       const card = await updateItem<repo.StoredCard>(repo.cardKey(user.userId, params.id), {
         message: b.message === undefined ? undefined : v.str(b.message, 'message', 1000),

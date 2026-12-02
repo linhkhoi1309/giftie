@@ -107,7 +107,7 @@ export const shopRoutes: Routes = {
     const physical = cart.items.some((i) => catalog.find((p) => p.id === i.productId)?.deliveryAreas.length)
     const windows = windowsFor(shop)
     const slotId = v.optStr(b.slotId, 'slotId', 40)
-    const slot = physical && slotId ? findSlot(slotId, profile.today, windows) : undefined
+    const slot = physical && slotId ? findSlot(slotId, profile.today, windows, shop?.delivery.leadDays ?? 1) : undefined
     const quote = quoteOrder(cart, vouchers, slot, new Date())
 
     let slots: ShopQuote['slots'] = []

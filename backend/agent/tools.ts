@@ -729,10 +729,11 @@ export function resolveSlot(
   userMessage: string,
   today: string,
   windows?: { from: string; to: string; fee: number }[],
+  leadDays = 1,
 ) {
   return (
-    (slotId && (findSlot(slotId, today, windows) ?? slotFromText(slotId, today, windows))) ||
-    slotFromText(userMessage, today, windows) ||
+    (slotId && (findSlot(slotId, today, windows, leadDays) ?? slotFromText(slotId, today, windows, leadDays))) ||
+    slotFromText(userMessage, today, windows, leadDays) ||
     undefined
   )
 }
@@ -834,7 +835,7 @@ export const requestApproval: Tool<ApprovalArgs> = {
           result: { error: `No delivery to ${area || 'their address'} for these items from ${shop?.name ?? 'this shop'}. Suggest e-gifts instead.` },
           summary: `không giao tới ${area || '?'}`,
         }
-      slot = resolveSlot(slotId, userMessage, profile.today, windowsFor(shop))
+      slot = resolveSlot(slotId, userMessage, profile.today, windowsFor(shop), shop?.delivery.leadDays ?? 1)
       const cap = shop?.delivery.capacityPerWindow
       if (slot && cap && ((await slotLoad(shop!.id)).get(slot.slotId) ?? 0) >= cap)
         return {

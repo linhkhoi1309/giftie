@@ -89,12 +89,13 @@ export function verifyQuote(
   today: string,
   now: Date,
   windows: { from: string; to: string; fee: number }[] = WINDOWS,
+  leadDays = 1,
 ): void {
   if (order.type === 'transfer') {
     if (!order.transferAmount || order.total !== order.transferAmount || order.items.length) throw priceChanged()
     return
   }
-  if (order.deliverySlot && !findSlot(order.deliverySlot.slotId, today, windows)) throw slotUnavailable()
+  if (order.deliverySlot && !findSlot(order.deliverySlot.slotId, today, windows, leadDays)) throw slotUnavailable()
   const cart = cartFromCatalog(order.items, catalog)
   if ('unknown' in cart) throw priceChanged()
   const chosen = vouchers.filter((v) => order.voucherIds.includes(v.id))
@@ -200,7 +201,7 @@ export const NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
   pending_approval: ['paid', 'cancelled'],
   paid: ['scheduled', 'delivered', 'refunded'],
   scheduled: ['out_for_delivery', 'delivered', 'failed', 'refunded'],
-  out_for_delivery: ['delivered', 'failed'],
+  out_for_delivery: ['delivered', 'failed', 'refunded'],
   failed: ['scheduled', 'refunded'],
   delivered: ['refunded'],
   refunded: [],
@@ -472,7 +473,7 @@ export async function approveOrder(
       throw new HttpError(400, 'unsupported_order', 'Group orders are paid from the fund, not the wallet')
     const cap = capCheck(order.total, profile)
     if (!cap.withinCap) throw new HttpError(409, cap.code, cap.capReason)
-    verifyQuote(order, catalog, vouchers, profile.today, now, windowsFor(shop))
+    verifyQuote(order, catalog, vouchers, profile.today, now, windowsFor(shop), shop?.delivery.leadDays ?? 1)
     // Stock: read fresh (the catalog is cached) and taken in the payment transaction
     const stocked = (
       await Promise.all(order.items.map((i) => getItem<Product>({ pk: pk.catalog, sk: sk('PRODUCT', i.productId) })))

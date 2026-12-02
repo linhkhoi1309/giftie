@@ -36,6 +36,13 @@ const pinKey = (userId: string) => ({ pk: pk.user(userId), sk: sk('PIN') })
 export const isDemoUser = (userId: string) => demo.accounts.some((a) => a.username === userId)
 export const validPin = (pin: unknown): pin is string => typeof pin === 'string' && /^\d{6}$/.test(pin)
 
+// Trivial PINs are refused (SPEC §9.2 D2): one repeated digit (111111), or a run up or down (123456, 987654)
+export function isWeakPin(pin: string): boolean {
+  const d = [...pin].map(Number)
+  const steps = d.slice(1).map((x, i) => x - d[i])
+  return steps.every((s) => s === 0) || steps.every((s) => s === 1) || steps.every((s) => s === -1)
+}
+
 export function hashPin(pin: string, salt = randomBytes(16).toString('hex')): StoredPin {
   return { salt, hash: scryptSync(pin, salt, 32).toString('hex') }
 }
@@ -55,6 +62,7 @@ export async function hasPin(userId: string): Promise<boolean> {
 // First PIN: no current one needed. Changing it: the current PIN, with the same wrong-PIN lock as payments.
 export async function setPin(userId: string, pin: unknown, currentPin: unknown, now = new Date()): Promise<void> {
   if (!validPin(pin)) throw new HttpError(400, 'invalid_pin', 'The PIN must be 6 digits')
+  if (isWeakPin(pin)) throw new HttpError(400, 'weak_pin', 'Choose a PIN that is harder to guess')
   if (await hasPin(userId)) await checkPin(userId, currentPin, now)
   await putItem(pinKey(userId), 'PIN', hashPin(pin), userId)
 }

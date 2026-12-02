@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from '../../src/lib/dates'
+import { addDays, daysBetween, isRealDate } from '../../src/lib/dates'
 import type { DeliverySlot } from '../../src/shared/contracts'
 
 // Mock courier (PLAN.md §6 get_delivery_slots). Pure and deterministic: a slot id encodes its date and window,
@@ -33,24 +33,26 @@ export function slotsFor(today: string, target?: string, windows: Window[] = WIN
   )
 }
 
-// The slot behind an id, if it's one we'd offer today (valid window, from tomorrow, within 30 days)
-export function findSlot(id: string, today: string, windows: Window[] = WINDOWS): DeliverySlot | undefined {
+// The slot behind an id, if it's one we'd offer today: a valid window, at least `leadDays` ahead (the shop's notice,
+// never same-day), within 31 days
+export function findSlot(id: string, today: string, windows: Window[] = WINDOWS, leadDays = 1): DeliverySlot | undefined {
   const m = /^slot-(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})$/.exec(id)
   if (!m) return undefined
   const [, date, hh, mm] = m
   const w = windows.find((x) => x.from === `${hh}:${mm}`)
-  if (!w || date <= today || daysBetween(today, date) > 31) return undefined
+  const gap = daysBetween(today, date) // NaN for a date like 2026-02-30: refused below
+  if (!w || !(gap >= Math.max(1, leadDays) && gap <= 31) || !isRealDate(date)) return undefined
   return { slotId: id, date, from: w.from, to: w.to, fee: w.fee }
 }
 
 // "Giao Thứ 2, 30/11, 09:00–11:00" (what the SlotPicker sends) → that slot's id
-export function slotFromText(text: string, today: string, windows: Window[] = WINDOWS): DeliverySlot | undefined {
+export function slotFromText(text: string, today: string, windows: Window[] = WINDOWS, leadDays = 1): DeliverySlot | undefined {
   const m = /(\d{1,2})\/(\d{1,2}).*?(\d{1,2}):(\d{2})\s*[–-]/.exec(text)
   if (!m) return undefined
   const [, d, mo, hh, mm] = m
   const year = Number(today.slice(0, 4)) + (Number(mo) < Number(today.slice(5, 7)) ? 1 : 0)
   const date = `${year}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`
-  return findSlot(slotId(date, `${hh.padStart(2, '0')}:${mm}`), today, windows)
+  return findSlot(slotId(date, `${hh.padStart(2, '0')}:${mm}`), today, windows, leadDays)
 }
 
 // ---------- where a parcel goes (REFINEMENT.md) ----------

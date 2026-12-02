@@ -1,3 +1,4 @@
+import { isRealDate } from '../../src/lib/dates'
 import { badRequest } from './http'
 
 // Tiny request validators: each returns the typed value or throws 400. Fields not read are dropped, so a client
@@ -52,7 +53,7 @@ export function strArray(v: unknown, name: string, maxItems = 20, max = 200): st
 
 export function isoDate(v: unknown, name: string): string {
   const s = str(v, name, 10)
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(Date.parse(s)))
+  if (!isRealDate(s))
     throw badRequest(`${name} must be a date like 2026-11-28`)
   return s
 }
