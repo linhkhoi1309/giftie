@@ -508,7 +508,8 @@ export const partnerRoutes: Routes = {
       actorId: user.userId,
       actorRole: 'admin',
       partnerId: order.partnerId,
-      action: `order.refund.${payer}`,
+      // Who actually paid: the shop or Giftie after delivery; before it, the money Giftie still held
+      action: `order.refund.${order.settled ? payer : 'held'}`,
       target: `${b.userId}/${b.orderId}`,
       reason,
     })
@@ -523,14 +524,22 @@ export const partnerRoutes: Routes = {
   // ================= the user's answer to a failed delivery =================
   'GET /orders/:id/slots': ({ user, params }) => rescheduleSlots(user.userId, params.id),
 
-  'POST /orders/:id/reschedule': async ({ user, params, body }) =>
-    rescheduleOrder(user.userId, params.id, v.str(v.obj(body).slotId, 'slotId', 40)),
+  // The customer's choices go in the audit log too, so a dispute shows the whole story
+  'POST /orders/:id/reschedule': async ({ user, params, body }) => {
+    const slotId = v.str(v.obj(body).slotId, 'slotId', 40)
+    const order = await rescheduleOrder(user.userId, params.id, slotId)
+    await audit({ actorId: user.userId, actorRole: 'user', partnerId: order.partnerId, action: 'order.reschedule', target: `${user.userId}/${order.id}`, reason: slotId })
+    return order
+  },
 
   'POST /orders/:id/refund': async ({ user, params }) => {
     const order = await repo.getOrder(user.userId, params.id)
     if (!order) throw notFound()
     if (order.status !== 'failed') throw new HttpError(409, 'bad_status', 'Only a failed delivery can be refunded here')
-    return refundOrder(user.userId, order.id, { reason: 'Giao không thành công, bạn chọn hoàn tiền' })
+    const reason = 'Giao không thành công, bạn chọn hoàn tiền'
+    const done = await refundOrder(user.userId, order.id, { reason })
+    await audit({ actorId: user.userId, actorRole: 'user', partnerId: order.partnerId, action: 'order.refund', target: `${user.userId}/${order.id}`, reason })
+    return done
   },
 }
 

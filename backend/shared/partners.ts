@@ -236,6 +236,27 @@ export function notifPut(owner: string, n: Omit<Notification, 'id' | 'read'>): T
 
 const REFUNDABLE: Order['status'][] = ['paid', 'scheduled', 'out_for_delivery', 'failed', 'delivered']
 
+// A fully refunded order gives its shop and Giftie offers back: the user may use them again (usesByVoucher skips
+// refunded orders), so each offer's use count and budget give that use back too. Never below zero; the user's own
+// wallet vouchers aren't offers and an order whose use was never counted is left alone (the condition fails).
+async function returnOffers(order: Order): Promise<void> {
+  for (const d of order.voucherDiscounts ?? []) {
+    await doc
+      .send(
+        new UpdateCommand({
+          TableName: TABLE_NAME,
+          Key: offerKey(d.voucherId),
+          UpdateExpression: 'SET usedCount = usedCount - :one, discountGiven = discountGiven - :d',
+          ConditionExpression: 'attribute_exists(pk) AND usedCount >= :one AND discountGiven >= :d',
+          ExpressionAttributeValues: { ':one': 1, ':d': d.amount },
+        }),
+      )
+      .catch((err: Error) => {
+        if (err.name !== 'ConditionalCheckFailedException') throw err
+      })
+  }
+}
+
 // Money back to the user's wallet, the order's refund total (and `refunded` once it's all back), the user's inbox
 // item and, after delivery, the shop giving back its part (refundSplit): one transaction, so the user is never paid
 // back without the shop's wallet moving too. Conditional on the status and refund total it read, so two refunds
@@ -297,6 +318,7 @@ export async function refundOrder(
           ...(shopMove?.items ?? []),
         ],
       })
+      if (full) await returnOffers(order)
       return (await repo.getOrder(userId, orderId))!
     } catch (err) {
       // The user's balance, the shop's balance or the order moved meanwhile: read again

@@ -377,7 +377,7 @@ export interface Redemption {
 export interface AuditEntry {
   id: string
   actorId: string
-  actorRole: 'admin' | 'partner'
+  actorRole: 'admin' | 'partner' | 'user'
   partnerId?: string
   action: string
   target: string
