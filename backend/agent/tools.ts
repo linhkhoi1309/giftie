@@ -37,7 +37,7 @@ import {
 } from '../shared/partners'
 import { buildPendingOrder, buildTransferOrder, capCheck, cartFromCatalog, orderFingerprint, quoteOrder, type StoredOrder } from '../shared/orders'
 import { optimizeVouchers, type Cart } from '../shared/vouchers'
-import { CATEGORIES, fold, loadCatalog, servedAreas, namedProducts, sanitizeText, searchProducts } from './catalog'
+import { CATEGORIES, fold, loadCatalog, memoryExclusions, servedAreas, namedProducts, sanitizeText, searchProducts } from './catalog'
 import type { ObjectSchema } from './schema'
 
 // Agent tools (PLAN.md §6). Each tool declares its input schema (sent to Bedrock and validated before running),
@@ -292,8 +292,12 @@ const searchCatalog: Tool<SearchArgs> = {
       })())
     if (recipient) ctx.kinshipTerm = recipient.kinshipTerm
     const deliveryArea = input.deliveryArea ?? recipient?.deliveryArea
+    // What their memories rule out (no sweets → cakes) is excluded even when the model left it out
+    const ruledOut = memoryExclusions(recipient?.memories.map((m) => m.text) ?? [])
+    const excludeCategories = [...new Set([...(input.excludeCategories ?? []), ...ruledOut])]
     const { hits, matched } = searchProducts(await loadCatalog(), {
       ...input,
+      excludeCategories,
       deliveryArea,
       query: userMessage,
       servedAreas: await servedAreas(),

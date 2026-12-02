@@ -238,6 +238,9 @@ const pid = prod.body?.id
 const shopVisible = await eventually(async () => (await call('khoi', 'GET', `/shop/${created.shopId}`)).status === 200)
 check('9.4.5', 'the approved shop and product reach users within 90 s', shopVisible)
 const quote = (b) => call('khoi', 'POST', '/shop/quote', { items: [{ productId: pid }], recipientId: qa?.id, ...b })
+// The shop page and the quote read the catalog through separate caches: wait until the product itself quotes
+// (2/12 run: the shop was visible but the next quotes still said unknown_product)
+await eventually(async () => (await quote({})).status === 200)
 expect('D16', 'no items → 404', await call('khoi', 'POST', '/shop/quote', { items: [] }), 404, 'unknown_product')
 expect('D16', 'quantity 4 → 400', await quote({ items: [{ productId: pid, quantity: 4 }] }), 400)
 expect('D16', 'quantity 3 → 200', await quote({ items: [{ productId: pid, quantity: 3 }] }), 200)
@@ -248,7 +251,9 @@ const qHN = (await quote({ address: '12 Tràng Tiền, Hoàn Kiếm, Hà Nội' 
 check('9.4.5', 'a parcel to Hà Nội (not served by the shop) is not deliverable', qHN?.deliverable === false && qHN?.area === 'HN')
 const qE = (await call('khoi', 'POST', '/shop/quote', { items: [{ productId: egiftRes.body?.id }] })).body
 check('9.4.5', 'an e-gift needs no slot and no shipping', qE?.physical === false && qE?.slots?.length === 0)
-check('V3', 'the redeemed code-only voucher is usable in the Wallet', (await call('khoi', 'GET', '/vouchers')).body.some((x) => x.code === `QA${RUN}` && x.state === 'usable' && x.redeemed))
+const mine = () => call('khoi', 'GET', '/vouchers').then((r) => r.body.find((x) => x.code === `QA${RUN}`))
+const usable = await eventually(async () => { const v = await mine(); return v?.state === 'usable' && v?.redeemed }, 30_000)
+check('V3', 'the redeemed code-only voucher is usable in the Wallet', usable, usable ? '' : JSON.stringify(await mine()))
 check('V3', 'the best voucher is applied to the quote', q1?.lines?.some((l) => l.amount < 0 && /Voucher/.test(l.label)), JSON.stringify(q1?.lines))
 
 // Lead time: a shop needing 2 days' notice refuses tomorrow's slot, even sent directly

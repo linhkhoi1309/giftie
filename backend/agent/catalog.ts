@@ -92,6 +92,17 @@ export interface SearchHit {
   score: number
 }
 
+// Categories a saved memory rules out, applied whatever the model passed: eval mom-no-sweets (2/12) showed Nova
+// suggesting a birthday cake for Mẹ ("không thích đồ ngọt") because the user asked for one. Matched on folded text.
+const MEMORY_RULES: [RegExp, ProductCategory][] = [
+  [/(khong|kieng|it) (an |thich |dung )?(do |banh )?ngot|tieu duong|no sweets|diabet/, 'cakes'],
+  [/di ung phan hoa|(dung|khong) tang hoa|pollen/, 'flowers'],
+]
+export function memoryExclusions(memories: string[]): ProductCategory[] {
+  const text = fold(memories.join(' | '))
+  return MEMORY_RULES.filter(([re]) => re.test(text)).map(([, c]) => c)
+}
+
 export function searchProducts(products: Product[], input: SearchInput): { hits: SearchHit[]; matched: number } {
   const terms = (input.keywords ?? []).map(fold).filter(Boolean)
   const words = [...new Set(terms.flatMap((t) => t.split(/\s+/)).filter((w) => w.length > 1))]

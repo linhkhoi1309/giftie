@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { INJECTION_PRODUCT_ID, catalog } from '../seed/catalog'
-import { REDACTED, fold, namedProducts, sanitizeText, searchProducts } from './catalog'
+import { REDACTED, fold, memoryExclusions, namedProducts, sanitizeText, searchProducts } from './catalog'
 
 const ids = (r: ReturnType<typeof searchProducts>) => r.hits.map((h) => h.product.id)
 
@@ -118,5 +118,18 @@ describe('namedProducts', () => {
     expect(namedProducts(catalog, 'Mua máy massage cổ vai gáy tặng vợ').map((p) => p.id)).toEqual(['p-massager'])
     expect(namedProducts(catalog, 'mua may massage co vai gay').map((p) => p.id)).toEqual(['p-massager'])
     expect(namedProducts(catalog, 'Lấy máy massage đó')).toEqual([])
+  })
+})
+
+describe('memoryExclusions (eval mom-no-sweets)', () => {
+  it('rules out cakes and flowers from the seeded memories', () => {
+    expect(memoryExclusions(['Mẹ thích trà sen Tây Hồ, không thích đồ ngọt'])).toEqual(['cakes'])
+    expect(memoryExclusions(['Mẹ thích trà sen, không ăn đồ ngọt'])).toEqual(['cakes'])
+    expect(memoryExclusions(['Vy dị ứng phấn hoa, đừng tặng hoa tươi'])).toEqual(['flowers'])
+    expect(memoryExclusions(['Ông bị tiểu đường', 'no sweets please'])).toEqual(['cakes'])
+  })
+  it('leaves likes and unrelated memories alone', () => {
+    expect(memoryExclusions(['Chị thích bánh ngọt', 'Tùng thích hoa hướng dương', 'Ba bỏ thuốc được 1 năm rồi'])).toEqual([])
+    expect(memoryExclusions([])).toEqual([])
   })
 })
