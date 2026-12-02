@@ -27,6 +27,7 @@ import { budgetInsight } from '../shared/insights'
 import { CardRejected, writeCheckedCard } from '../shared/moderation'
 import { jobKey } from '../shared/jobs'
 import { advanceOrders, approveOrder } from '../shared/orders'
+import { redeemCode, walletVouchers } from '../shared/partners'
 import { checkPin, hasPin, setPin } from '../shared/pin'
 import { addPerson, deletePerson, syncBirthday, type NewPerson } from '../shared/people'
 import { createOccasion, reminderJobId } from '../shared/reminders'
@@ -152,7 +153,9 @@ export const routes: Routes = {
   },
 
   'GET /ledger': ({ user }) => repo.listLedger(user.userId),
-  'GET /vouchers': ({ user }) => repo.listVouchers(user.userId),
+  // Every voucher the user has or can see (own, shop, Giftie), usable ones first
+  'GET /vouchers': ({ user }) => walletVouchers(user.userId),
+  'POST /vouchers/redeem': ({ user, body }) => redeemCode(user.userId, v.str(v.obj(body).code, 'code', 20)),
 
   // ---------- people ----------
   'GET /recipients': async ({ user }) =>

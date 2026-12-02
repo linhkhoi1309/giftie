@@ -240,6 +240,26 @@ export function seedOffers(now: Date): Voucher[] {
       usedCount: 0,
       discountGiven: 0,
     },
+    // Hidden until typed in the Wallet: the code a flyer or a partner hands out
+    {
+      id: 'o-giftie50',
+      code: 'GIFTIE50',
+      title: 'Giftie tặng 50.000₫ cho đơn từ 400k',
+      type: 'fixed',
+      value: 50_000,
+      minSpend: 400_000,
+      scope: {},
+      stackable: true,
+      expiresAt: at(30),
+      funder: 'giftie',
+      status: 'active',
+      startsAt: at(-1),
+      budget: 3_000_000,
+      perUserLimit: 1,
+      codeOnly: true,
+      usedCount: 0,
+      discountGiven: 0,
+    },
   ]
 }
 

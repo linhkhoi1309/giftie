@@ -1,3 +1,4 @@
+import { PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import type {
   AuditEntry,
   DeliveryWindow,
@@ -12,10 +13,13 @@ import type {
   Redemption,
   ShopOrder,
   Voucher,
+  VoucherState,
+  WalletVoucher,
 } from '../../src/shared/contracts'
 import {
   ConditionFailed,
   TABLE_NAME,
+  doc,
   getItem,
   gsi,
   item,
@@ -337,36 +341,163 @@ export function acceptDeadline(slotStartIso: string | undefined, now: Date): str
 export const offerKey = (id: string) => ({ pk: pk.catalog, sk: sk('OFFER', id) })
 export const listOffers = () => queryModel<Voucher>(pk.catalog, 'OFFER')
 
+// Where a voucher stands for one user, in the order a person would ask: gone for good (expired, used up by them),
+// then on hold (paused, shop suspended, not started), then out of stock for everyone. undefined: never shown
+// (a shop's draft, pending or rejected offer).
+export function voucherState(
+  v: Voucher,
+  activeShops: Set<string>,
+  usedByUser: Map<string, number>,
+  now: Date,
+): VoucherState | undefined {
+  const iso = now.toISOString()
+  const offer = v.funder !== undefined
+  if (offer && v.status !== 'active' && v.status !== 'paused' && v.status !== 'expired') return undefined
+  if (v.expiresAt < iso || v.status === 'expired') return 'expired'
+  if (v.perUserLimit !== undefined && (usedByUser.get(v.id) ?? 0) >= v.perUserLimit) return 'used'
+  if (v.status === 'paused' || (v.funder === 'shop' && !(v.partnerId && activeShops.has(v.partnerId)))) return 'paused'
+  if (v.startsAt && v.startsAt > iso) return 'upcoming'
+  if ((v.usageCap !== undefined && (v.usedCount ?? 0) >= v.usageCap) || (v.budget !== undefined && (v.discountGiven ?? 0) >= v.budget))
+    return 'soldOut'
+  return 'usable'
+}
+
+const activeShopIds = (partners: Partner[]) => new Set(partners.filter((p) => p.status === 'active').map((p) => p.id))
+
 // The offers a user may use now: active, started, not expired, within budget and usage cap, under the per-user
 // limit, and from an active shop
 export function usableOffers(offers: Voucher[], partners: Partner[], usedByUser: Map<string, number>, now: Date): Voucher[] {
-  const iso = now.toISOString()
-  const activeShops = new Set(partners.filter((p) => p.status === 'active').map((p) => p.id))
-  return offers.filter(
-    (v) =>
-      v.status === 'active' &&
-      (!v.startsAt || v.startsAt <= iso) &&
-      v.expiresAt >= iso &&
-      (v.funder !== 'shop' || (v.partnerId && activeShops.has(v.partnerId))) &&
-      (v.usageCap === undefined || (v.usedCount ?? 0) < v.usageCap) &&
-      (v.budget === undefined || (v.discountGiven ?? 0) < v.budget) &&
-      (v.perUserLimit === undefined || (usedByUser.get(v.id) ?? 0) < v.perUserLimit),
-  )
+  const active = activeShopIds(partners)
+  return offers.filter((v) => voucherState(v, active, usedByUser, now) === 'usable')
 }
 
-// The user's own wallet vouchers plus the offers they may use now: what pricing and payment choose from
-export async function vouchersFor(userId: string, now = new Date()): Promise<Voucher[]> {
-  const [own, offers, partners, orders] = await Promise.all([
-    repo.listVouchers(userId),
-    listOffers(),
-    loadPartners(),
-    repo.listOrders(userId),
-  ])
+// Times each voucher went into one of the user's orders that went ahead (not waiting, cancelled or refunded)
+export function usesByVoucher(orders: Pick<Order, 'status' | 'voucherIds'>[]): Map<string, number> {
   const used = new Map<string, number>()
   for (const o of orders)
     if (!['pending_approval', 'cancelled', 'refunded'].includes(o.status))
       for (const id of o.voucherIds) used.set(id, (used.get(id) ?? 0) + 1)
-  return [...own, ...usableOffers(offers, partners, used, now)]
+  return used
+}
+
+// A code the user typed in the Wallet: which offer, and when. Lives in the user's partition, so a demo reset clears it.
+interface Claim {
+  offerId: string
+  code: string
+  at: string
+}
+export const claimKey = (userId: string, offerId: string) => ({ pk: pk.user(userId), sk: sk('CLAIM', offerId) })
+
+async function voucherContext(userId: string) {
+  const [own, offers, partners, orders, claims] = await Promise.all([
+    repo.listVouchers(userId),
+    listOffers(),
+    loadPartners(),
+    repo.listOrders(userId),
+    queryModel<Claim>(pk.user(userId), 'CLAIM'),
+  ])
+  const claimed = new Set(claims.map((c) => c.offerId))
+  // A code-only offer exists for the user once they've typed its code
+  const visible = offers.filter((o) => !o.codeOnly || claimed.has(o.id))
+  return { own, offers, visible, partners, used: usesByVoucher(orders), claimed }
+}
+
+// The user's own wallet vouchers plus the offers they may use now: what pricing and payment choose from
+export async function vouchersFor(userId: string, now = new Date()): Promise<Voucher[]> {
+  const c = await voucherContext(userId)
+  return [...c.own, ...usableOffers(c.visible, c.partners, c.used, now)]
+}
+
+const SHOW_EXPIRED_DAYS = 30
+const STATE_ORDER: VoucherState[] = ['usable', 'upcoming', 'paused', 'soldOut', 'used', 'expired']
+
+function toWallet(
+  v: Voucher,
+  c: { partners: Partner[]; used: Map<string, number>; claimed: Set<string> },
+  active: Set<string>,
+  now: Date,
+): WalletVoucher | undefined {
+  const state = voucherState(v, active, c.used, now)
+  if (!state) return undefined
+  return {
+    ...v,
+    source: v.funder ?? 'mine',
+    state,
+    timesUsed: c.used.get(v.id) ?? 0,
+    shopName: v.partnerId ? (c.partners.find((p) => p.id === v.partnerId)?.name ?? v.scope.merchant) : v.scope.merchant,
+    ...(c.claimed.has(v.id) ? { redeemed: true } : {}),
+  }
+}
+
+// Every voucher the Wallet lists: the user's own, shop and Giftie offers they can see (code-only ones once
+// redeemed), with what's usable first and used or recently expired ones kept, greyed, at the end
+export async function walletVouchers(userId: string, now = new Date()): Promise<WalletVoucher[]> {
+  const c = await voucherContext(userId)
+  const active = activeShopIds(c.partners)
+  const oldest = new Date(now.getTime() - SHOW_EXPIRED_DAYS * 86_400_000).toISOString()
+  return [...c.own, ...c.visible]
+    .map((v) => toWallet(v, c, active, now))
+    .filter((v): v is WalletVoucher => !!v && (v.state !== 'expired' || v.expiresAt >= oldest))
+    .sort((a, b) => STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state) || a.expiresAt.localeCompare(b.expiresAt))
+}
+
+// Wrong codes allowed per user per hour: enough for typos, too few to guess codes
+export const REDEEM_TRIES_PER_HOUR = 10
+
+async function countWrongCode(userId: string, now: Date): Promise<number> {
+  const { Attributes } = await doc.send(
+    new UpdateCommand({
+      TableName: TABLE_NAME,
+      Key: { pk: pk.user(userId), sk: sk('RATE', `redeem#${now.toISOString().slice(0, 13)}`) },
+      UpdateExpression: 'ADD tries :one SET model = :model, #owner = :owner, #ttl = :ttl',
+      ExpressionAttributeNames: { '#owner': 'owner', '#ttl': 'ttl' },
+      ExpressionAttributeValues: { ':one': 1, ':model': 'RATE', ':owner': userId, ':ttl': Math.floor(now.getTime() / 1000) + 2 * 3600 },
+      ReturnValues: 'UPDATED_NEW',
+    }),
+  )
+  return Number(Attributes?.tries ?? 1)
+}
+
+const REDEEM_REFUSED: Partial<Record<VoucherState, [string, string]>> = {
+  expired: ['code_expired', 'Mã này đã hết hạn'],
+  used: ['code_used', 'Bạn đã dùng hết lượt của mã này'],
+  paused: ['code_paused', 'Mã này đang tạm dừng, thử lại sau'],
+  soldOut: ['code_sold_out', 'Mã này đã hết lượt dùng'],
+}
+
+// Adds an offer to the user's Wallet by its code. A code-only offer becomes usable for them; a public one is already
+// in their deals, so it's only marked as theirs. Wrong codes count toward a small hourly limit.
+export async function redeemCode(userId: string, raw: string, now = new Date()): Promise<{ voucher: WalletVoucher; alreadyPublic: boolean }> {
+  const code = raw.trim().toUpperCase()
+  const c = await voucherContext(userId)
+  const offer = c.offers.find((o) => o.code === code)
+  const active = activeShopIds(c.partners)
+  const state = offer && voucherState(offer, active, c.used, now)
+  if (!offer || !state) {
+    if ((await countWrongCode(userId, now)) > REDEEM_TRIES_PER_HOUR)
+      throw new HttpError(429, 'too_many_tries', 'Bạn đã nhập sai quá nhiều lần, thử lại sau một giờ')
+    if (c.own.some((v) => v.code === code)) throw new HttpError(409, 'already_have', 'Mã này đã có trong ví của bạn')
+    throw new HttpError(404, 'unknown_code', 'Mã không đúng hoặc không còn hiệu lực')
+  }
+  if (c.claimed.has(offer.id)) throw new HttpError(409, 'already_have', 'Mã này đã có trong ví của bạn')
+  const refused = REDEEM_REFUSED[state]
+  if (refused) throw new HttpError(409, refused[0], refused[1])
+  const claim: Claim = { offerId: offer.id, code, at: now.toISOString() }
+  try {
+    await doc.send(
+      new PutCommand({
+        TableName: TABLE_NAME,
+        Item: item(claimKey(userId, offer.id), 'CLAIM', claim, userId),
+        ConditionExpression: 'attribute_not_exists(pk)',
+      }),
+    )
+  } catch (err) {
+    if ((err as Error).name === 'ConditionalCheckFailedException')
+      throw new HttpError(409, 'already_have', 'Mã này đã có trong ví của bạn')
+    throw err
+  }
+  c.claimed.add(offer.id)
+  return { voucher: toWallet(offer, c, active, now)!, alreadyPublic: !offer.codeOnly }
 }
 
 // The writes that record the offers used by a paid order: usage and budget (conditional, so a voucher can't go

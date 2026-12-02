@@ -91,8 +91,13 @@ function offerInput(b: Record<string, unknown>, partial: boolean): Partial<Vouch
     budget: v.optInt(b.budget, 'budget', 10_000, 1_000_000_000),
     usageCap: v.optInt(b.usageCap, 'usageCap', 1, 1_000_000),
     perUserLimit: v.optInt(b.perUserLimit, 'perUserLimit', 1, 100),
+    codeOnly: v.optBool(b.codeOnly, 'codeOnly'),
     category,
   }
+  // A code handed out (a flyer, a partner) is one use per person unless the shop says otherwise
+  if (!partial && fields.codeOnly && fields.perUserLimit === undefined) fields.perUserLimit = 1
+  if (fields.code !== undefined && !/^[A-Z0-9]{3,20}$/.test(fields.code))
+    throw new HttpError(400, 'bad_code', 'A code is 3–20 letters or digits')
   for (const d of [fields.startsAt, fields.expiresAt])
     if (d && Number.isNaN(Date.parse(d))) throw new HttpError(400, 'bad_date', `${d} is not a date`)
   return Object.fromEntries(Object.entries(fields).filter(([, x]) => x !== undefined))

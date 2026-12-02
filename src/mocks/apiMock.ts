@@ -515,7 +515,13 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
     const b = body as { name: string; amount: number; wish?: string }
     return funds.contribute(slug, b.name, b.amount, b.wish)
   },
-  'GET /vouchers': () => vouchers,
+  'GET /vouchers': () =>
+    vouchers.map((v) => ({ ...v, source: 'mine' as const, state: v.expiresAt < new Date().toISOString() ? ('expired' as const) : ('usable' as const), timesUsed: 0 })),
+  'POST /vouchers/redeem': (_p, body) => {
+    const code = String((body as { code?: string }).code ?? '').toUpperCase()
+    if (vouchers.some((v) => v.code === code)) throw fail(409, 'already_have')
+    throw fail(404, 'unknown_code')
+  },
   'GET /orders/:id': ({ id }) => {
     const o = orders.find((x) => x.id === id)
     if (!o) throw fail(404, 'not_found')

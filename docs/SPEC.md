@@ -403,6 +403,12 @@ Removed permanently at the product owner's request: the `/check-link` page, the 
 - **Buy sheet:** quantity (up to 3, within stock), who it is for (saved people), deliver to them or to me, address (saved, or typed and then saved like in chat), an optional date and the shop's own delivery windows, an optional card message (becomes a card the shop prints if it prints cards), and the live price with the best vouchers applied automatically.
 - **Same rules as the assistant:** `POST /shop/quote` prices the cart with the same optimiser; `POST /shop/checkout` runs the assistant's own `request_approval` tool, so one shop per order, stock, delivery area, capacity, limits and duplicate-order checks are identical. The order is created waiting for approval and the payment sheet opens on its order page (PIN).
 
+### 5.25 Vouchers in the Wallet, and promo codes ✅
+- **One list.** Wallet → Vouchers shows every voucher the user can see: their own (👛), shop offers (🏪 shop name) and Giftie offers (🎁), from `GET /vouchers` (`walletVouchers`, backend/shared/partners.ts). Usable ones come first; used up, paused, not started, run out, or expired in the last 30 days stay below, greyed, with the reason. The Shop's deals strip shows the same usable ones plus the ones this user already used (marked "Đã dùng"), so a voucher never just disappears.
+- **One rule for every screen.** `voucherState` decides usable / used / expired / upcoming / paused / soldOut; pricing, payment, the assistant, the Shop and the Wallet all go through it.
+- **Promo codes.** An admin (Giftie voucher) or a shop (reviewed like any offer) can tick "Code only": the offer is hidden from the deals until a user types its code in the Wallet (`POST /vouchers/redeem`), which stores a `CLAIM#<offerId>` item in the user's partition. A code-only offer is one use per person unless set otherwise. Typing a public offer's code just confirms it's already available. Wrong codes are limited to 10 per user per hour (a `RATE#redeem#<hour>` counter with TTL), so codes can't be guessed. Seed: `GIFTIE50` (−50.000₫ from 400k, Giftie-funded).
+- Vouchers are applied automatically at checkout (at most one discount voucher and one delivery voucher); there's nothing to pick.
+
 ---
 
 ## 6. Data, API and jobs

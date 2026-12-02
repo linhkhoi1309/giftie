@@ -1,13 +1,16 @@
 import type { TFunction } from 'i18next'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { OrderStatusChip } from '../components/orders/OrderStatusChip'
 import { EmptyState, ErrorState, SkeletonList } from '../components/shell/States'
+import { ApiFailure, api } from '../lib/api'
 import { daysBetween } from '../lib/dates'
 import { formatVnd } from '../lib/format'
 import { orderIcon, orderTitle } from '../lib/orders'
 import { useLedger, useMe, useOrders, useRecipients, useVouchers } from '../lib/queries'
-import type { LedgerKind, Voucher } from '../shared/contracts'
+import type { LedgerKind, Voucher, WalletVoucher } from '../shared/contracts'
 
 const TABS = ['orders', 'ledger', 'vouchers'] as const
 type Tab = (typeof TABS)[number]
@@ -200,41 +203,150 @@ function voucherRule(v: Voucher, t: TFunction) {
   return parts.join(' · ')
 }
 
+// Every voucher in one place: type a code to add one, then what can be used now (yours, the shops', Giftie's), and
+// below, greyed, what's used up, paused or recently expired, so a voucher never just disappears
 function VoucherList() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const vouchers = useVouchers()
-  const me = useMe()
   if (vouchers.isPending) return <SkeletonList rows={3} />
   if (vouchers.isError) return <ErrorState onRetry={() => void vouchers.refetch()} />
-  if (!vouchers.data.length) return <EmptyState icon="🏷️" title={t('wallet.noVouchers')} />
-  const today = me.data?.today // the user's shifted date (time machine), not the device clock
-  const sorted = [...vouchers.data].sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))
+  const usable = vouchers.data.filter((v) => v.state === 'usable')
+  const other = vouchers.data.filter((v) => v.state !== 'usable')
   return (
-    <ul className="flex flex-col gap-2">
-      {sorted.map((v) => {
-        const daysLeft = today ? daysBetween(today, v.expiresAt.slice(0, 10)) : Infinity
-        return (
-          <li key={v.id} className="flex overflow-hidden rounded-[var(--radius-card)] bg-surface shadow-card">
-            <span className="grid w-24 shrink-0 place-items-center border-r-2 border-dashed border-line bg-brand-soft px-2 text-center font-mono text-sm font-bold text-brand">
-              {v.code}
+    <div className="flex flex-col gap-4">
+      <RedeemForm />
+      {!vouchers.data.length && <EmptyState icon="🏷️" title={t('wallet.noVouchers')} />}
+      {usable.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold">{t('wallet.usableNow', { count: usable.length })}</h2>
+          <ul className="flex flex-col gap-2">
+            {usable.map((v) => (
+              <VoucherCard key={v.id} v={v} />
+            ))}
+          </ul>
+          <p className="text-xs text-muted">{t('wallet.autoApplied')}</p>
+        </section>
+      )}
+      {other.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold text-muted">{t('wallet.notUsable')}</h2>
+          <ul className="flex flex-col gap-2">
+            {other.map((v) => (
+              <VoucherCard key={v.id} v={v} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function RedeemForm() {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const [code, setCode] = useState('')
+  const redeem = useMutation({
+    mutationFn: (c: string) => api('POST /vouchers/redeem', { body: { code: c } }),
+    onSuccess: () => {
+      setCode('')
+      void qc.invalidateQueries({ queryKey: ['vouchers'] })
+      void qc.invalidateQueries({ queryKey: ['shop'] })
+    },
+  })
+  const err = redeem.error
+  const errText =
+    err instanceof ApiFailure ? t(`wallet.redeemErr.${err.body.error}`, { defaultValue: err.body.message }) : err ? t('wallet.redeemErr.unknown') : null
+  return (
+    <form
+      className="flex flex-col gap-2 rounded-[var(--radius-card)] bg-surface p-3 shadow-card"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (code.trim()) redeem.mutate(code.trim())
+      }}
+    >
+      <label htmlFor="redeem-code" className="text-sm font-semibold">
+        🎟️ {t('wallet.redeemTitle')}
+      </label>
+      <div className="flex gap-2">
+        <input
+          id="redeem-code"
+          value={code}
+          onChange={(e) => {
+            setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
+            if (redeem.isError || redeem.isSuccess) redeem.reset()
+          }}
+          maxLength={20}
+          autoComplete="off"
+          autoCapitalize="characters"
+          placeholder={t('wallet.redeemPlaceholder')}
+          className="h-11 min-w-0 flex-1 rounded-full border border-line bg-canvas px-4 font-mono text-sm uppercase"
+        />
+        <button
+          type="submit"
+          disabled={!code.trim() || redeem.isPending}
+          className="h-11 shrink-0 rounded-full bg-brand px-5 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          {redeem.isPending ? '…' : t('wallet.redeem')}
+        </button>
+      </div>
+      {errText && (
+        <p role="alert" className="text-xs text-danger">
+          {errText}
+        </p>
+      )}
+      {redeem.data && (
+        <p role="status" className="text-xs text-success">
+          ✓{' '}
+          {redeem.data.alreadyPublic
+            ? t('wallet.redeemedPublic', { code: redeem.data.voucher.code })
+            : t('wallet.redeemed', { code: redeem.data.voucher.code })}
+        </p>
+      )}
+    </form>
+  )
+}
+
+function VoucherCard({ v }: { v: WalletVoucher }) {
+  const { t, i18n } = useTranslation()
+  const me = useMe()
+  const today = me.data?.today // the user's shifted date (time machine), not the device clock
+  const daysLeft = today ? daysBetween(today, v.expiresAt.slice(0, 10)) : Infinity
+  const live = v.state === 'usable'
+  const from = v.source === 'mine' ? t('wallet.fromMine') : v.source === 'giftie' ? t('wallet.fromGiftie') : (v.shopName ?? '')
+  return (
+    <li className={`flex overflow-hidden rounded-[var(--radius-card)] bg-surface shadow-card ${live ? '' : 'opacity-60'}`}>
+      <span
+        className={`grid w-24 shrink-0 place-items-center border-r-2 border-dashed border-line px-2 text-center font-mono text-sm font-bold ${live ? 'bg-brand-soft text-brand' : 'bg-canvas text-muted'}`}
+      >
+        {v.code}
+      </span>
+      <span className="min-w-0 flex-1 px-3 py-2.5">
+        <span className="block text-sm font-medium">{v.title}</span>
+        <span className="block text-xs text-muted">{voucherRule(v, t)}</span>
+        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <span className="rounded-full bg-canvas px-2 py-0.5 font-medium text-muted">
+            {v.source === 'shop' ? '🏪' : v.source === 'giftie' ? '🎁' : '👛'} {from}
+          </span>
+          {v.redeemed && <span className="text-muted">🎟️ {t('wallet.byCode')}</span>}
+          {live ? (
+            <>
+              <span className="text-muted">{t('wallet.expires', { date: dateLabel(v.expiresAt, i18n.language) })}</span>
+              {daysLeft <= 3 && (
+                <span className="rounded-full bg-warning-soft px-2 py-0.5 font-medium text-warning">{t('wallet.expiringSoon')}</span>
+              )}
+              {v.perUserLimit !== undefined && v.perUserLimit > 1 && (
+                <span className="text-muted">{t('wallet.usesLeft', { count: v.perUserLimit - v.timesUsed })}</span>
+              )}
+            </>
+          ) : (
+            <span className="rounded-full bg-canvas px-2 py-0.5 font-semibold text-muted">
+              {t(`wallet.state.${v.state}`, {
+                date: dateLabel(v.state === 'upcoming' && v.startsAt ? v.startsAt : v.expiresAt, i18n.language),
+              })}
             </span>
-            <span className="min-w-0 flex-1 px-3 py-2.5">
-              <span className="block text-sm font-medium">{v.title}</span>
-              <span className="block text-xs text-muted">{voucherRule(v, t)}</span>
-              <span className="mt-1 flex items-center gap-2 text-xs">
-                <span className="text-muted">
-                  {t('wallet.expires', { date: dateLabel(v.expiresAt, i18n.language) })}
-                </span>
-                {daysLeft <= 3 && (
-                  <span className="rounded-full bg-warning-soft px-2 py-0.5 font-medium text-warning">
-                    {t('wallet.expiringSoon')}
-                  </span>
-                )}
-              </span>
-            </span>
-          </li>
-        )
-      })}
-    </ul>
+          )}
+        </span>
+      </span>
+    </li>
   )
 }

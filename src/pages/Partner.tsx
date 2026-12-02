@@ -617,6 +617,10 @@ export function OfferForm(props: { value: OfferInput; isNew: boolean; saving: bo
           <input type="checkbox" checked={v.stackable} onChange={(e) => set('stackable', e.target.checked)} />
           {t('partner.f.stackable')}
         </label>
+        <label className="flex items-center gap-2 text-sm md:col-span-2">
+          <input type="checkbox" checked={v.codeOnly ?? false} onChange={(e) => set('codeOnly', e.target.checked)} />
+          {t('partner.f.codeOnly')}
+        </label>
         <div className="flex items-center gap-2 md:col-span-3">
           <Button type="submit" tone="brand" disabled={props.saving}>
             {t('partner.saveVoucher')}
@@ -647,6 +651,7 @@ export const offerToInput = (o: Voucher): OfferInput => ({
   budget: o.budget,
   usageCap: o.usageCap,
   perUserLimit: o.perUserLimit,
+  codeOnly: o.codeOnly,
 })
 
 export function OfferRows({ offers, onEdit, onStatus }: { offers: Voucher[]; onEdit: (o: Voucher) => void; onStatus: (o: Voucher, a: string) => void }) {
@@ -671,6 +676,7 @@ export function OfferRows({ offers, onEdit, onStatus }: { offers: Voucher[]; onE
           <tr key={o.id} className="hover:bg-canvas">
             <td className={td}>
               <span className="font-mono font-semibold">{o.code}</span>
+              {o.codeOnly && <span className="ml-1 text-xs text-muted">🎟️</span>}
               <span className="block text-xs text-muted">{o.title}</span>
               {o.reviewNote && <span className="block text-xs text-danger">✗ {o.reviewNote}</span>}
             </td>

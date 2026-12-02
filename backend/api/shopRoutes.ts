@@ -5,7 +5,7 @@ import { requestApproval, type ToolCtx } from '../agent/tools'
 import { newId } from '../shared/db'
 import { HttpError, notFound } from '../shared/http'
 import { cartFromCatalog, quoteOrder } from '../shared/orders'
-import { loadPartners, shopOf, slotLoad, vouchersFor, windowsFor } from '../shared/partners'
+import { loadPartners, shopOf, slotLoad, vouchersFor, walletVouchers, windowsFor } from '../shared/partners'
 import * as repo from '../shared/repo'
 import { areaFromAddress, findSlot, slotsFor } from '../shared/slots'
 import * as v from '../shared/validate'
@@ -38,9 +38,10 @@ function summary(shop: Partner, products: Product[], vouchers: Voucher[]): ShopS
 }
 
 async function shopsAndProducts(userId: string) {
-  const [products, partners, vouchers] = await Promise.all([loadCatalog(), loadPartners(), vouchersFor(userId)])
+  const [products, partners, wallet] = await Promise.all([loadCatalog(), loadPartners(), walletVouchers(userId)])
+  const vouchers: Voucher[] = wallet.filter((x) => x.state === 'usable')
   const shops = partners.filter((p) => p.status === 'active' && products.some((x) => x.partnerId === p.id))
-  return { products, shops, vouchers }
+  return { products, shops, vouchers, wallet }
 }
 
 const items = (b: Record<string, unknown>) =>
@@ -63,10 +64,11 @@ const FRIENDLY: Record<string, string> = {
 export const shopRoutes: Routes = {
   // Shops with something to sell, plus every deal the user can use right now
   'GET /shop': async ({ user }) => {
-    const { products, shops, vouchers } = await shopsAndProducts(user.userId)
+    const { products, shops, vouchers, wallet } = await shopsAndProducts(user.userId)
     return {
       shops: shops.map((s) => summary(s, products, vouchers)).sort((a, b) => b.deals.length - a.deals.length || a.name.localeCompare(b.name, 'vi')),
-      deals: vouchers,
+      // What can be used now, and what this user already used up (shown greyed, so it doesn't just vanish)
+      deals: wallet.filter((x) => x.state === 'usable' || x.state === 'used'),
       products: products.map((p) => ({ ...p, shopName: shops.find((s) => s.id === p.partnerId)?.name ?? p.merchant })),
     }
   },

@@ -53,6 +53,7 @@ export type Model =
   | 'PLEDGER' // a shop wallet movement, under pk PARTNER#<id>
   | 'REDEEM' // an offer used in a paid order, under pk PARTNER#<id> (or GIFTIE)
   | 'AUDIT' // an admin or shop action, under pk AUDIT
+  | 'CLAIM' // an offer the user added to their Wallet with its code (shared/partners.ts redeemCode)
 
 export const pk = {
   user: (userId: string) => `USER#${userId}`,

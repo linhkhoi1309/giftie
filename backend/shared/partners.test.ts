@@ -9,8 +9,10 @@ import {
   shopOf,
   slugify,
   usableOffers,
+  usesByVoucher,
   visibleProducts,
   voucherDiscounts,
+  voucherState,
 } from './partners'
 import { item, strip } from './db'
 import { findSlot, slotsFor } from './slots'
@@ -106,6 +108,37 @@ describe('what users see', () => {
     expect(usableOffers([{ ...hoa, discountGiven: 2_000_000 }], shops, new Map(), now)).toEqual([]) // budget spent
     expect(usableOffers([hoa], [shop({ id: 'hoa-moc-lan', status: 'suspended' })], new Map(), now)).toEqual([])
     expect(usableOffers([{ ...xmas, status: 'paused' }], shops, new Map(), now)).toEqual([])
+  })
+
+  it('tells the Wallet why a voucher cannot be used, instead of hiding it', () => {
+    const now = new Date('2026-12-03T00:00:00Z')
+    const [hoa, xmas, code] = seedOffers(now)
+    const active = new Set(['hoa-moc-lan'])
+    const none = new Map<string, number>()
+    const state = (v: Voucher, used = none, shops = active) => voucherState(v, shops, used, now)
+    expect(state(hoa)).toBe('usable')
+    expect(state(hoa, new Map([['o-hoa10', 1]]))).toBe('used')
+    expect(state({ ...xmas, expiresAt: '2026-12-01T00:00:00Z' })).toBe('expired')
+    expect(state({ ...xmas, status: 'paused' })).toBe('paused')
+    expect(state(hoa, none, new Set())).toBe('paused') // shop suspended
+    expect(state({ ...xmas, startsAt: '2026-12-10T00:00:00Z' })).toBe('upcoming')
+    expect(state({ ...xmas, usedCount: 5, usageCap: 5 })).toBe('soldOut')
+    expect(state({ ...hoa, status: 'pending' })).toBeUndefined() // a shop's offer under review is never shown
+    // A user's own voucher has no review status
+    expect(state({ ...hoa, funder: undefined, status: undefined, partnerId: undefined })).toBe('usable')
+    // The seed's code-only voucher is one use per person
+    expect(code).toMatchObject({ code: 'GIFTIE50', codeOnly: true, perUserLimit: 1 })
+  })
+
+  it('counts a voucher as used only by orders that went ahead', () => {
+    const used = usesByVoucher([
+      { status: 'delivered', voucherIds: ['a', 'b'] },
+      { status: 'scheduled', voucherIds: ['a'] },
+      { status: 'pending_approval', voucherIds: ['a'] },
+      { status: 'cancelled', voucherIds: ['b'] },
+      { status: 'refunded', voucherIds: ['b'] },
+    ])
+    expect(Object.fromEntries(used)).toEqual({ a: 2, b: 1 })
   })
 })
 

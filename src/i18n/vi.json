@@ -445,7 +445,36 @@
     "vGroupOnly": "chỉ cho quà nhóm",
     "expires": "HSD {{date}}",
     "expiringSoon": "Sắp hết hạn",
-    "firstGift": "Lên kế hoạch món quà đầu tiên"
+    "firstGift": "Lên kế hoạch món quà đầu tiên",
+    "redeemTitle": "Nhập mã ưu đãi",
+    "redeemPlaceholder": "VD: GIFTIE50",
+    "redeem": "Thêm",
+    "redeemed": "Đã thêm {{code}} vào ví, mã sẽ tự áp dụng khi bạn đặt quà",
+    "redeemedPublic": "{{code}} đã có sẵn cho bạn, mã sẽ tự áp dụng khi bạn đặt quà",
+    "redeemErr": {
+      "unknown_code": "Mã không đúng hoặc không còn hiệu lực",
+      "already_have": "Mã này đã có trong ví của bạn",
+      "code_expired": "Mã này đã hết hạn",
+      "code_used": "Bạn đã dùng hết lượt của mã này",
+      "code_paused": "Mã này đang tạm dừng, thử lại sau",
+      "code_sold_out": "Mã này đã hết lượt dùng",
+      "too_many_tries": "Bạn đã nhập sai quá nhiều lần, thử lại sau một giờ",
+      "unknown": "Không thêm được mã, thử lại sau"
+    },
+    "usableNow": "Dùng được ngay ({{count}})",
+    "autoApplied": "Giftie tự chọn tổ hợp voucher lợi nhất khi bạn đặt quà: tối đa một voucher giảm giá và một voucher phí giao.",
+    "notUsable": "Đã dùng, tạm dừng hoặc hết hạn",
+    "fromMine": "Của bạn",
+    "fromGiftie": "Giftie",
+    "byCode": "đã nhập mã",
+    "usesLeft": "còn {{count}} lượt",
+    "state": {
+      "used": "Đã dùng",
+      "expired": "Hết hạn {{date}}",
+      "upcoming": "Bắt đầu {{date}}",
+      "paused": "Tạm dừng",
+      "soldOut": "Hết lượt"
+    }
   },
   "orderDetail": {
     "title": "Chi tiết đơn",
@@ -920,7 +949,8 @@
       "leadHint": "Sớm nhất giao sau bao nhiêu ngày",
       "capacity": "Đơn mỗi khung giờ",
       "capacityHint": "Để trống nếu không giới hạn",
-      "fee": "Phí giao (đ)"
+      "fee": "Phí giao (đ)",
+      "codeOnly": "Chỉ dùng bằng mã (khách nhập mã trong Ví, không hiện ở mục ưu đãi)"
     },
     "type": {
       "percent": "Giảm %",
@@ -1075,6 +1105,7 @@
     "pickPerson": "Chọn người nhận",
     "needAddress": "Nhập địa chỉ giao",
     "pickSlot": "Chọn giờ giao",
-    "notDeliverable": "Cửa hàng không giao tới {{area}} (chỉ giao {{areas}})"
+    "notDeliverable": "Cửa hàng không giao tới {{area}} (chỉ giao {{areas}})",
+    "used": "Đã dùng"
   }
 }

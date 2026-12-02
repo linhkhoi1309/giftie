@@ -81,8 +81,14 @@ export default function ShopPage() {
             <h2 className="text-sm font-semibold">🏷️ {t('shop.deals')}</h2>
             <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
               {deals.map((v) => (
-                <div key={v.id} className="flex w-56 shrink-0 flex-col gap-1 rounded-[var(--radius-card)] border border-dashed border-brand/40 bg-brand-soft p-3">
-                  <span className="text-lg font-bold text-brand">{dealText(v, t('shop.freeShip'))}</span>
+                <div
+                  key={v.id}
+                  className={`flex w-56 shrink-0 flex-col gap-1 rounded-[var(--radius-card)] border border-dashed p-3 ${v.state === 'usable' ? 'border-brand/40 bg-brand-soft' : 'border-line bg-canvas opacity-60'}`}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className={`text-lg font-bold ${v.state === 'usable' ? 'text-brand' : 'text-muted'}`}>{dealText(v, t('shop.freeShip'))}</span>
+                    {v.state === 'used' && <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold text-muted">{t('shop.used')}</span>}
+                  </span>
                   <span className="line-clamp-2 text-xs">{v.title}</span>
                   <span className="mt-auto text-[11px] text-muted">
                     {v.scope.merchant ?? t('shop.allShops')}

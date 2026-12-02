@@ -445,7 +445,36 @@
     "vGroupOnly": "group gifts only",
     "expires": "Expires {{date}}",
     "expiringSoon": "Expiring soon",
-    "firstGift": "Plan your first gift"
+    "firstGift": "Plan your first gift",
+    "redeemTitle": "Enter a promo code",
+    "redeemPlaceholder": "e.g. GIFTIE50",
+    "redeem": "Add",
+    "redeemed": "{{code}} added to your wallet; it applies by itself when you order",
+    "redeemedPublic": "{{code}} was already available to you; it applies by itself when you order",
+    "redeemErr": {
+      "unknown_code": "That code doesn't exist or is no longer valid",
+      "already_have": "This code is already in your wallet",
+      "code_expired": "This code has expired",
+      "code_used": "You've used up this code",
+      "code_paused": "This code is paused, try again later",
+      "code_sold_out": "This code has run out",
+      "too_many_tries": "Too many wrong codes, try again in an hour",
+      "unknown": "Couldn't add the code, try again later"
+    },
+    "usableNow": "Usable now ({{count}})",
+    "autoApplied": "Giftie picks the best combination when you order: at most one discount voucher and one delivery voucher.",
+    "notUsable": "Used, paused or expired",
+    "fromMine": "Yours",
+    "fromGiftie": "Giftie",
+    "byCode": "added by code",
+    "usesLeft": "{{count}} uses left",
+    "state": {
+      "used": "Used",
+      "expired": "Expired {{date}}",
+      "upcoming": "Starts {{date}}",
+      "paused": "Paused",
+      "soldOut": "Run out"
+    }
   },
   "orderDetail": {
     "title": "Order details",
@@ -920,7 +949,8 @@
       "leadHint": "Earliest delivery after this many days",
       "capacity": "Orders per slot",
       "capacityHint": "Leave empty for unlimited",
-      "fee": "Delivery fee (₫)"
+      "fee": "Delivery fee (₫)",
+      "codeOnly": "Code only (users type it in their Wallet; not shown in deals)"
     },
     "type": {
       "percent": "% off",
@@ -1075,6 +1105,7 @@
     "pickPerson": "Pick who it is for",
     "needAddress": "Enter a delivery address",
     "pickSlot": "Pick a delivery time",
-    "notDeliverable": "The shop doesn’t deliver to {{area}} (only {{areas}})"
+    "notDeliverable": "The shop doesn’t deliver to {{area}} (only {{areas}})",
+    "used": "Used"
   }
 }

@@ -250,6 +250,18 @@ export interface Voucher {
   usedCount?: number
   discountGiven?: number
   reviewNote?: string
+  // Hidden from the deals: a user types the code in the Wallet to add it (shared/partners.ts redeemCode)
+  codeOnly?: boolean
+}
+
+// Where a voucher in the Wallet comes from, and whether it can be used right now
+export type VoucherState = 'usable' | 'used' | 'expired' | 'upcoming' | 'paused' | 'soldOut'
+export interface WalletVoucher extends Voucher {
+  source: 'mine' | 'shop' | 'giftie'
+  state: VoucherState
+  timesUsed: number
+  shopName?: string
+  redeemed?: boolean // added with its code
 }
 
 export interface OrderItem {
@@ -633,6 +645,7 @@ export interface OfferInput {
   budget?: number
   usageCap?: number
   perUserLimit?: number
+  codeOnly?: boolean
 }
 
 export interface BudgetInsight {
@@ -664,7 +677,8 @@ export interface ApiRoutes {
   // Create the payment PIN (no currentPin needed the first time), or change it (403 wrong_pin, 400 invalid_pin)
   'POST /me/pin': { req: { pin: string; currentPin?: string }; res: UserProfile }
   'GET /ledger': { req: void; res: LedgerEntry[] }
-  'GET /vouchers': { req: void; res: Voucher[] }
+  'GET /vouchers': { req: void; res: WalletVoucher[] }
+  'POST /vouchers/redeem': { req: { code: string }; res: { voucher: WalletVoucher; alreadyPublic: boolean } }
   'POST /wallet/topup/momo': { req: { amount: number }; res: { payUrl: string; orderId: string } }
 
   // --- people & occasions ---
@@ -761,7 +775,7 @@ export interface ApiRoutes {
   'GET /orders/:id/slots': { req: void; res: DeliverySlot[] }
 
   // ---------- Shop tab: browse shops and buy without the assistant ----------
-  'GET /shop': { req: void; res: { shops: ShopSummary[]; deals: Voucher[]; products: (Product & { shopName: string })[] } }
+  'GET /shop': { req: void; res: { shops: ShopSummary[]; deals: WalletVoucher[]; products: (Product & { shopName: string })[] } }
   'GET /shop/:id': { req: void; res: { shop: ShopSummary; products: Product[]; offers: Voucher[] } }
   'POST /shop/quote': {
     req: Pick<ShopCheckout, 'items' | 'slotId' | 'deliverTo' | 'address'> & { recipientId?: string; date?: string }
