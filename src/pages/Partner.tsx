@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { OrderStatusChip } from '../components/orders/OrderStatusChip'
 import { ErrorState, SkeletonList } from '../components/shell/States'
+import { NewOrderAlert } from '../components/web/NewOrderAlert'
 import { RefundPanel } from '../components/web/RefundPanel'
 import { Button, Card, Field, Input, Pager, Pill, SearchBox, Select, Table, Tile, WebBody, WebHeader, td, th, usePaged } from '../components/web/Web'
 import { ApiFailure, api } from '../lib/api'
@@ -17,6 +18,7 @@ import {
   usePartnerRedemptions,
   usePartnerSettings,
   usePartnerVouchers,
+  useWaitingOrders,
 } from '../lib/partnerQueries'
 import { useMe } from '../lib/queries'
 import { refundLeft } from '../lib/refund'
@@ -52,9 +54,10 @@ export default function PartnerPage() {
   const overview = usePartnerMe(isShop)
   const [tab, setTab] = useState<Tab>('overview')
   const o = overview.data
+  const { waiting } = useWaitingOrders()
   const tabs: { id: Tab; label: string; badge?: number }[] = [
     { id: 'overview', label: t('partner.tabs.overview') },
-    { id: 'orders', label: t('partner.tabs.orders'), badge: o?.stats.waiting },
+    { id: 'orders', label: t('partner.tabs.orders'), badge: waiting.length || undefined },
     { id: 'products', label: t('partner.tabs.products') },
     { id: 'vouchers', label: t('partner.tabs.vouchers') },
     { id: 'delivery', label: t('partner.tabs.delivery') },
@@ -106,6 +109,7 @@ export default function PartnerPage() {
         {o.partner.status === 'suspended' && (
           <p className="rounded-2xl bg-danger-soft p-4 text-sm text-danger">⛔ {t('partner.suspended')}</p>
         )}
+        <NewOrderAlert onOpen={() => setTab('orders')} />
         {tab === 'overview' && <Overview o={o} onTab={setTab} />}
         {tab === 'orders' && <Orders />}
         {tab === 'products' && <Products shop={o.partner} />}

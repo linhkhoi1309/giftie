@@ -7,7 +7,13 @@ import { api } from './api'
 export const usePartnerMe = (enabled = true) =>
   useQuery({ queryKey: ['partner', 'me'], queryFn: () => api('GET /partner/me'), enabled })
 export const usePartnerOrders = () =>
-  useQuery({ queryKey: ['partner', 'orders'], queryFn: () => api('GET /partner/orders'), refetchInterval: 20_000 })
+  // Every 15 s, also in a background tab: a new order must be noticed within its 30-minute acceptance window
+  useQuery({
+    queryKey: ['partner', 'orders'],
+    queryFn: () => api('GET /partner/orders'),
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: true,
+  })
 export const usePartnerProducts = () => useQuery({ queryKey: ['partner', 'products'], queryFn: () => api('GET /partner/products') })
 export const usePartnerVouchers = () => useQuery({ queryKey: ['partner', 'vouchers'], queryFn: () => api('GET /partner/vouchers') })
 export const usePartnerRedemptions = () =>
@@ -34,4 +40,13 @@ export function useAct<T, A>(fn: (args: A) => Promise<T>, scope: 'partner' | 'ad
       if (scope === 'admin') void qc.invalidateQueries({ queryKey: ['admin', 'overview'] })
     },
   })
+}
+
+// Orders waiting for this shop to accept, most urgent first (the portal's new-order alert and Orders badge)
+export function useWaitingOrders() {
+  const orders = usePartnerOrders()
+  const waiting = (orders.data ?? [])
+    .filter((o) => o.status === 'paid' && o.autoFulfil === false)
+    .sort((a, b) => (a.acceptBy ?? '').localeCompare(b.acceptBy ?? ''))
+  return { waiting, loaded: orders.isSuccess }
 }

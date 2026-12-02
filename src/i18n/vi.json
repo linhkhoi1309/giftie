@@ -1033,7 +1033,16 @@
     "heldSub": "Tiền đơn đã giao được giữ {{days}} ngày để xử lý hoàn tiền",
     "heldNext": "Giữ {{days}} ngày sau khi giao · khoản tiếp theo có thể rút từ {{date}}",
     "heldUntil": "Có thể rút từ {{date}}",
-    "withdrawAmount": "Rút {{amount}}"
+    "withdrawAmount": "Rút {{amount}}",
+    "alert": {
+      "waiting_one": "{{count}} đơn mới đang chờ bạn nhận",
+      "waiting_other": "{{count}} đơn mới đang chờ bạn nhận",
+      "timeLeft_one": "Đơn gấp nhất còn {{count}} phút, quá hạn sẽ tự hoàn tiền cho khách",
+      "timeLeft_other": "Đơn gấp nhất còn {{count}} phút, quá hạn sẽ tự hoàn tiền cho khách",
+      "open": "Xem và nhận đơn",
+      "soundOn": "Âm báo: bật",
+      "soundOff": "Âm báo: tắt"
+    }
   },
   "adminShops": {
     "tabs": {

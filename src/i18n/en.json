@@ -1033,7 +1033,16 @@
     "heldSub": "Money from delivered orders is held {{days}} days for refunds",
     "heldNext": "Held {{days}} days after delivery · next release on {{date}}",
     "heldUntil": "Available from {{date}}",
-    "withdrawAmount": "Withdraw {{amount}}"
+    "withdrawAmount": "Withdraw {{amount}}",
+    "alert": {
+      "waiting_one": "{{count}} new order is waiting for you to accept",
+      "waiting_other": "{{count}} new orders are waiting for you to accept",
+      "timeLeft_one": "The most urgent has {{count}} minute left; after that the customer is refunded",
+      "timeLeft_other": "The most urgent has {{count}} minutes left; after that the customer is refunded",
+      "open": "View and accept",
+      "soundOn": "Sound on",
+      "soundOff": "Sound off"
+    }
   },
   "adminShops": {
     "tabs": {
