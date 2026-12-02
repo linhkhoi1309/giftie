@@ -60,6 +60,14 @@ if [ "$(aws dynamodb describe-time-to-live --table-name "$TABLE_NAME" --query Ti
   aws dynamodb update-time-to-live --table-name "$TABLE_NAME" --time-to-live-specification Enabled=true,AttributeName=ttl >/dev/null
 fi
 
+# ---------- Backups: point-in-time recovery, 35 days (infra/backup.sh restores and snapshots) ----------
+if [ "$(aws dynamodb describe-continuous-backups --table-name "$TABLE_NAME" \
+    --query ContinuousBackupsDescription.PointInTimeRecoveryDescription.PointInTimeRecoveryStatus --output text)" != ENABLED ]; then
+  say "enabling point-in-time recovery"
+  aws dynamodb update-continuous-backups --table-name "$TABLE_NAME" \
+    --point-in-time-recovery-specification PointInTimeRecoveryEnabled=true >/dev/null
+fi
+
 # ---------- Bedrock guardrail for chat input and card text (B2.8). The Lambda role may apply it. If creating it is
 # refused, the code falls back to its denylist + Nova Micro check (backend/shared/moderation.ts). Input filters
 # are milder than output ones: a false positive on a chat message ends the whole turn, a flagged card option is

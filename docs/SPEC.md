@@ -492,6 +492,7 @@ The agent is a separate URL (`VITE_AGENT_URL`, §4.1).
 | Area | Requirement |
 |---|---|
 | Security | Function URLs are public; every private route verifies the Cognito token. Secrets are masked before storage. Catalog content is untrusted data. Card and fund public pages expose no message text in previews. Only same-app redirects after login |
+| Backups | Point-in-time recovery on the table (35 days, any second; `setup.sh` turns it on) and named snapshots that never expire (`bash infra/backup.sh snapshot <label>`, e.g. before judging). A restore creates a new table (`backup.sh restore <snapshot or time>`); `backup.sh use <table>` points the app at it after a sign-in check, and switches back if the check fails. Nothing is ever restored over the live table |
 | Privacy | Chats and traces expire after 30 days; memories can be viewed and deleted (§5.10) |
 | Consistency | Money writes are transactional with optimistic locks; status writes are conditional; jobs are idempotent. `infra/check-money.sh` verifies after smoke tests and before judging that the ledger chain, the debits for paid orders, fund collected = contributions paid, and refunds ≤ paid all hold |
 | Capacity | The account allows at most 10 concurrent Lambdas, so about 10 simultaneous chats. Rate limit 40 turns per user per hour. Load test at 8 concurrent chats (B4.13) still to do |
@@ -514,7 +515,7 @@ The agent is a separate URL (`VITE_AGENT_URL`, §4.1).
   - AI-generated card images (Stability needs an AWS Marketplace subscription; theme-matched pre-made backgrounds are used instead)
 - **Agent:** probabilistic. Nudges and server checks cover the known failure patterns, but new conversation shapes can still go off-script; money safety never depends on the model (M1–M4).
 - **Operations:** manual deploys from CloudShell, a single sandbox account and environment. Monitoring (`infra/monitoring.sh`): CloudWatch dashboard `giftie`, 14 alarms, metrics from the app's log lines, 30-day log retention; the alarms don't notify anyone yet, and there is no uptime check or tracing.
-- **Before a real launch:** a real payment provider and merchant integration, real identity (MoMo account linking), monitoring and alerting, a load-tested capacity plan above the 10-Lambda limit, staging + CI deploys, backups, and a privacy and payments compliance review.
+- **Before a real launch:** a real payment provider and merchant integration, real identity (MoMo account linking), monitoring and alerting, a load-tested capacity plan above the 10-Lambda limit, staging + CI deploys, cross-region backup copies (AWS Backup needs an IAM role this account can't create), and a privacy and payments compliance review.
 
 ---
 

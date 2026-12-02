@@ -4,7 +4,9 @@ export AWS_DEFAULT_REGION=$AWS_REGION
 ACCOUNT_ID=968055598158
 LAMBDA_ROLE_ARN=arn:aws:iam::$ACCOUNT_ID:role/hackathon-bedrock-lambda   # pre-made by the organisers (PLAN.md §2.1)
 
-TABLE_NAME=giftie
+# The table the app uses: giftie, or a restored copy chosen with `infra/backup.sh use` (kept in CloudShell's home).
+# An explicit TABLE_NAME=… in the environment wins.
+TABLE_NAME=${TABLE_NAME:-$(cat ~/.giftie-table 2>/dev/null || echo giftie)}
 USER_POOL_NAME=giftie-users
 USER_POOL_CLIENT_NAME=giftie-web
 AMPLIFY_APP_NAME=giftie
