@@ -133,7 +133,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => void logOut()}
-                  className="shrink-0 text-sm font-semibold text-danger"
+                  className="tap shrink-0 text-sm font-semibold text-danger"
                 >
                   {t('settings.signOut')}
                 </button>
@@ -256,7 +256,7 @@ export default function SettingsPage() {
                   type="button"
                   aria-pressed={i18n.language === l}
                   onClick={() => changeLanguage(l)}
-                  className={`rounded-full px-3 py-1 whitespace-nowrap ${i18n.language === l ? 'bg-brand text-white' : 'text-brand'}`}
+                  className={`tap rounded-full px-3 whitespace-nowrap ${i18n.language === l ? 'bg-brand text-white' : 'text-brand'}`}
                 >
                   {l === 'vi' ? 'Tiếng Việt' : 'English'}
                 </button>
@@ -332,7 +332,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => navigate('/welcome?next=/settings')}
-            className="self-center text-sm font-semibold text-brand"
+            className="tap self-center text-sm font-semibold text-brand"
           >
             {t('settings.replayIntro')}
           </button>
@@ -383,7 +383,7 @@ function AddressRow({ address }: { address?: string }) {
             setValue(address ?? '')
             setEditing(true)
           }}
-          className="shrink-0 font-semibold text-brand"
+          className="tap shrink-0 font-semibold text-brand"
         >
           {address ? t('people.edit') : `+ ${t('settings.addressAdd')}`}
         </button>

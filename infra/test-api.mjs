@@ -110,7 +110,7 @@ expect('D9', 'unknown occasion type → 400', await occ({ type: 'xmas' }), 400)
 expect('D9', 'title of 81 characters → 400', await occ({ title: 'x'.repeat(81) }), 400)
 const o60 = await occ({ reminderDaysBefore: 60 })
 expect('D9', 'reminderDaysBefore 60 → 200', o60, 200)
-if (o60.body?.id) expect('D9', 'delete the occasion → 200', await call('khoi', 'DELETE', `/occasions/${o60.body.id}`), 200)
+if (o60.body?.id) expect('D9', 'delete the occasion → 204', await call('khoi', 'DELETE', `/occasions/${o60.body.id}`), 204)
 expect('D9', 'delete an unknown occasion → 404', await call('khoi', 'DELETE', '/occasions/nope'), 404)
 expect('D10', 'polish without a draft → 400', await call('khoi', 'POST', '/cards/compose', { mode: 'polish', style: 'wishes', length: 'short', language: 'vi' }), 400)
 
@@ -344,7 +344,7 @@ await act(e, 'accept')
 await act(e, 'failed', { reason: 'Sai địa chỉ' })
 expect('9.4.6', 'user takes a refund of a failed delivery', await call('khoi', 'POST', `/orders/${e}/refund`), 200)
 check('R4', 'the user’s refund is in the audit log', (await call('lan', 'GET', '/admin/audit')).body.some((x) => x.actorRole === 'user' && x.action === 'order.refund' && x.target === `khoi/${e}`))
-expect('9.4.10', 'after everything is finished, the person can be deleted', await call('khoi', 'DELETE', `/recipients/${qa?.id}`), 200)
+expect('9.4.10', 'after everything is finished, the person can be deleted', await call('khoi', 'DELETE', `/recipients/${qa?.id}`), 204)
 
 // ================================================================ P2, P3: suspend a shop, disable an account
 section('§9.1 P2–P3 suspension and disabling')

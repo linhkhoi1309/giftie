@@ -54,7 +54,7 @@ function SectionTitle({ children, to }: { children: string; to?: string }) {
     <div className="flex items-center justify-between px-1">
       <h2 className="text-sm font-semibold text-muted uppercase">{children}</h2>
       {to && (
-        <Link to={to} className="text-sm font-semibold text-brand">
+        <Link to={to} className="tap text-sm font-semibold text-brand">
           {t('home.seeAll')}
         </Link>
       )}
@@ -131,7 +131,7 @@ function Upcoming() {
               </span>
               <Link
                 to={c.link}
-                className="mt-1 rounded-full bg-brand-soft py-1.5 text-center text-xs font-semibold text-brand"
+                className="tap mt-1 justify-center rounded-full bg-brand-soft text-center text-xs font-semibold text-brand"
               >
                 {t('people.plan')}
               </Link>
@@ -194,7 +194,7 @@ function BudgetWidget() {
         )}
         <Link
           to={askLink(t('home.budgetPrompt'))}
-          className="self-start text-sm font-semibold text-brand"
+          className="tap self-start text-sm font-semibold text-brand"
         >
           {t('home.budgetPlan')} ›
         </Link>

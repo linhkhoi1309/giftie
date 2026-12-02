@@ -83,3 +83,10 @@ body {
     transform: translate3d(var(--dx), 110vh, 0) rotate(var(--rot));
   }
 }
+
+/* A tap target of at least 40 px for small text buttons and links (SPEC §9.6 U5) */
+@utility tap {
+  min-height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+}

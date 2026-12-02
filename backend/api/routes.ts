@@ -30,7 +30,7 @@ import { advanceOrders, approveOrder } from '../shared/orders'
 import { payments } from '../shared/payment'
 import { redeemCode, walletVouchers } from '../shared/partners'
 import { checkPin, hasPin, setPin } from '../shared/pin'
-import { addPerson, deletePerson, syncBirthday, type NewPerson } from '../shared/people'
+import { addPerson, deletePerson, kinshipFor, syncBirthday, type NewPerson } from '../shared/people'
 import { createOccasion, reminderJobId } from '../shared/reminders'
 import * as repo from '../shared/repo'
 import { moveTime } from '../shared/timeMachine'
@@ -63,7 +63,7 @@ function recipientFields(b: Record<string, unknown>, partial: boolean): Partial<
   const fields: Partial<Recipient> = {
     name: partial ? v.optStr(b.name, 'name', 60) : v.str(b.name, 'name', 60),
     relationship: partial ? v.optStr(b.relationship, 'relationship', 40) : v.str(b.relationship, 'relationship', 40),
-    kinshipTerm: partial ? v.optStr(b.kinshipTerm, 'kinshipTerm', 20) : v.str(b.kinshipTerm, 'kinshipTerm', 20),
+    kinshipTerm: v.optStr(b.kinshipTerm, 'kinshipTerm', 20),
     birthday: v.optIsoDate(b.birthday, 'birthday'),
     address: v.optStr(b.address, 'address', 200),
     deliveryArea: v.optStr(b.deliveryArea, 'deliveryArea', 40),
@@ -76,6 +76,9 @@ function recipientFields(b: Record<string, unknown>, partial: boolean): Partial<
     for (const k of ['birthday', 'address', 'deliveryArea', 'notes', 'email'] as const) if (b[k] === '') fields[k] = ''
   return fields
 }
+
+// No kinship term given: how the sender usually calls them, from a title in the name or the relationship (SPEC §5.10)
+const withKinship = (p: NewPerson): NewPerson => ({ ...p, kinshipTerm: p.kinshipTerm || kinshipFor(p.name, p.relationship) })
 
 // Where the gift email goes; '' clears it on PATCH
 function optEmail(raw: unknown): string | undefined {
@@ -192,7 +195,7 @@ export const routes: Routes = {
     const b = v.obj(body)
     const { recipient } = await addPerson(
       user.userId,
-      recipientFields(b, false) as NewPerson,
+      withKinship(recipientFields(b, false) as NewPerson),
       v.strArray(b.memories, 'memories', 20, 300),
     )
     return recipient

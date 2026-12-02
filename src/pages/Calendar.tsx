@@ -244,7 +244,7 @@ export default function CalendarPage() {
                   {left >= 0 && (
                     <Link
                       to={it.link}
-                      className="shrink-0 rounded-full border border-brand/30 px-3 py-1.5 text-xs font-semibold text-brand"
+                      className="tap shrink-0 rounded-full border border-brand/30 px-3 text-xs font-semibold text-brand"
                     >
                       {it.holiday ? t('calendar.suggest') : t('people.plan')}
                     </Link>

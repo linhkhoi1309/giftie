@@ -48,7 +48,7 @@ function AddPerson({ onClose, onSaved, person }: Omit<Props, 'open'>) {
       const fields = {
         name: name.trim(),
         relationship,
-        kinshipTerm: kinship.trim() || name.trim(),
+        kinshipTerm: kinship.trim() || undefined, // empty: the server picks one from the relationship
         interests: interests
           .split(/[,;\n]/)
           .map((s) => s.trim())

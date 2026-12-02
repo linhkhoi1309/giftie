@@ -50,7 +50,7 @@ export default function ShopPage() {
       (!q || [p.name, p.shopName, p.description, ...p.tags].some((x) => fold(x).includes(q))),
   )
   const chip = (on: boolean) =>
-    `shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${on ? 'border-brand bg-brand text-white' : 'border-line bg-surface text-muted'}`
+    `tap shrink-0 rounded-full border px-3 text-xs font-semibold ${on ? 'border-brand bg-brand text-white' : 'border-line bg-surface text-muted'}`
 
   return (
     <>

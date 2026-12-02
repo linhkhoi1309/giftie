@@ -295,7 +295,8 @@ export const partnerRoutes: Routes = {
   'POST /partner/members': async ({ user, body }) => {
     const { shop } = await requireShop(user.userId, { owner: true })
     const email = v.str(v.obj(body).email, 'email', 120).trim().toLowerCase()
-    if (!isEmail(email)) throw new HttpError(400, 'invalid_email', 'email is not a valid address')
+    // An email, or a demo username (the demo accounts sign in with one), like the owner of a new shop
+    if (!isEmail(email) && !/^[a-z0-9._-]{3,40}$/.test(email)) throw new HttpError(400, 'invalid_email', 'email is not a valid address')
     const other = await getMember(email)
     if (other && other.partnerId !== shop.id) throw new HttpError(409, 'member_elsewhere', 'This person works for another shop')
     await transact([putMemberWrite({ userId: email, partnerId: shop.id, role: 'staff', addedAt: new Date().toISOString() })])
