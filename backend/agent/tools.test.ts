@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { UiBlock } from '../../src/shared/contracts'
-import { SLOT_PICK, dropRepeatedOptions, resolveSlot } from './tools'
+import { SLOT_PICK, dropRepeatedOptions, fixKinshipPronouns, resolveSlot, tools } from './tools'
 
 const shown: UiBlock[] = [
   {
@@ -65,5 +65,28 @@ describe('request_approval slot resolution', () => {
     expect(SLOT_PICK.test('Giao T2, 30/11, 09:00–11:00')).toBe(true)
     expect(SLOT_PICK.test('Deliver Mon, 30/11, 09:00–11:00')).toBe(true)
     expect(SLOT_PICK.test('giao hàng mấy giờ?')).toBe(false)
+  })
+})
+
+describe('kinship wording, catalog label, chat restore and email validation', () => {
+  it('rewrites "cô ấy"/"bà ấy" and "anh ấy"/"ông ấy" to family kinship terms', () => {
+    expect(fixKinshipPronouns('Mình tìm được vài món, hy vọng cô ấy sẽ thích!', 'mẹ')).toBe(
+      'Mình tìm được vài món, hy vọng mẹ sẽ thích!',
+    )
+    expect(fixKinshipPronouns('Cô ấy thích trà sen và bà ấy không ăn đồ ngọt.', 'mẹ')).toBe(
+      'Mẹ thích trà sen và mẹ không ăn đồ ngọt.',
+    )
+    expect(fixKinshipPronouns('Ông ấy thích cà phê phin, chắc anh ấy sẽ ưng.', 'ba')).toBe(
+      'Ba thích cà phê phin, chắc ba sẽ ưng.',
+    )
+    expect(dropRepeatedOptions('Hy vọng cô ấy thích món này!', [], 'mẹ')).toBe('Hy vọng mẹ thích món này!')
+    expect(fixKinshipPronouns('Cô ấy thích matcha', 'bạn')).toBe('Cô ấy thích matcha')
+  })
+
+  it('uses partner-shop wording without hardcoded 80-item count on search_catalog', () => {
+    const search = tools.find((t) => t.name === 'search_catalog')!
+    expect(search.label('vi', { budgetMax: 500_000 })).toBe('Tìm quà ở các cửa hàng đối tác')
+    expect(search.label('en', { budgetMax: 500_000 })).toBe('Searching partner shops')
+    expect(search.description).not.toContain('80')
   })
 })

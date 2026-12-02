@@ -210,7 +210,12 @@
     "cardChip1": "Write a lục bát card",
     "cardChip2": "Write a short wish",
     "cardChip3": "No card",
-    "pickSlotAgain": "One step left: pick a delivery time, then Giftie makes the order for you to approve"
+    "pickSlotAgain": "One step left: pick a delivery time, then Giftie makes the order for you to approve",
+    "history": "Chat history",
+    "historyTitle": "Recent chats",
+    "historyEmpty": "No saved chats yet.",
+    "newChat": "New",
+    "newChatFull": "Start a new chat"
   },
   "people": {
     "title": "Your people",
@@ -379,7 +384,10 @@
     "title": "Waiting for your approval",
     "withinCap": "Within your limits",
     "overCap": "Over your limit",
-    "review": "Review & pay"
+    "review": "Review & pay",
+    "cancel": "Cancel order",
+    "cancelling": "Cancelling…",
+    "confirmCancel": "Confirm cancel"
   },
   "confirm": {
     "title": "Confirm gift",
@@ -666,7 +674,10 @@
     "daysBefore": "{{count}} days",
     "save": "Save occasion",
     "saveError": "Couldn't save. Please try again.",
-    "monthCount": "Month {{month}} · {{count}} occasions"
+    "monthCount": "Month {{month}} · {{count}} occasions",
+    "namePlaceholder": "e.g. Team farewell, Housewarming",
+    "needWhoOrName": "Pick a person or enter a name for this occasion.",
+    "deleteOccasion": "Delete {{title}}"
   },
   "occasionType": {
     "birthday": "Birthday",
@@ -1042,7 +1053,12 @@
       "open": "View and accept",
       "soundOn": "Sound on",
       "soundOff": "Sound off"
-    }
+    },
+    "paid": "Paid {{amount}}",
+    "listPrice": "list price {{amount}}",
+    "withdrawConfirm": "Withdraw {{amount}} to the shop’s bank account? The {{held}} on hold stays until it is released.",
+    "windowFrom": "Window {{n}}: from",
+    "windowTo": "Window {{n}}: to"
   },
   "adminShops": {
     "tabs": {
@@ -1179,7 +1195,8 @@
     "giftieGetsBack": "Giftie gets back {{amount}} of voucher funding",
     "beforeDelivery": "The customer gets back {{amount}} from the money Giftie holds: the shop hasn't been paid for this order, so nothing is taken from it.",
     "tooMuch": "At most {{amount}}",
-    "confirm": "Refund {{amount}}"
+    "confirm": "Refund {{amount}}",
+    "tooLittle": "From {{min}} to {{max}}"
   },
   "printCard": {
     "title": "Printed card · {{name}}",
@@ -1188,5 +1205,30 @@
     "size": "12 × 15 cm",
     "print": "Print / Save as PDF",
     "pdfHint": "In the print dialog, pick a printer, or choose \"Save as PDF\" to export a file. Turn on \"Background graphics\" if the card background comes out white."
+  },
+  "apiError": {
+    "unknown": "That didn't work. Try again later.",
+    "bad_request": "Some fields are not valid: check what you entered.",
+    "forbidden": "You're not allowed to do this.",
+    "owner_only": "Only the shop owner can do this.",
+    "shop_suspended": "This shop is suspended: contact Giftie.",
+    "account_disabled": "This account is disabled.",
+    "not_found": "Not found; it may have been deleted.",
+    "bad_status": "The order has changed: reload and try again.",
+    "changed": "This just changed: reload and try again.",
+    "bad_code": "A code is 3–20 letters or digits, no accents or spaces.",
+    "code_taken": "That code is taken: choose another.",
+    "bad_value": "A percent voucher is 1–90%.",
+    "bad_date": "That date is not valid.",
+    "bad_area": "Your shop doesn't deliver there yet: add the area under Delivery first.",
+    "bad_window": "A delivery window must start before it ends.",
+    "reason_required": "Please give a reason.",
+    "not_refundable": "This order can't be refunded further.",
+    "nothing_to_withdraw": "Nothing is available to withdraw yet.",
+    "invalid_email": "That email address isn't valid.",
+    "member_elsewhere": "This person works for another shop.",
+    "owner": "The shop owner can't be removed.",
+    "self": "You can't disable your own account.",
+    "shop_exists": "A shop with this name exists."
   }
 }

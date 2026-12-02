@@ -210,7 +210,12 @@
     "cardChip1": "Viết thiệp lục bát",
     "cardChip2": "Viết lời chúc ngắn",
     "cardChip3": "Không cần thiệp",
-    "pickSlotAgain": "Còn bước chọn giờ giao, rồi Giftie tạo đơn để bạn duyệt"
+    "pickSlotAgain": "Còn bước chọn giờ giao, rồi Giftie tạo đơn để bạn duyệt",
+    "history": "Lịch sử trò chuyện",
+    "historyTitle": "Trò chuyện gần đây",
+    "historyEmpty": "Chưa có cuộc trò chuyện nào.",
+    "newChat": "Mới",
+    "newChatFull": "Cuộc trò chuyện mới"
   },
   "people": {
     "title": "Người thân",
@@ -379,7 +384,10 @@
     "title": "Đơn chờ bạn duyệt",
     "withinCap": "Trong hạn mức của bạn",
     "overCap": "Vượt hạn mức của bạn",
-    "review": "Xem lại & thanh toán"
+    "review": "Xem lại & thanh toán",
+    "cancel": "Huỷ đơn",
+    "cancelling": "Đang huỷ…",
+    "confirmCancel": "Xác nhận huỷ"
   },
   "confirm": {
     "title": "Xác nhận quà tặng",
@@ -666,7 +674,10 @@
     "daysBefore": "{{count}} ngày",
     "save": "Lưu dịp",
     "saveError": "Chưa lưu được. Thử lại nhé.",
-    "monthCount": "Tháng {{month}} · {{count}} dịp"
+    "monthCount": "Tháng {{month}} · {{count}} dịp",
+    "namePlaceholder": "VD: Chia tay đồng nghiệp, Tân gia",
+    "needWhoOrName": "Chọn người nhận hoặc đặt tên cho dịp này nhé.",
+    "deleteOccasion": "Xoá {{title}}"
   },
   "occasionType": {
     "birthday": "Sinh nhật",
@@ -1042,7 +1053,12 @@
       "open": "Xem và nhận đơn",
       "soundOn": "Âm báo: bật",
       "soundOff": "Âm báo: tắt"
-    }
+    },
+    "paid": "Khách trả {{amount}}",
+    "listPrice": "giá {{amount}}",
+    "withdrawConfirm": "Rút {{amount}} về tài khoản ngân hàng của cửa hàng? {{held}} đang tạm giữ sẽ ở lại cho tới ngày được rút.",
+    "windowFrom": "Khung giờ {{n}}: bắt đầu",
+    "windowTo": "Khung giờ {{n}}: kết thúc"
   },
   "adminShops": {
     "tabs": {
@@ -1179,7 +1195,8 @@
     "giftieGetsBack": "Giftie thu lại {{amount}} tiền voucher đã tài trợ",
     "beforeDelivery": "Khách nhận lại {{amount}} từ tiền Giftie đang giữ: cửa hàng chưa được trả tiền cho đơn này nên không bị trừ.",
     "tooMuch": "Tối đa {{amount}}",
-    "confirm": "Hoàn {{amount}}"
+    "confirm": "Hoàn {{amount}}",
+    "tooLittle": "Từ {{min}} đến {{max}}"
   },
   "printCard": {
     "title": "Thiệp in · {{name}}",
@@ -1188,5 +1205,30 @@
     "size": "khổ 12 × 15 cm",
     "print": "In / Lưu PDF",
     "pdfHint": "Trong hộp thoại in, chọn máy in, hoặc chọn \"Lưu dưới dạng PDF\" để xuất file. Bật \"Đồ hoạ nền\" nếu nền thiệp bị trắng."
+  },
+  "apiError": {
+    "unknown": "Chưa thực hiện được. Thử lại sau nhé.",
+    "bad_request": "Thông tin chưa hợp lệ, kiểm tra lại các ô đã nhập.",
+    "forbidden": "Bạn không có quyền làm việc này.",
+    "owner_only": "Chỉ chủ cửa hàng mới làm được việc này.",
+    "shop_suspended": "Cửa hàng đang bị tạm khoá: liên hệ Giftie.",
+    "account_disabled": "Tài khoản này đã bị khoá.",
+    "not_found": "Không tìm thấy, có thể đã bị xoá.",
+    "bad_status": "Đơn đã đổi trạng thái, tải lại trang rồi thử lại.",
+    "changed": "Dữ liệu vừa thay đổi, tải lại trang rồi thử lại.",
+    "bad_code": "Mã gồm 3–20 chữ cái hoặc chữ số, không dấu, không khoảng trắng.",
+    "code_taken": "Mã này đã có người dùng, chọn mã khác.",
+    "bad_value": "Voucher phần trăm chỉ từ 1 đến 90%.",
+    "bad_date": "Ngày chưa đúng.",
+    "bad_area": "Cửa hàng chưa giao tới khu vực này: thêm khu vực ở mục Giao hàng trước.",
+    "bad_window": "Khung giờ chưa đúng: giờ bắt đầu phải trước giờ kết thúc.",
+    "reason_required": "Hãy nhập lý do.",
+    "not_refundable": "Đơn này không thể hoàn thêm.",
+    "nothing_to_withdraw": "Chưa có khoản nào có thể rút.",
+    "invalid_email": "Email chưa đúng định dạng.",
+    "member_elsewhere": "Người này đang làm cho cửa hàng khác.",
+    "owner": "Không thể xoá chủ cửa hàng.",
+    "self": "Bạn không thể tự khoá tài khoản của mình.",
+    "shop_exists": "Đã có cửa hàng trùng tên."
   }
 }

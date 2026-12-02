@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Link, useLocation, useParams } from 'react-router-dom'
@@ -10,7 +10,7 @@ import { CardStudio } from '../components/sheets/CardStudio'
 import { ConfirmSheet } from '../components/sheets/ConfirmSheet'
 import { ErrorState, SkeletonList } from '../components/shell/States'
 import { PageHeader } from '../components/shell/TopBar'
-import { ApiFailure } from '../lib/api'
+import { ApiFailure, api } from '../lib/api'
 import { formatShortDate } from '../lib/dates'
 import { formatVnd } from '../lib/format'
 import { orderTitle } from '../lib/orders'
@@ -43,7 +43,17 @@ export default function OrderDetailPage() {
   // The Shop tab's checkout lands here with the payment sheet already open
   const location = useLocation()
   const [payOpen, setPayOpen] = useState(() => (location.state as { pay?: boolean } | null)?.pay === true)
+  const [confirmCancel, setConfirmCancel] = useState(false)
   const [copied, setCopied] = useState(false)
+  const cancel = useMutation({
+    mutationFn: () => api('POST /orders/:id/cancel', { params: { id } }),
+    onSuccess: (cancelled) => {
+      queryClient.setQueryData<OrderWithCard>(['orders', id], (old) => (old ? { ...old, ...cancelled } : cancelled))
+      void queryClient.invalidateQueries({ queryKey: ['orders'], exact: true })
+      void queryClient.invalidateQueries({ queryKey: ['recipients'] })
+      void queryClient.invalidateQueries({ queryKey: ['vouchers'] })
+    },
+  })
 
   if (order.isPending)
     return (
@@ -106,13 +116,43 @@ export default function OrderDetailPage() {
           )}
           <p className="mt-1 text-2xl font-bold tabular-nums">{formatVnd(o.total)}</p>
           {o.status === 'pending_approval' && (
-            <button
-              type="button"
-              onClick={() => setPayOpen(true)}
-              className="mt-2 h-11 rounded-full bg-brand font-semibold text-white shadow-raised"
-            >
-              {t('approval.review')}
-            </button>
+            <div className="mt-2 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => setPayOpen(true)}
+                className="h-11 rounded-full bg-brand font-semibold text-white shadow-raised"
+              >
+                {t('approval.review')}
+              </button>
+              {confirmCancel ? (
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={cancel.isPending}
+                    onClick={() => cancel.mutate()}
+                    className="h-10 flex-1 rounded-full bg-danger text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    {cancel.isPending ? t('approval.cancelling') : t('approval.confirmCancel')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cancel.isPending}
+                    onClick={() => setConfirmCancel(false)}
+                    className="h-10 rounded-full border border-line px-4 text-sm font-semibold"
+                  >
+                    {t('settings.cancel')}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmCancel(true)}
+                  className="tap justify-center rounded-full border border-line text-sm font-semibold text-muted hover:text-danger"
+                >
+                  {t('approval.cancel')}
+                </button>
+              )}
+            </div>
           )}
         </section>
 

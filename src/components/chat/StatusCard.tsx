@@ -31,19 +31,31 @@ export function StatusCard({ orderId, status, cardUrl }: { orderId: string; stat
     </li>
   )
 
+  if (status === 'cancelled' || order.data?.status === 'cancelled') {
+    return (
+      <section className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-canvas p-4 text-sm">
+        <span className="text-muted">✕ {t('orders.status.cancelled')}</span>
+        <Link
+          to={`/orders/${orderId}`}
+          className="tap shrink-0 rounded-full border border-line bg-surface px-3 text-xs font-semibold"
+        >
+          {t('status.viewOrder')}
+        </Link>
+      </section>
+    )
+  }
+
   return (
     <section className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-success/30 bg-success-soft p-4">
       <ul className="flex flex-col gap-2 text-sm">
         {done(order.data ? t('status.paidAmount', { amount: formatVnd(order.data.total) }) : t(`orders.status.paid`))}
-        {status === 'cancelled'
-          ? null
-          : slot
-            ? done(
-                t('status.scheduled', {
-                  when: `${formatShortDate(slot.date, i18n.language, true)} · ${slot.from}–${slot.to}`,
-                }),
-              )
-            : status !== 'paid' && done(t(`orders.status.${status}`))}
+        {slot
+          ? done(
+              t('status.scheduled', {
+                when: `${formatShortDate(slot.date, i18n.language, true)} · ${slot.from}–${slot.to}`,
+              }),
+            )
+          : status !== 'paid' && done(t(`orders.status.${status}`))}
         {url && done(t('status.cardReady'))}
       </ul>
       <div className="flex gap-2">

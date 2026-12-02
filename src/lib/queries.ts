@@ -38,6 +38,14 @@ export const useNotifications = () =>
   useQuery({ queryKey: ['notifications'], queryFn: () => api('GET /notifications'), refetchInterval: 30_000 })
 export const useBudgetInsight = () => useQuery({ queryKey: ['insights', 'budget'], queryFn: () => api('GET /insights/budget') })
 export const useOccasions = () => useQuery({ queryKey: ['occasions'], queryFn: () => api('GET /occasions') })
+export const useConversations = () =>
+  useQuery({ queryKey: ['conversations'], queryFn: () => api('GET /conversations') })
+export const useConversation = (id: string, enabled = true) =>
+  useQuery({
+    queryKey: ['conversations', id],
+    queryFn: () => api('GET /conversations/:id', { params: { id } }),
+    enabled: !!id && enabled,
+  })
 
 export const occasionIcon: Record<OccasionType, string> = {
   birthday: '🎂',

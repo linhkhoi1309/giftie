@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { OrderStatusChip } from '../components/orders/OrderStatusChip'
 import { ErrorState, SkeletonList } from '../components/shell/States'
 import { NewOrderAlert } from '../components/web/NewOrderAlert'
+import { ErrorLine } from '../components/web/ErrorLine'
 import { RefundPanel } from '../components/web/RefundPanel'
-import { Button, Card, Field, Input, Pager, Pill, SearchBox, Select, Table, Tile, WebBody, WebHeader, td, th, usePaged } from '../components/web/Web'
-import { ApiFailure, api } from '../lib/api'
+import { Button, Card, ConfirmPanel, Field, Input, Pager, Pill, SearchBox, Select, Table, Tile, WebBody, WebHeader, td, th, usePaged } from '../components/web/Web'
+import { api } from '../lib/api'
 import { formatShortDate } from '../lib/dates'
 import { formatRelative, formatVnd, formatVndShort } from '../lib/format'
 import {
@@ -39,11 +40,6 @@ const AREAS = ['HCM', 'HN', 'DN']
 const CATEGORY_COMMISSION: Partial<Record<ProductCategory, number>> = { egift: 8, experiences: 15 }
 type Tab = 'overview' | 'orders' | 'products' | 'vouchers' | 'delivery' | 'payouts' | 'team'
 
-const errorText = (err: unknown) => (err instanceof ApiFailure ? err.body.message : err ? String(err) : null)
-const ErrorLine = ({ err }: { err: unknown }) => {
-  const text = errorText(err)
-  return text ? <p className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">{text}</p> : null
-}
 
 // Shop partner portal (docs/PARTNERS.md §3), a desktop web page for shop owners and staff: their orders to
 // accept and deliver, products and vouchers (reviewed by Giftie), delivery settings, payouts and team.
@@ -225,7 +221,11 @@ function OrderRow({ o, lang }: { o: ShopOrder; lang: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <OrderStatusChip status={o.status} />
         <span className="font-semibold">{o.items.map((i) => (i.quantity > 1 ? `${i.quantity} × ${i.name}` : i.name)).join(', ') || '—'}</span>
-        <span className="text-sm text-muted">{formatVnd(o.subtotal)}</span>
+        {/* What the customer paid (the refund limit); the list price beside it when vouchers changed it (U3) */}
+        <span className="text-sm text-muted tabular-nums">
+          {t('partner.paid', { amount: formatVnd(o.total) })}
+          {o.total !== o.subtotal && ` · ${t('partner.listPrice', { amount: formatVnd(o.subtotal) })}`}
+        </span>
         <span className="ml-auto text-xs text-muted">
           {formatRelative(o.createdAt, lang)} · #{o.id.slice(-6)}
         </span>
@@ -681,7 +681,9 @@ export const offerToInput = (o: Voucher): OfferInput => ({
 })
 
 export function OfferRows({ offers, onEdit, onStatus }: { offers: Voucher[]; onEdit: (o: Voucher) => void; onStatus: (o: Voucher, a: string) => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  // "1/1/2027" like the rest of the app (U6); the voucher ends at 23:59 Vietnam time that day
+  const day = (iso: string) => new Date(iso).toLocaleDateString(i18n.language === 'en' ? 'en-GB' : 'vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
   return (
     <Table
       head={
@@ -709,7 +711,7 @@ export function OfferRows({ offers, onEdit, onStatus }: { offers: Voucher[]; onE
             <td className={`${td} text-xs`}>
               {o.type === 'percent' ? `−${o.value}%` : `−${formatVndShort(o.value)}`}
               {o.minSpend ? ` · ${t('partner.from')} ${formatVndShort(o.minSpend)}` : ''} · {t('partner.until')}{' '}
-              {o.expiresAt.slice(0, 10)}
+              {day(o.expiresAt)}
             </td>
             <td className={`${td} text-right tabular-nums`}>
               {o.usedCount ?? 0}
@@ -884,9 +886,9 @@ function DeliveryForm({ shop, owner }: { shop: Partner; owner: boolean }) {
           <div className="flex flex-col gap-2">
             {windows.map((w, i) => (
               <div key={i} className="flex flex-wrap items-center gap-2">
-                <Input type="time" disabled={!owner} value={w.from} onChange={(e) => setWindow(i, { from: e.target.value })} className="w-32" />
+                <Input type="time" aria-label={t('partner.windowFrom', { n: i + 1 })} disabled={!owner} value={w.from} onChange={(e) => setWindow(i, { from: e.target.value })} className="w-32" />
                 <span>–</span>
-                <Input type="time" disabled={!owner} value={w.to} onChange={(e) => setWindow(i, { to: e.target.value })} className="w-32" />
+                <Input type="time" aria-label={t('partner.windowTo', { n: i + 1 })} disabled={!owner} value={w.to} onChange={(e) => setWindow(i, { to: e.target.value })} className="w-32" />
                 <Input
                   type="number"
                   min={0}
@@ -942,6 +944,7 @@ function Payouts({ owner }: { owner: boolean }) {
   const { t, i18n } = useTranslation()
   const payouts = usePartnerPayouts()
   const withdraw = useAct(() => api('POST /partner/payouts/withdraw'), 'partner')
+  const [confirming, setConfirming] = useState(false)
   if (payouts.isPending) return <SkeletonList rows={4} />
   if (payouts.isError) return <ErrorState onRetry={() => void payouts.refetch()} />
   const p = payouts.data
@@ -964,12 +967,23 @@ function Payouts({ owner }: { owner: boolean }) {
           sub={t('partner.commissionSub')}
         />
         <div className="flex flex-col justify-center gap-1 rounded-2xl bg-surface p-4 shadow-card">
-          <Button tone="brand" disabled={!owner || p.available <= 0 || withdraw.isPending} onClick={() => withdraw.mutate(undefined)}>
+          <Button tone="brand" disabled={!owner || p.available <= 0 || withdraw.isPending || confirming} onClick={() => setConfirming(true)}>
             🏦 {p.available > 0 ? t('partner.withdrawAmount', { amount: formatVnd(p.available) }) : t('partner.withdraw')}
           </Button>
           {!owner && <span className="text-xs text-muted">{t('partner.ownerOnly')}</span>}
         </div>
       </div>
+      {/* Moving the whole available balance out: say how much and what stays, then confirm (U4) */}
+      {confirming && (
+        <ConfirmPanel
+          tone="brand"
+          message={t('partner.withdrawConfirm', { amount: formatVnd(p.available), held: formatVnd(p.held) })}
+          confirmLabel={t('partner.withdrawAmount', { amount: formatVnd(p.available) })}
+          busy={withdraw.isPending}
+          onConfirm={() => withdraw.mutate(undefined, { onSettled: () => setConfirming(false) })}
+          onCancel={() => setConfirming(false)}
+        />
+      )}
       <ErrorLine err={withdraw.error} />
       <Card title={t('partner.ledger')}>
         {!p.ledger.length ? (

@@ -1,10 +1,13 @@
 import { addDays, daysBetween, nextOccurrence, toIsoDate } from '../lib/dates'
 import demo from '../shared/demo-accounts.json'
 import type {
+  AgentTrace,
   ApiResponse,
   ApiRoute,
   Card,
+  ChatMessage,
   ComposeCardRequest,
+  Conversation,
   DeadlineAction,
   DeliverySlot,
   LedgerEntry,
@@ -13,10 +16,12 @@ import type {
   Order,
   OrderItem,
   Recipient,
+  UiBlock,
   UserProfile,
   Voucher,
 } from '../shared/contracts'
 import { planGiftLink } from '../lib/links'
+import { isValidEmail } from '../lib/text'
 import { composeCardMock } from './cardWriterMock'
 import * as funds from './fundsMock'
 
@@ -225,8 +230,39 @@ const notifications: Notification[] = [
 // Cards created by the agent mock's card flow (the real ones come from request_approval, B2.4). Kept in
 // localStorage so a card link copied from the chat also opens in a new tab (/c/:slug) of the same browser.
 const CARDS_KEY = 'giftie-mock-cards'
+const CONVS_KEY = 'giftie-mock-conversations'
 const cards = new Map<string, Card>(loadCards())
+const conversations = new Map<string, Conversation>(loadConversations())
 let lastCardId: string | undefined
+
+function loadConversations(): [string, Conversation][] {
+  try {
+    return JSON.parse(localStorage.getItem(CONVS_KEY) ?? '[]')
+  } catch {
+    return []
+  }
+}
+
+export function rememberTurnMock(id: string, userText: string, assistantText: string, blocks: UiBlock[]) {
+  const now = new Date().toISOString()
+  const prev = conversations.get(id)
+  const messages: ChatMessage[] = [
+    ...(prev?.messages ?? []),
+    { role: 'user', text: userText, createdAt: now },
+    {
+      role: 'assistant',
+      text: assistantText || undefined,
+      blocks: blocks.length ? blocks : undefined,
+      createdAt: now,
+    },
+  ]
+  conversations.set(id, { id, title: prev?.title ?? userText.slice(0, 60), messages, updatedAt: now })
+  try {
+    localStorage.setItem(CONVS_KEY, JSON.stringify([...conversations].slice(-20)))
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function loadCards(): [string, Card][] {
   try {
@@ -386,8 +422,10 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
   },
   'POST /demo/reset': () => {
     funds.resetFundsMock()
+    conversations.clear()
     try {
       localStorage.removeItem('giftie-mock-cards')
+      localStorage.removeItem(CONVS_KEY)
       localStorage.removeItem(ONBOARDED_KEY)
     } catch {
       // nothing stored
@@ -397,6 +435,7 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
   'GET /recipients': () => recipients,
   'POST /recipients': (_, body) => {
     const b = body as Omit<Recipient, 'id' | 'memories'>
+    if (b.email && !isValidEmail(b.email)) throw fail(400, 'invalid_email')
     const r: Recipient = { ...b, id: `r-${Date.now()}`, interests: b.interests ?? [], memories: [] }
     recipients.push(r)
     if (r.birthday)
@@ -419,7 +458,9 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
   'PATCH /recipients/:id': ({ id }, body) => {
     const r = recipients.find((x) => x.id === id)
     if (!r) throw fail(404, 'not_found')
-    Object.assign(r, body)
+    const patch = body as Partial<Recipient>
+    if (patch.email && !isValidEmail(patch.email)) throw fail(400, 'invalid_email')
+    Object.assign(r, patch)
     const bday = occasions.find((o) => o.recipientId === id && o.type === 'birthday')
     if (bday && r.birthday) bday.date = r.birthday
     return r
@@ -467,6 +508,21 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
     const o = { ...(body as Omit<Occasion, 'id'>), id: `o-${Date.now()}` }
     occasions.push(o)
     return o
+  },
+  'DELETE /occasions/:id': ({ id }) => {
+    const i = occasions.findIndex((x) => x.id === id)
+    if (i < 0) throw fail(404, 'not_found')
+    occasions.splice(i, 1)
+    return undefined
+  },
+  'GET /conversations': () =>
+    [...conversations.values()]
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map(({ id, title, updatedAt }) => ({ id, title, updatedAt })),
+  'GET /conversations/:id': ({ id }) => {
+    const c = conversations.get(id)
+    if (!c) throw fail(404, 'not_found')
+    return { ...c, traces: [] as AgentTrace[] }
   },
   'GET /orders': () => orders,
   'GET /ledger': () => ledger,
@@ -534,6 +590,14 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
     const o = orders.find((x) => x.id === id)
     if (!o) throw fail(404, 'not_found')
     return withCard(o)
+  },
+  'POST /orders/:id/cancel': ({ id }) => {
+    const o = orders.find((x) => x.id === id)
+    if (!o) throw fail(404, 'not_found')
+    if (o.status !== 'pending_approval') throw fail(409, 'not_pending')
+    o.status = 'cancelled'
+    o.statusHistory.push({ status: 'cancelled', at: new Date().toISOString() })
+    return o
   },
   // Same checks, in the same order, as the real payment (B2.5): PIN, state, caps, balance
   'POST /orders/:id/approve': ({ id }, body) => {

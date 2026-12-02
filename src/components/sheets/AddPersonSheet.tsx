@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api } from '../../lib/api'
+import { ApiFailure, api } from '../../lib/api'
+import { isValidEmail } from '../../lib/text'
 import type { Recipient } from '../../shared/contracts'
 import { Sheet } from './Sheet'
 
@@ -61,6 +62,8 @@ function AddPerson({ onClose, onSaved, person }: Omit<Props, 'open'>) {
         address: address.trim(),
         email: email.trim().toLowerCase(),
       }
+      if (optional.email && !isValidEmail(optional.email))
+        throw new ApiFailure(400, { error: 'invalid_email', message: 'email is not a valid address' })
       if (person) return api('PATCH /recipients/:id', { params: { id: person.id }, body: { ...fields, ...optional } })
       const given = Object.fromEntries(Object.entries(optional).filter(([, v]) => v))
       return api('POST /recipients', { body: { ...fields, ...given } })
@@ -90,7 +93,9 @@ function AddPerson({ onClose, onSaved, person }: Omit<Props, 'open'>) {
         <>
           {save.isError && (
             <p role="alert" className="mb-2 text-center text-sm text-danger">
-              {t('people.saveError')}
+              {save.error instanceof ApiFailure && save.error.body.error === 'invalid_email'
+                ? t('people.emailError')
+                : t('people.saveError')}
             </p>
           )}
           <button

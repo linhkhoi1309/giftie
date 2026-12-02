@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { AddOccasionSheet } from '../components/sheets/AddOccasionSheet'
 import { ErrorState, SkeletonList } from '../components/shell/States'
+import { api } from '../lib/api'
 import { addDays, dateInMonth, daysBetween, monthGrid, parseDate } from '../lib/dates'
 import { lowerFirst } from '../lib/format'
 import { holidays } from '../lib/holidays'
@@ -33,6 +35,17 @@ export default function CalendarPage() {
   const [chosenOffset, setOffset] = useState<number | null>(null) // months from today's month; null = automatic
   const [selected, setSelected] = useState<string | null>(null)
   const [addOpen, setAddOpen] = useState(false)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const removeOccasion = useMutation({
+    mutationFn: (id: string) => api('DELETE /occasions/:id', { params: { id } }),
+    onSuccess: () => {
+      setConfirmDeleteId(null)
+      void queryClient.invalidateQueries({ queryKey: ['occasions'] })
+      void queryClient.invalidateQueries({ queryKey: ['recipients'] })
+      void queryClient.invalidateQueries({ queryKey: ['insights'] })
+    },
+  })
 
   if (me.isPending || occasions.isPending) return <SkeletonList rows={4} />
   if (me.isError || occasions.isError)
@@ -241,13 +254,46 @@ export default function CalendarPage() {
                       {left >= 0 && <span className={left <= 7 ? 'text-brand' : ''}> · {daysLeft(left)}</span>}
                     </span>
                   </span>
-                  {left >= 0 && (
-                    <Link
-                      to={it.link}
-                      className="tap shrink-0 rounded-full border border-brand/30 px-3 text-xs font-semibold text-brand"
-                    >
-                      {it.holiday ? t('calendar.suggest') : t('people.plan')}
-                    </Link>
+                  {!it.holiday && confirmDeleteId === it.key ? (
+                    <span className="flex shrink-0 gap-1">
+                      <button
+                        type="button"
+                        disabled={removeOccasion.isPending}
+                        onClick={() => removeOccasion.mutate(it.key)}
+                        className="tap rounded-full bg-danger px-3 text-xs font-semibold text-white disabled:opacity-50"
+                      >
+                        {t('privacy.delete')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={removeOccasion.isPending}
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="tap rounded-full border border-line px-2.5 text-xs font-semibold"
+                      >
+                        {t('settings.cancel')}
+                      </button>
+                    </span>
+                  ) : (
+                    <>
+                      {left >= 0 && (
+                        <Link
+                          to={it.link}
+                          className="tap shrink-0 rounded-full border border-brand/30 px-3 text-xs font-semibold text-brand"
+                        >
+                          {it.holiday ? t('calendar.suggest') : t('people.plan')}
+                        </Link>
+                      )}
+                      {!it.holiday && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(it.key)}
+                          aria-label={t('calendar.deleteOccasion', { title: it.title })}
+                          className="grid size-10 shrink-0 place-items-center rounded-full text-lg leading-none text-muted hover:bg-canvas hover:text-danger"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </>
                   )}
                 </li>
               )

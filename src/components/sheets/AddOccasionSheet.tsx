@@ -37,8 +37,8 @@ function AddOccasion({ onClose, defaultDate }: { open: boolean; onClose: () => v
   const [remind, setRemind] = useState(7)
 
   const person = recipients.data?.find((r) => r.id === recipientId)
-  // Suggested title until the user types their own, e.g. "Sinh nhật Mẹ"
-  const suggested = t(`occasionType.${type}`) + (person ? ` ${person.name}` : '')
+  // Suggested title only when a person is picked ("Sinh nhật Mẹ"); without a person the user must enter a name
+  const suggested = person ? `${t(`occasionType.${type}`)} ${person.name}` : ''
   const finalTitle = title.trim() || suggested
 
   const save = useMutation({
@@ -55,6 +55,7 @@ function AddOccasion({ onClose, defaultDate }: { open: boolean; onClose: () => v
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['occasions'] })
+      void queryClient.invalidateQueries({ queryKey: ['insights'] })
       if (recipientId) void queryClient.invalidateQueries({ queryKey: ['recipients', recipientId] })
       onClose()
     },
@@ -62,7 +63,7 @@ function AddOccasion({ onClose, defaultDate }: { open: boolean; onClose: () => v
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (date && !save.isPending) save.mutate()
+    if (date && finalTitle && !save.isPending) save.mutate()
   }
 
   const field = 'h-11 rounded-xl border border-line bg-surface px-3 text-base font-normal'
@@ -82,7 +83,7 @@ function AddOccasion({ onClose, defaultDate }: { open: boolean; onClose: () => v
           <button
             type="submit"
             form="add-occasion"
-            disabled={!date || save.isPending}
+            disabled={!date || !finalTitle || save.isPending}
             className="h-12 w-full rounded-full bg-brand font-semibold text-white shadow-raised disabled:opacity-50"
           >
             {save.isPending ? t('studio.saving') : t('calendar.save')}
@@ -127,7 +128,15 @@ function AddOccasion({ onClose, defaultDate }: { open: boolean; onClose: () => v
 
         <label className="flex flex-col gap-1 text-sm font-medium">
           {t('calendar.name')}
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={suggested} className={field} />
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={suggested || t('calendar.namePlaceholder')}
+            maxLength={80}
+            required={!person}
+            className={field}
+          />
+          {!person && !title.trim() && <span className="text-xs font-normal text-muted">{t('calendar.needWhoOrName')}</span>}
         </label>
 
         <label className="flex flex-col gap-1 text-sm font-medium">

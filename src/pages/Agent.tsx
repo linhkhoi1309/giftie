@@ -1,20 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { BlockView } from '../components/chat/BlockView'
 import { ContextChip, SuggestionChips } from '../components/chat/Chips'
 import { Composer } from '../components/chat/Composer'
 import { ProgressSteps } from '../components/chat/ProgressSteps'
+import { Sheet } from '../components/sheets/Sheet'
 import { TracePanel } from '../components/sheets/TracePanel'
 import { SparklesIcon } from '../components/shell/icons'
+import { SkeletonList } from '../components/shell/States'
 import { PageHeader } from '../components/shell/TopBar'
+import { ApiFailure } from '../lib/api'
+import { formatRelative } from '../lib/format'
+import { useConversation, useConversations } from '../lib/queries'
 import { useOnline } from '../lib/useOnline'
 import { type AssistantTurn, type ChatItem, useAgentChat } from '../lib/useAgentChat'
-import type { AgentContext, UiBlock } from '../shared/contracts'
+import type { AgentContext, Conversation, UiBlock } from '../shared/contracts'
 
 // Deep links (K4.4) open /agent?recipientId=…&label=Mẹ&q=… : the record becomes a context chip, q prefills the input.
-function useDeepLinkContext() {
-  const [params, setParams] = useSearchParams()
+// ?c=<id> keeps the active conversation in the URL so a reload or Back navigation restores it (SPEC §4.1 A2).
+function useDeepLinkContext(params: URLSearchParams, setParams: ReturnType<typeof useSearchParams>[1]) {
   const context: AgentContext | undefined = useMemo(() => {
     const c: AgentContext = {
       recipientId: params.get('recipientId') ?? undefined,
@@ -23,7 +29,10 @@ function useDeepLinkContext() {
     }
     return c.recipientId || c.occasionId || c.fundId ? c : undefined
   }, [params])
-  const clear = () => setParams({}, { replace: true })
+  const clear = useCallback(() => {
+    const c = params.get('c')
+    setParams(c ? { c } : {}, { replace: true })
+  }, [params, setParams])
   return { context, label: params.get('label') ?? '', prefill: params.get('q') ?? '', clear }
 }
 
@@ -84,10 +93,22 @@ function AssistantTurnView({
   )
 }
 
-function EmptyState({ onSend, starters }: { onSend: (text: string) => void; starters: boolean }) {
-  const { t } = useTranslation()
+type ChatSummary = Pick<Conversation, 'id' | 'title' | 'updatedAt'>
+
+function EmptyState({
+  onSend,
+  starters,
+  recent,
+  onOpen,
+}: {
+  onSend: (text: string) => void
+  starters: boolean
+  recent: ChatSummary[]
+  onOpen: (id: string) => void
+}) {
+  const { t, i18n } = useTranslation()
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
       <div className="grid size-16 place-items-center rounded-full bg-brand-soft text-brand">
         <SparklesIcon size={30} />
       </div>
@@ -97,6 +118,25 @@ function EmptyState({ onSend, starters }: { onSend: (text: string) => void; star
       </div>
       {starters && (
         <SuggestionChips suggestions={[t('agent.starter1'), t('agent.starter2'), t('agent.starter3')]} onSend={onSend} />
+      )}
+      {starters && recent.length > 0 && (
+        <div className="mt-2 flex w-full max-w-sm flex-col gap-1.5 text-left">
+          <p className="px-1 text-xs font-semibold text-muted uppercase">{t('agent.historyTitle')}</p>
+          <ul className="divide-y divide-line rounded-[var(--radius-card)] bg-surface shadow-card">
+            {recent.slice(0, 4).map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpen(c.id)}
+                  className="flex min-h-11 w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-canvas"
+                >
+                  <span className="truncate font-medium">{c.title}</span>
+                  <span className="shrink-0 text-xs text-muted">{formatRelative(c.updatedAt, i18n.language)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )
@@ -147,24 +187,66 @@ function pendingSlotPicker(items: ChatItem[]): Extract<UiBlock, { kind: 'slot_pi
 
 // The Agent screen (DESIGN.md §4.3, PLAN.md K1.4).
 export default function AgentPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const queryClient = useQueryClient()
+  const [params, setParams] = useSearchParams()
+  const cParam = params.get('c') ?? undefined
   const online = useOnline()
-  const { items, send, retry, streaming } = useAgentChat()
-  const deepLink = useDeepLinkContext()
+  const deepLink = useDeepLinkContext(params, setParams)
+  const { items, send, retry, streaming, load, conversationId } = useAgentChat((id) => {
+    const next = new URLSearchParams(params)
+    next.set('c', id)
+    next.delete('q')
+    setParams(next, { replace: true })
+    void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+  })
+  const conversations = useConversations()
+  const needLoad = !!cParam && cParam !== conversationId
+  const saved = useConversation(cParam ?? '', needLoad)
   const bottomRef = useRef<HTMLDivElement>(null)
   const busy = streaming || !online
   const [traceTurnId, setTraceTurnId] = useState<string | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const traceTurn = items.find((i): i is AssistantTurn => i.id === traceTurnId && i.role === 'assistant')
   // Header button: the latest turn that used any tools
   const lastWithSteps = items.findLast((i): i is AssistantTurn => i.role === 'assistant' && i.steps.length > 0)
+
+  // Clear the chat only when ?c leaves the URL (Back to a fresh chat). A new chat's id reaches the hook before the
+  // router's transition adds ?c, so "an id but no ?c" alone must not wipe the first reply.
+  const prevC = useRef(cParam)
+  useEffect(() => {
+    const hadC = prevC.current
+    prevC.current = cParam
+    if (!cParam) {
+      if (hadC && conversationId) load(undefined)
+      return
+    }
+    if (needLoad && saved.data && saved.data.id === cParam) load(saved.data)
+    if (needLoad && saved.isError && saved.error instanceof ApiFailure && saved.error.status === 404) {
+      const next = new URLSearchParams(params)
+      next.delete('c')
+      setParams(next, { replace: true })
+    }
+  }, [cParam, conversationId, load, needLoad, params, saved.data, saved.error, saved.isError, setParams])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [items])
 
+  const openChat = (id: string) => {
+    setHistoryOpen(false)
+    setParams({ c: id })
+  }
+  const startNewChat = () => {
+    setHistoryOpen(false)
+    load(undefined)
+    setParams({}, { replace: true })
+  }
+
   const onSend = (text: string) => send(text, deepLink.context)
   const suggestions = latestSuggestions(items, t)
   const slotAgain = pendingSlotPicker(items)
+  const recent = conversations.data ?? []
   // A gift was priced in this chat, so its card belongs to that gift (no "send money with it")
   const giftFlow = items.some(
     (i) => i.role === 'assistant' && i.parts.some((p) => p.type === 'block' && p.block.kind === 'price_breakdown'),
@@ -175,20 +257,48 @@ export default function AgentPage() {
       <PageHeader
         title={t('app.name')}
         action={
-          lastWithSteps && (
-            <button
-              type="button"
-              onClick={() => setTraceTurnId(lastWithSteps.id)}
-              className="mr-1 h-9 shrink-0 rounded-full border border-brand/30 px-3 text-sm font-semibold text-brand hover:bg-brand-soft"
-            >
-              🔎 {t('trace.open')}
-            </button>
-          )
+          <div className="mr-1 flex items-center gap-1.5">
+            {items.length > 0 && (
+              <button
+                type="button"
+                onClick={startNewChat}
+                className="tap shrink-0 rounded-full border border-line px-3 text-sm font-semibold hover:bg-canvas"
+              >
+                + {t('agent.newChat')}
+              </button>
+            )}
+            {(recent.length > 0 || items.length > 0) && (
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(true)}
+                aria-label={t('agent.history')}
+                className="grid size-10 shrink-0 place-items-center rounded-full border border-line text-base hover:bg-canvas"
+              >
+                🕘
+              </button>
+            )}
+            {lastWithSteps && (
+              <button
+                type="button"
+                onClick={() => setTraceTurnId(lastWithSteps.id)}
+                className="tap shrink-0 rounded-full border border-brand/30 px-3 text-sm font-semibold text-brand hover:bg-brand-soft"
+              >
+                🔎 {t('trace.open')}
+              </button>
+            )}
+          </div>
         }
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4" aria-live="polite">
-        {items.length === 0 ? (
-          <EmptyState onSend={onSend} starters={!deepLink.prefill && !deepLink.context} />
+        {needLoad && saved.isPending ? (
+          <SkeletonList rows={3} />
+        ) : items.length === 0 ? (
+          <EmptyState
+            onSend={onSend}
+            starters={!deepLink.prefill && !deepLink.context}
+            recent={recent}
+            onOpen={openChat}
+          />
         ) : (
           <div className="flex flex-col gap-4">
             {items.map((item) =>
@@ -224,6 +334,41 @@ export default function AgentPage() {
         chips={deepLink.context && deepLink.label ? <ContextChip label={deepLink.label} onRemove={deepLink.clear} /> : undefined}
       />
       <TracePanel open={!!traceTurn} onClose={() => setTraceTurnId(null)} steps={traceTurn?.steps ?? []} />
+      <Sheet open={historyOpen} onClose={() => setHistoryOpen(false)} title={t('agent.historyTitle')}>
+        <div className="flex flex-col gap-3">
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={startNewChat}
+              className="h-11 w-full rounded-full bg-brand font-semibold text-white shadow-raised"
+            >
+              + {t('agent.newChatFull')}
+            </button>
+          )}
+          {recent.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted">{t('agent.historyEmpty')}</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {recent.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => openChat(c.id)}
+                    className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-2 py-2.5 text-left text-sm hover:bg-canvas ${
+                      c.id === conversationId ? 'font-semibold text-brand' : ''
+                    }`}
+                  >
+                    <span className="truncate">{c.title}</span>
+                    <span className="shrink-0 text-xs font-normal text-muted">
+                      {formatRelative(c.updatedAt, i18n.language)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Sheet>
     </div>
   )
 }

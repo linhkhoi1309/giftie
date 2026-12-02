@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OrderStatusChip } from "../components/orders/OrderStatusChip";
 import { ErrorState, SkeletonList } from "../components/shell/States";
+import { ErrorLine } from "../components/web/ErrorLine";
 import { RefundPanel, type RefundInput } from "../components/web/RefundPanel";
 import {
   Button,
@@ -18,7 +19,7 @@ import {
   th,
   usePaged,
 } from "../components/web/Web";
-import { ApiFailure, api } from "../lib/api";
+import { api } from "../lib/api";
 import { formatRelative, formatVnd } from "../lib/format";
 import {
   useAct,
@@ -54,12 +55,6 @@ const CATEGORIES: ProductCategory[] = [
   "toys",
 ];
 
-const ErrorLine = ({ err }: { err: unknown }) =>
-  err ? (
-    <p className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">
-      {err instanceof ApiFailure ? err.body.message : String(err)}
-    </p>
-  ) : null;
 
 // ---------- shops ----------
 

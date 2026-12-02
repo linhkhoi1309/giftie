@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { AgentContext, AgentEvent, AgentRequest, UiBlock } from '../shared/contracts'
+import type { AgentContext, AgentEvent, AgentRequest, Conversation, UiBlock } from '../shared/contracts'
 import { streamAgent } from './agentStream'
 
 export interface StepState {
@@ -51,6 +51,8 @@ function applyEvent(turn: AssistantTurn, e: AgentEvent): AssistantTurn {
     }
     case 'ui':
       return { ...turn, parts: [...turn.parts, { type: 'block', block: e.block }] }
+    case 'masked':
+      return turn // handled on the user's message (useAgentChat)
     case 'done':
       return { ...turn, status: 'done' }
     case 'error':
@@ -63,13 +65,32 @@ function applyEvent(turn: AssistantTurn, e: AgentEvent): AssistantTurn {
   }
 }
 
+// A saved conversation (GET /conversations/:id) as chat items: the user's (masked) messages and Giftie's replies with
+// their cards, which show the order's current state. Steps aren't kept per turn, so reopened turns have none.
+export function itemsFromConversation(c: Conversation): ChatItem[] {
+  return c.messages.map((m, i): ChatItem => {
+    const id = `${c.id}-${i}`
+    if (m.role === 'user') return { id, role: 'user', text: m.text ?? '' }
+    const parts: TurnPart[] = [
+      ...(m.blocks ?? []).map((block): TurnPart => ({ type: 'block', block })),
+      ...(m.text ? [{ type: 'text' as const, text: m.text }] : []),
+    ]
+    return { id, role: 'assistant', request: { conversationId: c.id, message: '' }, steps: [], parts, status: 'done' }
+  })
+}
+
 // Chat state for the Agent screen: sends messages, streams the reply into an assistant turn, supports retry.
-export function useAgentChat() {
+// onConversation reports the id the server gave a new chat, so the page can keep it in the URL (?c=).
+export function useAgentChat(onConversation?: (id: string) => void) {
   const [items, setItems] = useState<ChatItem[]>([])
   const [conversationId, setConversationId] = useState<string>()
+  const onConversationRef = useRef(onConversation)
   const abortRef = useRef<AbortController | null>(null)
   const streaming = items.some((i) => i.role === 'assistant' && i.status === 'streaming')
 
+  useEffect(() => {
+    onConversationRef.current = onConversation
+  }, [onConversation])
   useEffect(() => () => abortRef.current?.abort(), [])
 
   const run = useCallback(
@@ -82,7 +103,16 @@ export function useAgentChat() {
       void streamAgent(
         request,
         (e) => {
-          if (e.type === 'done') setConversationId(e.conversationId)
+          if (e.type === 'done') {
+            setConversationId(e.conversationId)
+            onConversationRef.current?.(e.conversationId)
+          }
+          // The message just before this turn is the one the server masked
+          if (e.type === 'masked')
+            setItems((prev) => {
+              const at = prev.findIndex((i) => i.id === turnId)
+              return prev.map((i, k) => (k === at - 1 && i.role === 'user' ? { ...i, text: e.text } : i))
+            })
           update((t) => applyEvent(t, e))
         },
         controller.signal,
@@ -116,5 +146,12 @@ export function useAgentChat() {
     [items, run],
   )
 
-  return { items, send, retry, streaming }
+  // Reopen a saved conversation, or start a new one (undefined)
+  const load = useCallback((c: Conversation | undefined) => {
+    abortRef.current?.abort()
+    setItems(c ? itemsFromConversation(c) : [])
+    setConversationId(c?.id)
+  }, [])
+
+  return { items, send, retry, streaming, load, conversationId }
 }

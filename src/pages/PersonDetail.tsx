@@ -13,6 +13,7 @@ import { formatVnd, lowerFirst } from '../lib/format'
 import { orderTitle } from '../lib/orders'
 import { planGiftLink } from '../lib/links'
 import { occasionIcon, upcoming, useMe, useRecipient } from '../lib/queries'
+import { isValidEmail } from '../lib/text'
 import { useDaysLeftLabel } from '../lib/useDaysLeftLabel'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -36,6 +37,17 @@ export default function PersonDetailPage() {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [confirmOccasionId, setConfirmOccasionId] = useState<string | null>(null)
+  const removeOccasion = useMutation({
+    mutationFn: (occasionId: string) => api('DELETE /occasions/:id', { params: { id: occasionId } }),
+    onSuccess: () => {
+      setConfirmOccasionId(null)
+      void queryClient.invalidateQueries({ queryKey: ['recipients', id] })
+      void queryClient.invalidateQueries({ queryKey: ['recipients'] })
+      void queryClient.invalidateQueries({ queryKey: ['occasions'] })
+      void queryClient.invalidateQueries({ queryKey: ['insights'] })
+    },
+  })
   const remove = useMutation({
     mutationFn: () => api('DELETE /recipients/:id', { params: { id } }),
     onSuccess: () => {
@@ -169,12 +181,43 @@ export default function PersonDetailPage() {
                       {formatShortDate(o.nextDate, i18n.language, true)} · {daysLeft(o.daysLeft)}
                     </p>
                   </div>
-                  <Link
-                    to={planGiftLink(r, o, t('people.planMessageOccasion', { occasion: lowerFirst(o.title) }))}
-                    className="shrink-0 rounded-full border border-brand/30 px-3 py-1.5 text-xs font-semibold text-brand"
-                  >
-                    {t('people.plan')}
-                  </Link>
+                  {confirmOccasionId === o.id ? (
+                    <span className="flex shrink-0 gap-1">
+                      <button
+                        type="button"
+                        disabled={removeOccasion.isPending}
+                        onClick={() => removeOccasion.mutate(o.id)}
+                        className="tap rounded-full bg-danger px-3 text-xs font-semibold text-white disabled:opacity-50"
+                      >
+                        {t('privacy.delete')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={removeOccasion.isPending}
+                        onClick={() => setConfirmOccasionId(null)}
+                        className="tap rounded-full border border-line px-2.5 text-xs font-semibold"
+                      >
+                        {t('settings.cancel')}
+                      </button>
+                    </span>
+                  ) : (
+                    <>
+                      <Link
+                        to={planGiftLink(r, o, t('people.planMessageOccasion', { occasion: lowerFirst(o.title) }))}
+                        className="tap shrink-0 rounded-full border border-brand/30 px-3 text-xs font-semibold text-brand"
+                      >
+                        {t('people.plan')}
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmOccasionId(o.id)}
+                        aria-label={t('calendar.deleteOccasion', { title: o.title })}
+                        className="grid size-10 shrink-0 place-items-center rounded-full text-lg leading-none text-muted hover:bg-canvas hover:text-danger"
+                      >
+                        ×
+                      </button>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
@@ -257,7 +300,11 @@ function EmailRow({ id, email }: { id: string; email?: string }) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(email ?? '')
   const save = useMutation({
-    mutationFn: () => api('PATCH /recipients/:id', { params: { id }, body: { email: value.trim().toLowerCase() } }),
+    mutationFn: () => {
+      const clean = value.trim().toLowerCase()
+      if (clean && !isValidEmail(clean)) throw new ApiFailure(400, { error: 'invalid_email', message: '' })
+      return api('PATCH /recipients/:id', { params: { id }, body: { email: clean } })
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['recipients'] })
       setEditing(false)

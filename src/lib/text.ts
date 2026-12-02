@@ -6,3 +6,6 @@ export const fold = (s: string | undefined) =>
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D')
     .toLowerCase()
+
+// Same check as backend/shared/email.ts (SPEC §9.2 D7), since <input type="email"> allows domainless "a@b"
+export const isValidEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s) && s.length <= 120

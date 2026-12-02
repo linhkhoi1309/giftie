@@ -110,11 +110,21 @@ export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionU
     // Secrets masked, input guardrail, pasted-link check: before the model sees anything (preflight.ts)
     const pre = await preflight(rawMessage, profile.language, emit)
     const message = pre.message
+    // The screen shows what the user typed; once a secret is hidden, show the masked text instead (S2)
+    if (message !== rawMessage) emit({ type: 'masked', text: message })
     const history = log?.messages ?? []
     const recent = userTexts(history)
     appendUserText(history, message)
     for (const note of pre.notes) appendUserText(history, note)
     const startedAt = new Date().toISOString()
+    const ctx = {
+      userId,
+      profile,
+      lang: profile.language,
+      conversationId: id,
+      userMessage: message,
+      kinshipTerm: context.recipient?.kinshipTerm,
+    }
     const result = pre.blockedReply
       ? blockedTurn(pre.blockedReply, history, emit)
       : await runTurn({
@@ -126,10 +136,10 @@ export const handler = awslambda.streamifyResponse(async (event: LambdaFunctionU
             tools.map((t) => t.name),
           ),
           messages: history,
-          ctx: { userId, profile, lang: profile.language, conversationId: id, userMessage: message },
+          ctx,
           emit,
           nudge: nudgesFor(message, recent),
-          filterText: dropRepeatedOptions,
+          filterText: (text, blocks) => dropRepeatedOptions(text, blocks, ctx.kinshipTerm),
           deadline: started + TURN_BUDGET_MS,
         })
 

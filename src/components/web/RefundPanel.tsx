@@ -5,6 +5,8 @@ import { refundLeft, refundSplit, type RefundPayer } from '../../lib/refund'
 import type { Order } from '../../shared/contracts'
 import { Button, Input } from './Web'
 
+const MIN_REFUND = 1_000 // the API's lowest refund (SPEC §9.2 D23)
+
 export interface RefundInput {
   amount: number
   reason: string
@@ -31,7 +33,8 @@ export function RefundPanel({
   const [amount, setAmount] = useState(left)
   const [reason, setReason] = useState('')
   const [payer, setPayer] = useState<RefundPayer>('shop')
-  const valid = Number.isInteger(amount) && amount >= 1_000 && amount <= left && reason.trim().length > 0
+  const amountOk = Number.isInteger(amount) && amount >= MIN_REFUND && amount <= left
+  const valid = amountOk && reason.trim().length > 0
   const split = refundSplit(order, Math.min(Math.max(amount || 0, 0), left), payer)
   return (
     <form
@@ -48,7 +51,7 @@ export function RefundPanel({
           <span className="text-xs font-semibold">{t('refund.amount')}</span>
           <Input
             type="number"
-            min={1_000}
+            min={MIN_REFUND}
             max={left}
             step={1_000}
             value={Number.isFinite(amount) ? amount : ''}
@@ -88,19 +91,27 @@ export function RefundPanel({
           ))}
         </fieldset>
       )}
-      <p className="rounded-lg bg-surface px-3 py-2 text-xs leading-relaxed">
-        {order.settled ? (
-          <>
-            {t('refund.customerGets', { amount: formatVnd(amount || 0) })} · {t('refund.shopPays', { amount: formatVnd(split.shop) })} ·{' '}
-            {split.giftie >= 0
-              ? t('refund.giftiePays', { amount: formatVnd(split.giftie) })
-              : t('refund.giftieGetsBack', { amount: formatVnd(-split.giftie) })}
-          </>
-        ) : (
-          t('refund.beforeDelivery', { amount: formatVnd(amount || 0) })
-        )}
-      </p>
-      {amount > left && <p className="text-xs text-danger">{t('refund.tooMuch', { amount: formatVnd(left) })}</p>}
+      {/* Who pays, only for an amount that can be refunded: an invalid one gets its reason instead (U1, U2) */}
+      {amountOk ? (
+        <p className="rounded-lg bg-surface px-3 py-2 text-xs leading-relaxed">
+          {order.settled ? (
+            <>
+              {t('refund.customerGets', { amount: formatVnd(amount) })} · {t('refund.shopPays', { amount: formatVnd(split.shop) })} ·{' '}
+              {split.giftie >= 0
+                ? t('refund.giftiePays', { amount: formatVnd(split.giftie) })
+                : t('refund.giftieGetsBack', { amount: formatVnd(-split.giftie) })}
+            </>
+          ) : (
+            t('refund.beforeDelivery', { amount: formatVnd(amount) })
+          )}
+        </p>
+      ) : (
+        <p role="alert" className="text-xs text-danger">
+          {amount > left
+            ? t('refund.tooMuch', { amount: formatVnd(left) })
+            : t('refund.tooLittle', { min: formatVnd(MIN_REFUND), max: formatVnd(left) })}
+        </p>
+      )}
       <div className="flex gap-2">
         <Button type="submit" tone="danger" disabled={!valid || busy} className="!bg-danger !text-white">
           {busy ? '…' : t('refund.confirm', { amount: formatVnd(amount || 0) })}

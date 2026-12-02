@@ -29,7 +29,7 @@ export type AgentEvent =
       type: 'step'
       stepId: string
       tool: string
-      label: string // plain words: "Searching 80 gifts"
+      label: string // plain words: "Searching partner shops"
       status: 'running' | 'done' | 'error'
       ms?: number
       // Trace panel (K3.1), sent with the done/error event; the same text is saved as AgentTrace (B1.8)
@@ -39,6 +39,7 @@ export type AgentEvent =
     }
   | { type: 'message'; text: string }
   | { type: 'ui'; block: UiBlock }
+  | { type: 'masked'; text: string } // the user's message with secrets hidden (S2), to replace what the screen shows
   | { type: 'done'; conversationId: string }
   | { type: 'error'; message: string; retryable: boolean; code?: 'throttled' | 'rate_limited' | 'model_error' | 'internal' | 'account_disabled' }
 

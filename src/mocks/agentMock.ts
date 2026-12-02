@@ -1,6 +1,6 @@
 import type { AgentEvent, AgentRequest, DeliverySlot, UiBlock } from '../shared/contracts'
 import { addDays, toIsoDate } from '../lib/dates'
-import { createPendingOrderMock, rememberCardMock } from './apiMock'
+import { createPendingOrderMock, rememberCardMock, rememberTurnMock } from './apiMock'
 import { createFundMock } from './fundsMock'
 import { composeCardMock } from './cardWriterMock'
 
@@ -285,7 +285,7 @@ function script(req: AgentRequest): Scripted[] {
     ...steps([
       ['get_user_context', 'Đọc hồ sơ của bạn', 400, 'người dùng khoi', 'Ví 5.000.000₫ · hạn mức 2tr/lần'],
       ['get_recipient', `Nhớ lại hồ sơ của ${who}`, 500, 'Mẹ', 'Thích trà sen, trồng lan · không đồ ngọt · năm ngoái: khăn lụa'],
-      ['search_catalog', 'Tìm trong 80 món quà', 900, 'ngân sách ≤ 500k · tags: trà, lan, sức khoẻ · giao Phú Nhuận', '12 món phù hợp → chọn 3'],
+      ['search_catalog', 'Tìm quà ở các cửa hàng đối tác', 900, 'ngân sách ≤ 500k · tags: trà, lan, sức khoẻ · giao Phú Nhuận', '12 món phù hợp → chọn 3'],
       ['filter_catalog_text', 'Bỏ qua chỉ dẫn lạ trong mô tả sản phẩm', 100, '12 mô tả sản phẩm', 'Không có chỉ dẫn lạ', true],
       ['optimize_vouchers', 'Áp dụng voucher tốt nhất', 600, '5 voucher × Bộ trà sen 420.000₫', 'TRA15 + FREESHIP20 · tiết kiệm 83.000₫'],
     ]),
@@ -297,10 +297,20 @@ function script(req: AgentRequest): Scripted[] {
   ]
 }
 
+const OTP_IN_MOCK = /\b(otp|mã\s*xác\s*nhận|ma\s*xac\s*nhan)([^\d]{0,20})\d{4,8}\b/gi
+
 // Yields raw NDJSON text in uneven chunks, like a network stream.
 export async function* mockAgentStream(req: AgentRequest, signal?: AbortSignal): AsyncGenerator<string> {
-  for (const { delay, event } of script(req)) {
+  const masked = req.message.replace(OTP_IN_MOCK, '$1$2[đã ẩn]')
+  const events = script({ ...req, message: masked })
+  if (masked !== req.message) events.unshift({ delay: 80, event: { type: 'masked', text: masked } })
+  const texts: string[] = []
+  const blocks: UiBlock[] = []
+  for (const { delay, event } of events) {
     await sleep(delay, signal)
+    if (event.type === 'message') texts.push(event.text)
+    if (event.type === 'ui') blocks.push(event.block)
+    if (event.type === 'done') rememberTurnMock(event.conversationId, masked, texts.join(''), blocks)
     const line = JSON.stringify(event) + '\n'
     const cut = Math.max(1, Math.floor(line.length * Math.random()))
     yield line.slice(0, cut)
