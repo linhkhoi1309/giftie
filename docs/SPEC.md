@@ -209,7 +209,7 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
   - Elsewhere (e.g. Đà Nẵng) only e-gifts qualify. E-gift cards (category `egift`) then count for any category asked for.
   - A category guess that leaves nothing is dropped.
 - **Gift cards:** name, merchant, price, image or category art, a one-line reason tied to the person, an e-gift badge. Quick replies such as "Rẻ hơn".
-- **Catalog:** 126 seed products across 10 categories (flowers, cakes, tea_coffee, plants, cosmetics, gadgets, experiences, egift, fashion, toys) from 40 made-up partner shops. Only `active` products of `active` shops are searchable (§5.23). Includes one prompt-injection product for testing S1. 🧪
+- **Catalog:** 82 seed products across 10 categories (flowers, cakes, tea_coffee, plants, cosmetics, gadgets, experiences, egift, fashion, toys) from 40 made-up partner shops. Only `active` products of `active` shops are searchable (§5.23). Includes one prompt-injection product for testing S1. 🧪
 
 ### 5.4 Vouchers and pricing ✅
 - **Combination rules:** at most one store voucher (percent or fixed) plus one shipping voucher (`free_ship`). A non-stackable voucher is used alone.
