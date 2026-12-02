@@ -16,6 +16,7 @@ import OrderDetailPage from './pages/OrderDetail'
 import PersonDetailPage from './pages/PersonDetail'
 import PrivacyPage from './pages/Privacy'
 import PublicCardPage from './pages/PublicCard'
+import PrintCardPage from './pages/PrintCard'
 import SettingsPage from './pages/Settings'
 import TeamPage from './pages/Team'
 import WalletPage from './pages/Wallet'
@@ -100,6 +101,8 @@ export default function App() {
         <Route path="admin/login" element={<LoginPage portal="admin" />} />
         {DevCardsPage && <Route path="dev/cards" element={<DevCardsPage />} />}
         <Route path="c/:slug" element={<PublicCardPage />} />
+        {/* The printable card for the shop: 12 × 15 cm, print or save as PDF */}
+        <Route path="c/:slug/print" element={<PrintCardPage />} />
         {features.groupGifting && <Route path="g/:slug" element={<GroupContributePage />} />}
       </Route>
     </Routes>

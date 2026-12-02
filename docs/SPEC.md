@@ -250,6 +250,7 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
 - **Theme detection** (`themeFor`): words in the request choose the background theme (e.g. "lì xì", "Tết" → Tết; "8/3", "20/10" → women's day; love → romantic). The longest phrase wins; otherwise the occasion type decides.
 - **Public e-card** (`/c/:slug`, no login): envelope → tap → the card slides out. The full card shows "From …", the amount for a transfer, and "Save image" (PNG export).
 - **Link preview:** shared `/c/*` links show a title and the template background image, but never the message text.
+- **Printed card** (`/c/:slug/print`, opened by the shop portal's "In thiệp"): the card alone at 12 × 15 cm (the templates are 4:5), one per page, no margins, colours kept. "In / Lưu PDF" opens the browser's print dialog: print it, or "Save as PDF" for a card-sized PDF. Nothing else on the page is printed.
 - **Edit until delivery:** an order's card can be edited until the order is delivered (`PATCH /cards/:id`).
 
 ### 5.7 Approval and payment ✅

@@ -1180,5 +1180,13 @@
     "beforeDelivery": "The customer gets back {{amount}} from the money Giftie holds: the shop hasn't been paid for this order, so nothing is taken from it.",
     "tooMuch": "At most {{amount}}",
     "confirm": "Refund {{amount}}"
+  },
+  "printCard": {
+    "title": "Printed card · {{name}}",
+    "heading": "Card to print with the gift",
+    "for": "For {{name}}",
+    "size": "12 × 15 cm",
+    "print": "Print / Save as PDF",
+    "pdfHint": "In the print dialog, pick a printer, or choose \"Save as PDF\" to export a file. Turn on \"Background graphics\" if the card background comes out white."
   }
 }

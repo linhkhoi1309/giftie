@@ -1180,5 +1180,13 @@
     "beforeDelivery": "Khách nhận lại {{amount}} từ tiền Giftie đang giữ: cửa hàng chưa được trả tiền cho đơn này nên không bị trừ.",
     "tooMuch": "Tối đa {{amount}}",
     "confirm": "Hoàn {{amount}}"
+  },
+  "printCard": {
+    "title": "Thiệp in · {{name}}",
+    "heading": "Thiệp in kèm quà",
+    "for": "Cho {{name}}",
+    "size": "khổ 12 × 15 cm",
+    "print": "In / Lưu PDF",
+    "pdfHint": "Trong hộp thoại in, chọn máy in, hoặc chọn \"Lưu dưới dạng PDF\" để xuất file. Bật \"Đồ hoạ nền\" nếu nền thiệp bị trắng."
   }
 }

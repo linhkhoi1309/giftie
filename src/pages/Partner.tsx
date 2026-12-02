@@ -289,7 +289,7 @@ function OrderRow({ o, lang }: { o: ShopOrder; lang: string }) {
         {o.card && o.printCard && (
           <Button
             onClick={() => {
-              window.open(`/c/${o.card!.publicSlug}`, '_blank', 'noopener')
+              window.open(`/c/${o.card!.publicSlug}/print`, '_blank', 'noopener')
               if (!o.cardPrintedAt) run('printed')
             }}
           >
