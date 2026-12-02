@@ -95,6 +95,9 @@ export default function App() {
       </Route>
       <Route element={<BareShell />}>
         <Route path="login" element={<LoginPage />} />
+        {/* Same accounts, separate doors: the seller centre and the admin console */}
+        <Route path="partner/login" element={<LoginPage portal="partner" />} />
+        <Route path="admin/login" element={<LoginPage portal="admin" />} />
         {DevCardsPage && <Route path="dev/cards" element={<DevCardsPage />} />}
         <Route path="c/:slug" element={<PublicCardPage />} />
         {features.groupGifting && <Route path="g/:slug" element={<GroupContributePage />} />}

@@ -101,7 +101,9 @@
       "invalid_email": "Email chưa đúng định dạng.",
       "wrong_code": "Mã xác nhận chưa đúng.",
       "expired_code": "Mã đã hết hạn. Bấm \"Gửi lại mã\" nhé.",
-      "too_many": "Thử quá nhiều lần. Đợi một lát rồi thử lại nhé."
+      "too_many": "Thử quá nhiều lần. Đợi một lát rồi thử lại nhé.",
+      "not_admin": "Tài khoản này không có quyền quản trị.",
+      "not_partner": "Tài khoản này chưa thuộc cửa hàng nào. Hãy dùng email mà Giftie đã mời."
     },
     "name": "Tên của bạn",
     "email": "Email",
@@ -134,7 +136,20 @@
       "confirmed": "Đã xác nhận email. Đăng nhập để bắt đầu nhé.",
       "resetSent": "Nếu {{email}} có tài khoản, mã đặt lại mật khẩu đã được gửi tới đó."
     },
-    "emailOrUsername": "Email hoặc tên đăng nhập"
+    "emailOrUsername": "Email hoặc tên đăng nhập",
+    "portal": {
+      "partner": {
+        "title": "Kênh người bán",
+        "tagline": "Giftie cho cửa hàng: nhận đơn, giao quà, xem doanh thu",
+        "signUpHelp": "Dùng đúng email mà Giftie đã mời cửa hàng của bạn."
+      },
+      "admin": {
+        "title": "Giftie Admin",
+        "tagline": "Quản trị cửa hàng, tài khoản, duyệt nội dung và hoàn tiền"
+      },
+      "areYouShop": "Bạn là cửa hàng?",
+      "toShopper": "Giftie cho người mua"
+    }
   },
   "public": {
     "contribute": "Góp quà cùng nhóm",

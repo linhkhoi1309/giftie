@@ -13,8 +13,12 @@ export function RequireAuth() {
   const next = location.pathname + location.search
 
   if (auth.status === 'loading') return <div className="h-full bg-canvas" aria-busy="true" />
-  if (auth.status === 'signedOut')
-    return <Navigate to={next === '/' ? '/login' : `/login?next=${encodeURIComponent(next)}`} replace />
+  if (auth.status === 'signedOut') {
+    // The seller centre and admin console have their own sign-in door
+    const door = location.pathname.startsWith('/partner') ? '/partner/login' : location.pathname.startsWith('/admin') ? '/admin/login' : '/login'
+    const home = door === '/login' ? '/' : door.replace('/login', '')
+    return <Navigate to={next === home ? door : `${door}?next=${encodeURIComponent(next)}`} replace />
+  }
 
   // Shop accounts work in the partner portal (docs/PARTNERS.md); the desktop portals skip the phone onboarding
   const portal = location.pathname.startsWith('/partner') || location.pathname.startsWith('/admin')

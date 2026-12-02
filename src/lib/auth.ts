@@ -65,6 +65,8 @@ export type AuthError =
   | 'too_many'
   | 'network'
   | 'unknown'
+  | 'not_admin' // signed in on the admin console with an account that isn't an admin
+  | 'not_partner' // signed in on the seller centre with an account that isn't in a shop
 
 export class AuthFailure extends Error {
   readonly code: AuthError

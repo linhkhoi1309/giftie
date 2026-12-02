@@ -101,7 +101,9 @@
       "invalid_email": "That doesn't look like an email address.",
       "wrong_code": "That code isn't right.",
       "expired_code": "The code has expired. Tap \"Send a new code\".",
-      "too_many": "Too many attempts. Wait a moment and try again."
+      "too_many": "Too many attempts. Wait a moment and try again.",
+      "not_admin": "This account is not an admin.",
+      "not_partner": "This account isn’t in a shop yet. Use the email Giftie invited you with."
     },
     "name": "Your name",
     "email": "Email",
@@ -134,7 +136,20 @@
       "confirmed": "Email confirmed. Sign in to get started.",
       "resetSent": "If {{email}} has an account, a reset code was sent there."
     },
-    "emailOrUsername": "Email or username"
+    "emailOrUsername": "Email or username",
+    "portal": {
+      "partner": {
+        "title": "Seller Centre",
+        "tagline": "Giftie for shops: take orders, deliver gifts, see your sales",
+        "signUpHelp": "Use the email Giftie invited your shop with."
+      },
+      "admin": {
+        "title": "Giftie Admin",
+        "tagline": "Shops, accounts, content review and refunds"
+      },
+      "areYouShop": "Are you a shop?",
+      "toShopper": "Giftie for shoppers"
+    }
   },
   "public": {
     "contribute": "Chip in for a group gift",

@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import {
   AuthFailure,
@@ -9,25 +9,34 @@ import {
   finishPasswordReset,
   resendEmailCode,
   signInUser,
+  signOutUser,
   signUpUser,
   startPasswordReset,
   useAuth,
 } from '../lib/auth'
 
 // Only same-app paths, so ?next= can't send someone to another site after login
-const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : '/')
+const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : undefined)
 
 type Mode = 'signIn' | 'signUp' | 'confirm' | 'forgot' | 'reset'
 
+// Three doors, one account system: the shopper app (/login), the seller centre (/partner/login) and the admin
+// console (/admin/login). Same Cognito users and form; each door has its own branding and lands on its own screen,
+// and the seller and admin doors refuse accounts without that role.
+export type Portal = 'user' | 'partner' | 'admin'
+const HOME: Record<Portal, string> = { user: '/', partner: '/partner', admin: '/admin' }
+const BRAND: Record<Portal, string> = { user: '🎁', partner: '🏪', admin: '🛠️' }
+
 // Login (DESIGN.md §4.1, REFINEMENT.md): email + password accounts. Sign up → a 6-digit code Cognito emails →
 // signed in, with the name saved to the profile. Forgot password → a code by email → a new password.
-export default function LoginPage() {
+export default function LoginPage({ portal = 'user' }: { portal?: Portal }) {
   const { t } = useTranslation()
   const auth = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [params] = useSearchParams()
-  const next = safeNext(params.get('next'))
+  const asked = safeNext(params.get('next'))
+  const next = asked ?? HOME[portal]
   const [mode, setMode] = useState<Mode>('signIn')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -69,7 +78,15 @@ export default function LoginPage() {
     queryClient.clear() // the previous account's data must not flash on screen
     // The profile opens on the first call; the name from sign-up goes in with it
     if (savedName) await api('PATCH /me', { body: { name: savedName } }).catch(() => {})
-    navigate(next, { replace: true })
+    const me = await api('GET /me').catch(() => undefined)
+    // The seller and admin doors only let in accounts with that role (the API refuses the rest anyway)
+    if (portal !== 'user' && me && (portal === 'admin' ? !me.isAdmin : !me.partner)) {
+      await signOutUser()
+      throw new AuthFailure(portal === 'admin' ? 'not_admin' : 'not_partner', 'wrong portal')
+    }
+    // From the shopper door with no page asked for: each role lands on its own screen
+    const home = portal === 'user' && !asked && me ? (me.isAdmin ? '/admin' : me.partner ? '/partner' : '/') : next
+    navigate(home, { replace: true })
   }
 
   function submit(e: FormEvent) {
@@ -116,10 +133,12 @@ export default function LoginPage() {
     <div className="flex flex-1 flex-col gap-6 bg-canvas px-5 py-10">
       <div className="text-center">
         <p className="text-5xl" aria-hidden>
-          🎁
+          {BRAND[portal]}
         </p>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight text-brand">{t('app.name')}</h1>
-        <p className="mt-1 text-muted">{t('app.tagline')}</p>
+        <h1 className="mt-3 text-3xl font-bold tracking-tight text-brand">
+          {portal === 'user' ? t('app.name') : t(`login.portal.${portal}.title`)}
+        </h1>
+        <p className="mt-1 text-muted">{portal === 'user' ? t('app.tagline') : t(`login.portal.${portal}.tagline`)}</p>
       </div>
 
       <form onSubmit={submit} className="flex flex-col gap-3 rounded-[var(--radius-card)] bg-surface p-4 shadow-card">
@@ -221,15 +240,37 @@ export default function LoginPage() {
         )}
       </form>
 
+      {portal === 'partner' && mode === 'signUp' && <p className="-mt-3 text-center text-xs text-muted">{t('login.portal.partner.signUpHelp')}</p>}
+
+      {/* Admins are made by Giftie (infra/admin.sh), so the admin console has no sign-up */}
+      {portal !== 'admin' && (
+        <p className="text-center text-sm text-muted">
+          {mode === 'signIn' ? (
+            <>
+              {t('login.noAccount')} {link(t('login.toSignUp'), 'signUp')}
+            </>
+          ) : (
+            <>
+              {t('login.haveAccount')} {link(t('login.toSignIn'), 'signIn')}
+            </>
+          )}
+        </p>
+      )}
+      {portal === 'admin' && mode !== 'signIn' && <p className="text-center text-sm">{link(t('login.toSignIn'), 'signIn')}</p>}
+
+      {/* The other doors */}
       <p className="text-center text-sm text-muted">
-        {mode === 'signIn' ? (
+        {portal === 'user' ? (
           <>
-            {t('login.noAccount')} {link(t('login.toSignUp'), 'signUp')}
+            {t('login.portal.areYouShop')}{' '}
+            <Link to="/partner/login" className="tap font-semibold text-brand">
+              {t('login.portal.partner.title')} →
+            </Link>
           </>
         ) : (
-          <>
-            {t('login.haveAccount')} {link(t('login.toSignIn'), 'signIn')}
-          </>
+          <Link to="/login" className="tap font-semibold text-brand">
+            ← {t('login.portal.toShopper')}
+          </Link>
         )}
       </p>
     </div>

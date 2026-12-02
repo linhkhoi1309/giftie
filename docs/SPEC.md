@@ -37,11 +37,11 @@ Giftie is an agentic gifting assistant in a MoMo-style e-wallet. The user says w
 
 **Judge accounts, one per role** (all created by `infra/demo-users.sh` with the shared demo password in `src/shared/demo-accounts.json`):
 
-| Role | Username | What it shows |
+| Role (door) | Username | What it shows |
 |---|---|---|
-| User | `user@giftie.demo` | A copy of Khôi's story under its own id (`storyOf: khoi`): assistant, Shop tab, wallet, people, groups; demo PIN; reset nightly. (`khoi`, `lan`, `hung` still exist for the evals and the team) |
-| Shop partner | `shop@giftie.demo` | An owner of Hoa Mộc Lan, a manual shop (with `hoamoclan`): the partner portal at `/partner` (order queue, products, vouchers, delivery, payouts, staff) |
-| Admin | `admin@giftie.demo` | In the Cognito group `admin`: the dashboard at `/admin` (overview, shops, review, accounts, Giftie vouchers, disputes, audit log) |
+| User (`/login`) | `user@giftie.demo` | A copy of Khôi's story under its own id (`storyOf: khoi`): assistant, Shop tab, wallet, people, groups; demo PIN; reset nightly. (`khoi`, `lan`, `hung` still exist for the evals and the team) |
+| Shop partner (`/partner/login`) | `shop@giftie.demo` | An owner of Hoa Mộc Lan, a manual shop (with `hoamoclan`): the partner portal at `/partner` (order queue, products, vouchers, delivery, payouts, staff) |
+| Admin (`/admin/login`) | `admin@giftie.demo` | In the Cognito group `admin`: the dashboard at `/admin` (overview, shops, review, accounts, Giftie vouchers, disputes, audit log) |
 
 The `.demo` addresses don't exist: they're only login names (sign-in takes an email or a username), so "forgot password" can't reach them; `infra/demo-users.sh` resets the password instead.
 
@@ -178,7 +178,12 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
 ## 5. Features
 
 ### 5.1 Sign-in and onboarding ✅
-- **Login** (`/login`): email + password. `?next=` accepts only same-app paths. There are no demo persona buttons.
+- **Login** (`/login`): email or username + password. `?next=` accepts only same-app paths. There are no demo persona buttons.
+- **Three doors, one account system** (same Cognito users and form):
+  - `/login`, the shopper app (🎁 Giftie). Without `?next`, each role lands on its own screen: an admin on `/admin`, a shop member on `/partner`, everyone else on Home. It links to the seller centre ("Bạn là cửa hàng?").
+  - `/partner/login`, the seller centre (🏪 Kênh người bán): lands on `/partner`; an account in no shop is refused ("not_partner") and signed out. Sign-up is open, for invited shop emails.
+  - `/admin/login`, the admin console (🛠️ Giftie Admin): lands on `/admin`; a non-admin is refused ("not_admin") and signed out; no sign-up.
+  - A signed-out visit to `/partner…` or `/admin…` goes to that door, and back to the page asked for.
 - **Create account:** name, email, password (8+ characters). Cognito emails a 6-digit code; entering it confirms the email and signs the user in, and the name is saved to the profile. "Send a new code" resends it. Signing in with an unconfirmed email sends a fresh code and opens the code step.
 - **Forgot password:** email → a 6-digit code to the verified email → new password → signed in. The screen never reveals whether an email has an account.
 - **First call opens the account:** `GET /me` (or `PATCH /me`, `POST /me/pin`) for a user with no profile writes the starter account (§1.2). The email is the Cognito username and the userId.
