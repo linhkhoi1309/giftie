@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { GroupFund, Order, OrderStatus, Voucher } from '../../src/shared/contracts'
 import { refundLeft, refundSplit } from '../../src/lib/refund'
 import { capCheck, NEXT_STATUS, transition, InvalidTransition } from './orders'
-import { acceptDeadline, settlement, usesByVoucher, voucherState } from './partners'
+import { acceptDeadline, payoutSplit, releaseAt, settlement, usesByVoucher, voucherState } from './partners'
 import { busyWith } from './people'
 import { isWeakPin, validPin } from './pin'
 import { monthSpent } from './repo'
@@ -290,4 +290,47 @@ describe('§9.4.10 deleting a person', () => {
     for (const s of ['collecting', 'extended', 'reached', 'deadline_missed'] as GroupFund['status'][]) expect(busyWith('r', [], [f(s)]), s).toBe('open_fund')
     for (const s of ['ordered', 'downgraded', 'refunded'] as GroupFund['status'][]) expect(busyWith('r', [], [f(s)]), s).toBeUndefined()
   })
+})
+
+describe('§9.4.11 payout holding period', () => {
+  const now = new Date('2026-12-10T00:00:00Z')
+  const e = (kind: 'sale' | 'refund' | 'payout', amount: number, orderId?: string, availableAt?: string) =>
+    ({ id: `${kind}${amount}`, kind, amount, balanceAfter: 0, orderId, availableAt, createdAt: '' }) as never
+  const table: [string, number, unknown[], { held: number; available: number }][] = [
+    ['a sale inside its window is held', 500_000, [e('sale', 500_000, 'a', '2026-12-15T00:00:00Z')], { held: 500_000, available: 0 }],
+    ['released when the window ends (equal counts as released)', 500_000, [e('sale', 500_000, 'a', '2026-12-10T00:00:00Z')], { held: 0, available: 500_000 }],
+    ['a sale from before the holding period is released', 500_000, [e('sale', 500_000, 'a')], { held: 0, available: 500_000 }],
+    [
+      'a refund of a held order comes out of its held money',
+      400_000,
+      [e('sale', 500_000, 'a', '2026-12-15T00:00:00Z'), e('refund', -100_000, 'a')],
+      { held: 400_000, available: 0 },
+    ],
+    [
+      'a refund of a released order lowers what is available',
+      200_000,
+      [e('sale', 300_000, 'b', '2026-12-01T00:00:00Z'), e('refund', -100_000, 'b')],
+      { held: 0, available: 200_000 },
+    ],
+    [
+      'held never goes below 0 per order',
+      -50_000,
+      [e('sale', 100_000, 'a', '2026-12-15T00:00:00Z'), e('refund', -150_000, 'a')],
+      { held: 0, available: -50_000 },
+    ],
+    [
+      'withdrawals only touch released money',
+      500_000,
+      [e('sale', 300_000, 'b', '2026-12-01T00:00:00Z'), e('payout', -300_000), e('sale', 500_000, 'a', '2026-12-15T00:00:00Z')],
+      { held: 500_000, available: 0 },
+    ],
+  ]
+  for (const [name, balance, ledger, want] of table)
+    it(name, () => expect(payoutSplit(balance, ledger as never, now)).toMatchObject(want))
+
+  it('the next release is the earliest held sale', () => {
+    const r = payoutSplit(1, [e('sale', 1, 'a', '2026-12-20T00:00:00Z'), e('sale', 1, 'b', '2026-12-12T00:00:00Z')] as never, now)
+    expect(r.nextRelease).toBe('2026-12-12T00:00:00Z')
+  })
+  it('release is 7 days after delivery by default', () => expect(releaseAt('2026-12-02T03:00:00.000Z')).toBe('2026-12-09T03:00:00.000Z'))
 })

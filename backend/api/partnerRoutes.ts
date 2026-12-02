@@ -16,7 +16,7 @@ import {
   listOffers,
   listPartners,
   listRedemptions,
-  listShopLedger,
+  shopPayouts,
   memberKey,
   offerKey,
   partnerKey,
@@ -276,17 +276,13 @@ export const partnerRoutes: Routes = {
     return saved
   },
 
-  'GET /partner/payouts': async ({ user }) => {
-    const { shop } = await requireShop(user.userId, { allowSuspended: true })
-    return { balance: shop.balance, ledger: await listShopLedger(shop.id) }
-  },
+  'GET /partner/payouts': async ({ user }) => shopPayouts((await requireShop(user.userId, { allowSuspended: true })).shop.id),
 
   'POST /partner/payouts/withdraw': async ({ user }) => {
     const { shop } = await requireShop(user.userId, { owner: true, allowSuspended: true })
     await withdraw(shop.id)
     await audit({ actorId: user.userId, actorRole: 'partner', partnerId: shop.id, action: 'payout.withdraw', target: shop.id })
-    const fresh = (await getPartner(shop.id))!
-    return { balance: fresh.balance, ledger: await listShopLedger(shop.id) }
+    return shopPayouts(shop.id)
   },
 
   'GET /partner/members': async ({ user }) => listMembers((await requireShop(user.userId, { allowSuspended: true })).shop.id),

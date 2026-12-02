@@ -360,8 +360,19 @@ export interface PartnerLedgerEntry {
   orderId?: string
   commission?: number
   refundOf?: number // a refund: what the customer got back (amount is the shop's part of it)
+  availableAt?: string // a sale: when it can be withdrawn (the payout holding period, SPEC §9.4.11)
   note?: string
   createdAt: string
+}
+
+// A shop's wallet as the payouts page shows it: what can be withdrawn now, and what is still held for refunds
+export interface ShopPayouts {
+  balance: number
+  available: number // balance − held; may be below 0 after a refund larger than what was released
+  held: number
+  holdDays: number
+  nextRelease?: string // when the next held sale becomes available
+  ledger: PartnerLedgerEntry[]
 }
 
 export interface Redemption {
@@ -766,8 +777,8 @@ export interface ApiRoutes {
   'POST /partner/orders/:owner/:id/:action': { req: { reason?: string; note?: string; amount?: number }; res: ShopOrder }
   'GET /partner/settings': { req: void; res: Partner }
   'PUT /partner/settings': { req: Pick<Partner, 'printsCards' | 'autoFulfil' | 'delivery'>; res: Partner }
-  'GET /partner/payouts': { req: void; res: { balance: number; ledger: PartnerLedgerEntry[] } }
-  'POST /partner/payouts/withdraw': { req: void; res: { balance: number; ledger: PartnerLedgerEntry[] } }
+  'GET /partner/payouts': { req: void; res: ShopPayouts }
+  'POST /partner/payouts/withdraw': { req: void; res: ShopPayouts }
   'GET /partner/members': { req: void; res: PartnerMember[] }
   'POST /partner/members': { req: { email: string }; res: PartnerMember[] }
   'DELETE /partner/members/:userId': { req: void; res: PartnerMember[] }

@@ -396,7 +396,8 @@
       "invalid_pin": "The PIN is exactly 6 digits.",
       "balance_cap": "The demo wallet is close to its 20.000.000₫ limit.",
       "bad_amount": "Top up in steps of 10.000₫.",
-      "changed": "Your balance just changed, try again."
+      "changed": "Your balance just changed, try again.",
+      "nothing_to_withdraw": "Nothing is available to withdraw yet."
     }
   },
   "status": {
@@ -1009,7 +1010,14 @@
     "add": "Add",
     "searchProducts": "Search products",
     "refunded": "Refunded {{amount}} to the customer, shop paid {{shop}}",
-    "refundOf": "Refunded {{total}} to the customer, your share {{share}}"
+    "refundOf": "Refunded {{total}} to the customer, your share {{share}}",
+    "available": "Available",
+    "availableSub": "Total balance {{total}}",
+    "held": "On hold",
+    "heldSub": "Money from delivered orders is held {{days}} days for refunds",
+    "heldNext": "Held {{days}} days after delivery · next release on {{date}}",
+    "heldUntil": "Available from {{date}}",
+    "withdrawAmount": "Withdraw {{amount}}"
   },
   "adminShops": {
     "tabs": {

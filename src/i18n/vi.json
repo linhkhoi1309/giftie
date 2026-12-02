@@ -396,7 +396,8 @@
       "invalid_pin": "Mã PIN gồm đúng 6 chữ số.",
       "balance_cap": "Ví demo đã gần mức tối đa 20.000.000₫.",
       "bad_amount": "Số tiền phải là bội số của 10.000₫.",
-      "changed": "Số dư vừa thay đổi, thử lại nhé."
+      "changed": "Số dư vừa thay đổi, thử lại nhé.",
+      "nothing_to_withdraw": "Chưa có khoản nào có thể rút."
     }
   },
   "status": {
@@ -1009,7 +1010,14 @@
     "add": "Thêm",
     "searchProducts": "Tìm sản phẩm",
     "refunded": "Đã hoàn {{amount}} cho khách, cửa hàng trả {{shop}}",
-    "refundOf": "Hoàn {{total}} cho khách, phần cửa hàng {{share}}"
+    "refundOf": "Hoàn {{total}} cho khách, phần cửa hàng {{share}}",
+    "available": "Có thể rút",
+    "availableSub": "Tổng số dư {{total}}",
+    "held": "Đang tạm giữ",
+    "heldSub": "Tiền đơn đã giao được giữ {{days}} ngày để xử lý hoàn tiền",
+    "heldNext": "Giữ {{days}} ngày sau khi giao · khoản tiếp theo có thể rút từ {{date}}",
+    "heldUntil": "Có thể rút từ {{date}}",
+    "withdrawAmount": "Rút {{amount}}"
   },
   "adminShops": {
     "tabs": {

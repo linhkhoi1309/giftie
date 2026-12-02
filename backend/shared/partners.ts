@@ -12,6 +12,7 @@ import type {
   ProductCategory,
   Redemption,
   ShopOrder,
+  ShopPayouts,
   Voucher,
   VoucherState,
   WalletVoucher,
@@ -202,7 +203,14 @@ export async function settleOrder(userId: string, order: Order, catalog?: Produc
   const at = new Date().toISOString()
   await shopWallet(
     order.partnerId,
-    { kind: 'sale', amount: s.shopNet, orderId: order.id, commission: s.commission, note: order.items.map((i) => i.name).join(', ') },
+    {
+      kind: 'sale',
+      amount: s.shopNet,
+      orderId: order.id,
+      commission: s.commission,
+      availableAt: releaseAt(at),
+      note: order.items.map((i) => i.name).join(', '),
+    },
     [
       {
         Update: {
@@ -219,10 +227,40 @@ export async function settleOrder(userId: string, order: Order, catalog?: Produc
   })
 }
 
-export async function withdraw(partnerId: string): Promise<void> {
-  const shop = await getPartner(partnerId)
-  if (!shop || shop.balance <= 0) throw new HttpError(409, 'nothing_to_withdraw', 'The balance is empty')
-  await shopWallet(partnerId, { kind: 'payout', amount: -shop.balance, note: 'Rút tiền về tài khoản ngân hàng (mô phỏng)' })
+// ---------- payout holding period (SPEC §9.4.11) ----------
+
+// A delivered order's money stays with Giftie for a return window before the shop can withdraw it, so a refund
+// after delivery comes out of money the shop still has
+export const PAYOUT_HOLD_DAYS = Number(process.env.PAYOUT_HOLD_DAYS ?? 7)
+export const releaseAt = (settledAt: string, days = PAYOUT_HOLD_DAYS) =>
+  new Date(new Date(settledAt).getTime() + days * 86_400_000).toISOString()
+
+// What is held: per order whose sale isn't released yet, the sale minus what was refunded from it (never below 0).
+// Everything else (released sales, payouts, refunds of released orders) is available. A sale written before the
+// holding period existed has no availableAt and counts as released.
+export function payoutSplit(balance: number, ledger: PartnerLedgerEntry[], now = new Date()) {
+  // Compared as instants, not strings: "…00Z" and "…00.000Z" are the same moment
+  const heldSales = ledger.filter((l) => l.kind === 'sale' && l.orderId && l.availableAt && Date.parse(l.availableAt) > now.getTime())
+  let held = 0
+  for (const sale of heldSales) {
+    const refunded = ledger.filter((l) => l.kind === 'refund' && l.orderId === sale.orderId).reduce((s, l) => s + l.amount, 0)
+    held += Math.max(0, sale.amount + refunded)
+  }
+  const nextRelease = heldSales.map((l) => l.availableAt!).sort((a, b) => Date.parse(a) - Date.parse(b))[0]
+  return { balance, held, available: balance - held, holdDays: PAYOUT_HOLD_DAYS, ...(nextRelease ? { nextRelease } : {}) }
+}
+
+export async function shopPayouts(partnerId: string, now = new Date()): Promise<ShopPayouts> {
+  const [shop, ledger] = await Promise.all([getPartner(partnerId), listShopLedger(partnerId)])
+  if (!shop) throw new HttpError(404, 'not_found', 'No such shop')
+  return { ...payoutSplit(shop.balance, ledger, now), ledger }
+}
+
+// Withdraws what is available now; money still in its holding period stays
+export async function withdraw(partnerId: string, now = new Date()): Promise<void> {
+  const { available } = await shopPayouts(partnerId, now)
+  if (available <= 0) throw new HttpError(409, 'nothing_to_withdraw', 'Nothing is available to withdraw yet')
+  await shopWallet(partnerId, { kind: 'payout', amount: -available, note: 'Rút tiền về tài khoản ngân hàng (mô phỏng)' })
 }
 
 // ---------- refunds ----------

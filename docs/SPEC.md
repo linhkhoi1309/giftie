@@ -396,7 +396,8 @@ Removed permanently at the product owner's request: the `/check-link` page, the 
 - **Shops deliver their own orders.** Each product belongs to a shop (`partnerId`); an order holds one shop's products. Users only see active products of active shops, in areas the shop delivers to.
 - **Shop portal `/partner`** for accounts with a shop membership (`GET /me` returns `partner`): order queue and actions, products and vouchers (reviewed by an admin), delivery settings, payouts, staff. Routes: `/partner/*` in `backend/api/partnerRoutes.ts`; logic in `backend/shared/partners.ts` and `fulfilment.ts`.
 - **Order states** add `failed` (the shop couldn't deliver: the user picks a new slot or a refund) and `refunded`. A manual shop's paid order waits at `paid` until accepted; the `accept_deadline` job refunds it if nobody accepts in time.
-- **Admin:** invites shops, sets commission, suspends shops, disables accounts, reviews products and vouchers, runs Giftie vouchers, refunds failed deliveries; everything lands in the audit log.
+- **Payouts:** a delivered order credits the shop's wallet with its share, held for 7 days (`PAYOUT_HOLD_DAYS`) so a refund after delivery comes out of money the shop still has; the owner withdraws only what is released (§9.4.11).
+- **Admin:** invites shops, sets commission, suspends shops, disables accounts, reviews products and vouchers, runs Giftie vouchers, refunds failed or delivered orders; everything lands in the audit log.
 - **Demo:** `hoamoclan` is the owner of Hoa Mộc Lan (manual shop). Limits: PARTNERS.md "Limits of this build".
 
 ### 5.24 Shop tab (buy without the assistant) ✅
@@ -488,7 +489,6 @@ The agent is a separate URL (`VITE_AGENT_URL`, §4.1).
 - **Simulated:** wallet and ledger, courier and tracking, merchants and catalog, group contributors (no real wallet), employees.
 - **Not built:**
   - MoMo sandbox top-up (a demo top-up exists, §5.17)
-  - a payout holding period for shops (a shop can withdraw right after delivery; a later refund can take its balance below zero)
   - customer-initiated disputes for delivered orders (an admin refunds on request), proof-of-delivery photos, push or email notifications to shops
   - phone verification, MoMo identity linking, social sign-in, MFA, deleting an account
   - gift email for group-fund purchases and bulk employee orders
@@ -711,6 +711,20 @@ base = subtotal − shop store vouchers; commission = round(base × pct / 100), 
 | printed | any of the shop's orders | same, marks `cardPrintedAt` | — |
 
 An order of another shop → 404. Each action writes the audit log and an inbox item for the user where the user should know (accepted, out, delivered, failed, refunded).
+
+#### 9.4.11 Payout holding period (`payoutSplit`)
+
+A delivered order's sale is written with `availableAt` = settlement time + 7 days (`PAYOUT_HOLD_DAYS`). Times are compared as instants.
+
+| Ledger entry | Counts as |
+|---|---|
+| sale with `availableAt` > now | held: the sale plus the refunds of that order (never below 0 per order) |
+| sale with `availableAt` ≤ now, or written before the holding period existed | available |
+| payout, refund of a released order | lowers available |
+
+- **H1** available = balance − held (it can be below 0 after a refund larger than what was released); the payouts page shows available, held and the next release date.
+- **H2** Withdraw takes exactly what is available; available ≤ 0 → 409 `nothing_to_withdraw`. Owner only (P5).
+- **H3** A refund of a held order lowers that order's held money first; one of a released order lowers what is available.
 
 #### 9.4.10 Deleting a person (`DELETE /recipients/:id`)
 

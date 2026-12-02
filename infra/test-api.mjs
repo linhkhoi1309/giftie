@@ -316,6 +316,12 @@ await act(b, 'out')
 expect('9.4.9', 'delivered', await act(b, 'delivered', { note: 'Đã nhận' }), 200)
 const bd = await order(b)
 check('9.4.7', 'delivered settles the shop: share + commission = paid + Giftie discounts', bd?.settled && bd.settled.shopNet + bd.settled.commission === bd.total + (bd.voucherDiscounts ?? []).filter((d) => d.funder === 'giftie').reduce((s, d) => s + d.amount, 0), JSON.stringify(bd?.settled))
+{
+  const pay = (await call('hung', 'GET', '/partner/payouts')).body
+  check('9.4.11', 'the delivered order’s money is held, nothing is available yet', pay.held === bd.settled.shopNet && pay.available === 0 && !!pay.nextRelease, JSON.stringify({ held: pay.held, available: pay.available, next: pay.nextRelease }))
+  check('9.4.11', 'released 7 days after delivery', Math.round((Date.parse(pay.nextRelease) - Date.parse(bd.settled.at)) / 86_400_000) === 7, pay.nextRelease)
+  expect('9.4.11', 'withdrawing held money → 409', await call('hung', 'POST', '/partner/payouts/withdraw'), 409, 'nothing_to_withdraw')
+}
 if (cardId) expect('D11', 'the card is locked after delivery', await call('khoi', 'PATCH', `/cards/${cardId}`, { message: 'Sửa sau khi giao' }), 409, 'card_locked')
 expect('D24', 'a shop refund needs a reason', await act(b, 'refund', { amount: 100_000 }), 400, 'reason_required')
 const bal1 = await balance('khoi')
@@ -327,6 +333,7 @@ check('R1', `the shop pays its proportional share (${shopPart})`, bp.refundedAmo
 check('M4', 'the user gets 100,000 back', (await balance('khoi')) === bal1 + 100_000)
 const ledgerShop = (await call('hung', 'GET', '/partner/payouts')).body
 check('R1', 'the shop ledger shows the refund and its part', ledgerShop.ledger.some((l) => l.kind === 'refund' && l.refundOf === 100_000 && l.amount === -shopPart))
+check('9.4.11', 'a refund of a held order comes out of its held money', ledgerShop.held === bd.settled.shopNet - shopPart && ledgerShop.available === 0, JSON.stringify({ held: ledgerShop.held, available: ledgerShop.available }))
 expect('9.4.6', 'admin refunds the rest, Giftie pays', await call('lan', 'POST', '/admin/refunds', { userId: 'khoi', orderId: b, reason: 'Thiện chí', payer: 'giftie' }), 200)
 const bf = await order(b)
 check('O2', 'fully refunded → refunded', bf.status === 'refunded' && bf.refundedAmount === bf.total)

@@ -195,6 +195,7 @@ The rates and time limits below are suggested starting points for the pitch and 
   - **Who starts it:** the shop from its order queue (a wrong or damaged gift; reason required; always the shop pays its part); an admin from Disputes, which lists failed deliveries and orders delivered in the last 60 days, and can choose **shop** (default) or **Giftie pays it all** (Giftie's fault, goodwill); the user only for a failed delivery.
   - **One transaction:** the user's credit, the order's `refundedAmount` and `refundedByShop`, the inbox item and the shop's wallet debit commit together, conditional on the order's status and refund total, so a refund can't half-happen or run twice. The shop's ledger shows each refund with the customer's amount and its own part.
   - **Money check:** an order's `refundedAmount` equals its refund credits, a shop never gives back more than its share, and never anything for an order it wasn't paid for.
+- **Holding period:** a delivered order's share is held for 7 days (`PAYOUT_HOLD_DAYS`) before it can be withdrawn, so a refund after delivery is taken from money the shop still has (SPEC §9.4.11).
 - **Portal:** a "Rút tiền" (withdraw) button simulates a weekly payout to the shop's bank account. It's only a ledger entry, and no real money moves.
 - **Money check:** `checkMoney` (SPEC §7) is extended so that, for every order, the user's payment = the shop's credit + Giftie's commission + Giftie-funded discounts. It runs on the admin dashboard like today.
 

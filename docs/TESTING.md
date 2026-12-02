@@ -7,7 +7,7 @@ How Giftie is tested before the judges get it, and what the last run found. Ever
 |---|---|---|---|
 | Domain testing (boundary values, equivalence classes) | Every input limit of §9.2 (D1–D26): the value on each side of each boundary, wrong types, impossible dates, case and whitespace | `backend/shared/specRules.test.ts` (validators, PIN, dates); `infra/test-api.mjs` (the same limits through the deployed routes) | `npx vitest run`; `bash infra/test-api.sh` |
 | State transition testing | Order states (§9.3.1, every from→to pair, 8 × 8), funds (§9.3.2), product and offer review (§9.3.3), shop status (§9.3.4), PIN lockout (§9.3.5) | unit: the full transition matrix; live: each shop action from each state, invalid moves, a complete order life (pending → paid → scheduled → out → failed → rescheduled → delivered → partly refunded → refunded) | both |
-| Decision table testing | Payment checks in order (§9.4.1), voucher combination (§9.4.2), voucher state (§9.4.3), promo codes (§9.4.4), delivery eligibility (§9.4.5), refunds (§9.4.6), settlement (§9.4.7), top-up (§9.4.8), shop actions (§9.4.9), deleting a person (§9.4.10) | one test per table row | both |
+| Decision table testing | Payout holding period (§9.4.11), payment checks in order (§9.4.1), voucher combination (§9.4.2), voucher state (§9.4.3), promo codes (§9.4.4), delivery eligibility (§9.4.5), refunds (§9.4.6), settlement (§9.4.7), top-up (§9.4.8), shop actions (§9.4.9), deleting a person (§9.4.10) | one test per table row | both |
 | Permission testing | The role matrix of §9.1 (anonymous, user, staff, owner, admin; disabled accounts; suspended shops) | `infra/test-api.mjs` P0–P5 | `bash infra/test-api.sh` |
 | Money invariants | I1–I6 (§9.5) after every run, on what the tests did | `infra/check-money.sh`, called by `test-api.sh` before and after clean-up | `bash infra/check-money.sh` |
 | Usability testing | §9.6 U1–U7: heuristic review (Nielsen's 10) and task walkthroughs on the live site, plus an automated audit of every screen at 360 px: horizontal overflow, tap targets < 40 px, controls without a name, raw translation keys; and a static check that vi and en have the same keys and every key used exists | live site (browser), `src/i18n` | see §4 |
@@ -90,6 +90,7 @@ Each row of §9.4.1–9.4.10 is one test case (unit, and live where it needs the
 | 13 | Walkthrough | 9.4.3 | A fully refunded order gave the voucher back to the user but not to the offer's count and budget | given back on a full refund |
 | 14 | Walkthrough | R4 | Customer reschedules and refunds weren't in the audit log; an admin refund before delivery was logged as paid by the shop | audited as `user`; `order.refund.held` |
 | 15 | Walkthrough | 9.4.3 | A shop's page listed vouchers that can't apply to it (a tea voucher on a flower shop) | filtered by the shop's categories |
+| 16 | Domain (unit, new feature) | 9.4.11 | The holding period compared release times as text, so "…00Z" and "…00.000Z" (the same instant) disagreed at the boundary | compared as instants |
 
 ## 4. Usability testing
 

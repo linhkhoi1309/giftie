@@ -943,17 +943,27 @@ function Payouts({ owner }: { owner: boolean }) {
   const p = payouts.data
   return (
     <>
-      <div className="grid gap-4 md:grid-cols-3">
-        <Tile label={t('partner.balance')} value={formatVnd(p.balance)} sub={t('partner.balanceSub')} />
+      <div className="grid gap-4 md:grid-cols-4">
+        <Tile label={t('partner.available')} value={formatVnd(p.available)} sub={t('partner.availableSub', { total: formatVnd(p.balance) })} />
+        <Tile
+          label={t('partner.held')}
+          value={formatVnd(p.held)}
+          sub={
+            p.nextRelease
+              ? t('partner.heldNext', { days: p.holdDays, date: formatShortDate(p.nextRelease.slice(0, 10), i18n.language) })
+              : t('partner.heldSub', { days: p.holdDays })
+          }
+        />
         <Tile
           label={t('partner.commissionPaid')}
           value={formatVnd(p.ledger.reduce((s, l) => s + (l.commission ?? 0), 0))}
           sub={t('partner.commissionSub')}
         />
-        <div className="flex items-center rounded-2xl bg-surface p-4 shadow-card">
-          <Button tone="brand" disabled={!owner || p.balance <= 0 || withdraw.isPending} onClick={() => withdraw.mutate(undefined)}>
-            🏦 {t('partner.withdraw')}
+        <div className="flex flex-col justify-center gap-1 rounded-2xl bg-surface p-4 shadow-card">
+          <Button tone="brand" disabled={!owner || p.available <= 0 || withdraw.isPending} onClick={() => withdraw.mutate(undefined)}>
+            🏦 {p.available > 0 ? t('partner.withdrawAmount', { amount: formatVnd(p.available) }) : t('partner.withdraw')}
           </Button>
+          {!owner && <span className="text-xs text-muted">{t('partner.ownerOnly')}</span>}
         </div>
       </div>
       <ErrorLine err={withdraw.error} />
@@ -981,6 +991,11 @@ function Payouts({ owner }: { owner: boolean }) {
                   <span className="block truncate">{l.note}</span>
                   {l.refundOf !== undefined && (
                     <span className="block text-muted">{t('partner.refundOf', { total: formatVnd(l.refundOf), share: formatVnd(-l.amount) })}</span>
+                  )}
+                  {l.kind === 'sale' && l.availableAt && Date.parse(l.availableAt) > Date.now() && (
+                    <span className="block text-warning">
+                      ⏳ {t('partner.heldUntil', { date: formatShortDate(l.availableAt.slice(0, 10), i18n.language) })}
+                    </span>
                   )}
                 </td>
                 <td className={`${td} text-right tabular-nums text-muted`}>{l.commission ? formatVnd(l.commission) : ''}</td>
