@@ -393,7 +393,10 @@
       "busy": "The wallet is busy, try again in a moment.",
       "unknown": "Couldn't complete the payment. Try again.",
       "pin_not_set": "You haven't created a payment PIN yet. Go to Settings → Create payment PIN.",
-      "invalid_pin": "The PIN is exactly 6 digits."
+      "invalid_pin": "The PIN is exactly 6 digits.",
+      "balance_cap": "The demo wallet is close to its 20.000.000₫ limit.",
+      "bad_amount": "Top up in steps of 10.000₫.",
+      "changed": "Your balance just changed, try again."
     }
   },
   "status": {
@@ -474,6 +477,15 @@
       "upcoming": "Starts {{date}}",
       "paused": "Paused",
       "soldOut": "Run out"
+    },
+    "topUp": {
+      "button": "Top up",
+      "title": "Top up the demo wallet",
+      "help": "Demo money, not real money. Up to {{max}} at a time, and a balance of at most {{cap}}.",
+      "custom": "Other amount",
+      "range": "From {{min}} to {{max}}, in steps of 10.000₫",
+      "pin": "Enter your PIN to top up",
+      "confirm": "Top up {{amount}}"
     }
   },
   "orderDetail": {

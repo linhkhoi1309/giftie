@@ -470,6 +470,14 @@ const handlers: Partial<Record<ApiRoute, Handler>> = {
   },
   'GET /orders': () => orders,
   'GET /ledger': () => ledger,
+  'POST /wallet/topup': (_p, body) => {
+    const { amount, pin } = body as { amount: number; pin: string }
+    if (pin !== demo.pin) throw fail(403, 'wrong_pin')
+    if (me.walletBalance + amount > 20_000_000) throw fail(409, 'balance_cap')
+    me.walletBalance += amount
+    ledger.unshift({ id: `l-${Date.now()}`, kind: 'topup', amount, balanceAfter: me.walletBalance, note: 'Nạp tiền vào ví demo', createdAt: new Date().toISOString() })
+    return { ...me }
+  },
   'GET /notifications': () => [...notifications].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   'POST /notifications/:id/read': ({ id }) => {
     const n = notifications.find((x) => x.id === id)

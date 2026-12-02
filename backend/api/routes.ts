@@ -27,6 +27,7 @@ import { budgetInsight } from '../shared/insights'
 import { CardRejected, writeCheckedCard } from '../shared/moderation'
 import { jobKey } from '../shared/jobs'
 import { advanceOrders, approveOrder } from '../shared/orders'
+import { payments } from '../shared/payment'
 import { redeemCode, walletVouchers } from '../shared/partners'
 import { checkPin, hasPin, setPin } from '../shared/pin'
 import { addPerson, deletePerson, syncBirthday, type NewPerson } from '../shared/people'
@@ -85,6 +86,10 @@ function optEmail(raw: unknown): string | undefined {
 }
 
 // Opens a self-signed-up user's account on their first call (sign-up saves the name before anything else runs)
+export const TOPUP_MIN = 10_000
+export const TOPUP_MAX = 2_000_000
+export const MAX_BALANCE = 20_000_000
+
 async function ensureAccount(userId: string, name?: string) {
   if (!(await repo.findStoredProfile(userId))) await resetUser(userId, new Date(), name)
 }
@@ -153,6 +158,26 @@ export const routes: Routes = {
   },
 
   'GET /ledger': ({ user }) => repo.listLedger(user.userId),
+
+  // Demo top-up: pick an amount, confirm with the PIN, and the demo wallet is credited with a `topup` ledger entry.
+  // Capped so the demo stays believable: 10.000₫–2.000.000₫ a time, in steps of 10.000₫, and a 20.000.000₫ balance.
+  'POST /wallet/topup': async ({ user, body }) => {
+    const b = v.obj(body)
+    const amount = v.int(b.amount, 'amount', TOPUP_MIN, TOPUP_MAX)
+    if (amount % 10_000) throw new HttpError(400, 'bad_amount', 'Top up in steps of 10.000₫')
+    await ensureAccount(user.userId)
+    await checkPin(user.userId, b.pin)
+    const profile = await repo.getStoredProfile(user.userId)
+    if (profile.walletBalance + amount > MAX_BALANCE)
+      throw new HttpError(409, 'balance_cap', `The demo wallet holds at most ${MAX_BALANCE.toLocaleString('vi-VN')}₫`)
+    try {
+      await payments.credit({ userId: user.userId, amount, kind: 'topup', note: 'Nạp tiền vào ví demo', expectBalance: profile.walletBalance })
+    } catch (err) {
+      if (err instanceof ConditionFailed) throw new HttpError(409, 'changed', 'Your balance just changed: try again')
+      throw err
+    }
+    return withPinSet(user, await repo.getProfile(user.userId))
+  },
   // Every voucher the user has or can see (own, shop, Giftie), usable ones first
   'GET /vouchers': ({ user }) => walletVouchers(user.userId),
   'POST /vouchers/redeem': ({ user, body }) => redeemCode(user.userId, v.str(v.obj(body).code, 'code', 20)),

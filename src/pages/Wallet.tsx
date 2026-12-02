@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { OrderStatusChip } from '../components/orders/OrderStatusChip'
 import { EmptyState, ErrorState, SkeletonList } from '../components/shell/States'
+import { TopUpSheet } from '../components/sheets/TopUpSheet'
 import { ApiFailure, api } from '../lib/api'
 import { daysBetween } from '../lib/dates'
 import { formatVnd } from '../lib/format'
@@ -69,6 +70,7 @@ function BalanceCard() {
   const me = useMe()
   const m = me.data
   const usedPct = m ? Math.min(100, Math.round((m.monthSpent / m.monthlyCap) * 100)) : 0
+  const [topUp, setTopUp] = useState(false)
   return (
     <section className="rounded-[var(--radius-card)] bg-gradient-to-br from-brand to-brand-strong p-5 text-white shadow-raised">
       <p className="flex items-center justify-between text-sm text-white/80">
@@ -92,7 +94,16 @@ function BalanceCard() {
           <p className="mt-2 text-xs text-white/80">{t('wallet.txnCap', { cap: formatVnd(m.txnCap) })}</p>
         </div>
       )}
-      {/* TODO(B1.3): "Top up with MoMo (sandbox)" once POST /wallet/topup/momo exists */}
+      {m && (
+        <button
+          type="button"
+          onClick={() => setTopUp(true)}
+          className="mt-4 h-10 w-full rounded-full bg-white/20 text-sm font-semibold text-white hover:bg-white/30"
+        >
+          ➕ {t('wallet.topUp.button')}
+        </button>
+      )}
+      {m && <TopUpSheet open={topUp} onClose={() => setTopUp(false)} me={m} />}
     </section>
   )
 }

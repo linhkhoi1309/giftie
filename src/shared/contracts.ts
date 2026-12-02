@@ -681,7 +681,7 @@ export interface ApiRoutes {
   'GET /ledger': { req: void; res: LedgerEntry[] }
   'GET /vouchers': { req: void; res: WalletVoucher[] }
   'POST /vouchers/redeem': { req: { code: string }; res: { voucher: WalletVoucher; alreadyPublic: boolean } }
-  'POST /wallet/topup/momo': { req: { amount: number }; res: { payUrl: string; orderId: string } }
+  'POST /wallet/topup': { req: { amount: number; pin: string }; res: UserProfile } // demo top-up, PIN-confirmed
 
   // --- people & occasions ---
   'GET /recipients': { req: void; res: Recipient[] }

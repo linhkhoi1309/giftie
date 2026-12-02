@@ -393,7 +393,10 @@
       "busy": "Ví đang bận, thử lại sau giây lát nhé.",
       "unknown": "Chưa thanh toán được. Thử lại nhé.",
       "pin_not_set": "Bạn chưa tạo mã PIN thanh toán. Vào Cài đặt → Tạo mã PIN nhé.",
-      "invalid_pin": "Mã PIN gồm đúng 6 chữ số."
+      "invalid_pin": "Mã PIN gồm đúng 6 chữ số.",
+      "balance_cap": "Ví demo đã gần mức tối đa 20.000.000₫.",
+      "bad_amount": "Số tiền phải là bội số của 10.000₫.",
+      "changed": "Số dư vừa thay đổi, thử lại nhé."
     }
   },
   "status": {
@@ -474,6 +477,15 @@
       "upcoming": "Bắt đầu {{date}}",
       "paused": "Tạm dừng",
       "soldOut": "Hết lượt"
+    },
+    "topUp": {
+      "button": "Nạp tiền",
+      "title": "Nạp tiền vào ví demo",
+      "help": "Tiền demo, không phải tiền thật. Mỗi lần tối đa {{max}}, số dư tối đa {{cap}}.",
+      "custom": "Số tiền khác",
+      "range": "Từ {{min}} đến {{max}}, bội số của 10.000₫",
+      "pin": "Nhập mã PIN để nạp",
+      "confirm": "Nạp {{amount}}"
     }
   },
   "orderDetail": {

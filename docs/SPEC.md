@@ -201,6 +201,7 @@ Group gifts show gifts first, ask who is chipping in after the pick, then create
 - **Shipping:** 20,000₫ base for a physical item. The evening slot adds 15,000₫, which vouchers don't cover.
 - **Price card:** lines for subtotal, each discount, shipping and slot fee, plus total and amount saved. Recomputed server-side at payment (M2).
 - **Wallet → Vouchers tab:** lists the user's vouchers with expiry ("expiring soon" uses the shifted date). 15 voucher types in the seed.
+- **Top-up (demo):** Wallet → "➕ Nạp tiền": pick 100k–2M (or any amount in steps of 10.000₫), confirm with the PIN, and the demo wallet is credited with a `topup` ledger entry (`POST /wallet/topup`). Capped at 2.000.000₫ a time and a 20.000.000₫ balance. A real MoMo sandbox top-up is not built (§8).
 
 ### 5.5 Delivery 🧪
 - **Mock courier.** Windows: 09:00–11:00 (free), 14:00–16:00 (free), 18:00–20:00 (+15,000₫). Areas: HCM, HN.
