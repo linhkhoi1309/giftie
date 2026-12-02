@@ -117,4 +117,20 @@ describe('money consistency check (B4.12)', () => {
     expect(problems).toMatch(/has 2 debits/)
     expect(problems).toMatch(/collected .* ≠ contributions/)
   })
+
+  it('flags a refund the order does not record, and a shop giving back what it never got', () => {
+    const lan = money(personas.find((p) => p.profile.id === 'lan')!)
+    const o = lan.orders.find((x) => x.type === 'gift' && x.status === 'delivered')!
+    const last = [...lan.ledger].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1)!
+    const refund = { id: 'l-ref', kind: 'refund' as const, amount: 50_000, orderId: o.id, createdAt: '2099-01-01T00:00:00Z', balanceAfter: last.balanceAfter + 50_000 }
+    const base = { ...lan, walletBalance: refund.balanceAfter, ledger: [...lan.ledger, refund] }
+    const unrecorded = checkMoney({ ...base, orders: lan.orders.map((x) => (x.id === o.id ? { ...x, refundedByShop: 10_000 } : x)) }).join('\n')
+    expect(unrecorded).toMatch(/refundedAmount 0 ≠ refund credits 50000/)
+    expect(unrecorded).toMatch(/the shop gave back 10000 but was never paid/)
+    const settled = { shopNet: 40_000, commission: o.total - 40_000, at: '' }
+    const fine = lan.orders.map((x) => (x.id === o.id ? { ...x, refundedAmount: 50_000, refundedByShop: 40_000, settled } : x))
+    expect(checkMoney({ ...base, orders: fine }).filter((p) => p.includes(o.id) && !p.includes('commission'))).toEqual([])
+    const tooMuch = fine.map((x) => (x.id === o.id ? { ...x, refundedByShop: 45_000 } : x))
+    expect(checkMoney({ ...base, orders: tooMuch }).join('\n')).toMatch(/gave back 45000 > its share 40000/)
+  })
 })

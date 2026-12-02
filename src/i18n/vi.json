@@ -884,7 +884,8 @@
       "print": "In thiệp",
       "pause": "Tạm dừng",
       "resume": "Mở lại",
-      "submit": "Gửi duyệt"
+      "submit": "Gửi duyệt",
+      "refund": "Hoàn tiền"
     },
     "ask": {
       "failed": "Lý do (vd: người nhận không nghe máy)",
@@ -993,7 +994,9 @@
     "addStaff": "Thêm nhân viên",
     "addStaffHint": "Họ đăng ký (hoặc đăng nhập) Giftie bằng email này để vào cổng đối tác.",
     "add": "Thêm",
-    "searchProducts": "Tìm sản phẩm"
+    "searchProducts": "Tìm sản phẩm",
+    "refunded": "Đã hoàn {{amount}} cho khách, cửa hàng trả {{shop}}",
+    "refundOf": "Hoàn {{total}} cho khách, phần cửa hàng {{share}}"
   },
   "adminShops": {
     "tabs": {
@@ -1060,7 +1063,11 @@
     "confirmEnable": "Mở khoá tài khoản {{name}} ({{id}})?",
     "confirmReject": "Từ chối mục này? Cửa hàng sẽ thấy lý do và có thể sửa rồi gửi lại.",
     "confirmRefund": "Hoàn {{amount}} vào ví của {{user}}. Nếu {{shop}} đã nhận tiền, số này bị trừ vào số dư cửa hàng. Không thể hoàn tác.",
-    "refundAmount": "Hoàn {{amount}}"
+    "refundAmount": "Hoàn {{amount}}",
+    "deliveredOrders": "Đơn đã giao trong 60 ngày ({{count}})",
+    "deliveredHelp": "Khi khách khiếu nại một đơn đã giao: hoàn toàn bộ hoặc một phần. Mặc định cửa hàng trả phần của mình và Giftie trả lại hoa hồng tương ứng; chọn \"Giftie chịu toàn bộ\" khi lỗi thuộc Giftie hoặc để giữ thiện chí.",
+    "searchOrders": "Tìm theo mã đơn, khách, cửa hàng, sản phẩm",
+    "noDelivered": "Không có đơn nào"
   },
   "web": {
     "cancel": "Huỷ",
@@ -1107,5 +1114,25 @@
     "pickSlot": "Chọn giờ giao",
     "notDeliverable": "Cửa hàng không giao tới {{area}} (chỉ giao {{areas}})",
     "used": "Đã dùng"
+  },
+  "refund": {
+    "title": "Hoàn tiền",
+    "amount": "Số tiền hoàn",
+    "all": "Toàn bộ ({{amount}})",
+    "half": "Một nửa",
+    "already": "Đã hoàn {{amount}} / {{total}}",
+    "reason": "Lý do (khách sẽ thấy)",
+    "whoPays": "Ai chịu khoản hoàn",
+    "payer": {
+      "shop": "Cửa hàng (phần của cửa hàng)",
+      "giftie": "Giftie chịu toàn bộ"
+    },
+    "customerGets": "Khách nhận lại {{amount}}",
+    "shopPays": "cửa hàng trả {{amount}}",
+    "giftiePays": "Giftie trả {{amount}}",
+    "giftieGetsBack": "Giftie thu lại {{amount}} tiền voucher đã tài trợ",
+    "beforeDelivery": "Khách nhận lại {{amount}} từ tiền Giftie đang giữ: cửa hàng chưa được trả tiền cho đơn này nên không bị trừ.",
+    "tooMuch": "Tối đa {{amount}}",
+    "confirm": "Hoàn {{amount}}"
   }
 }

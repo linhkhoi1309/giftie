@@ -21,7 +21,7 @@ import { findSlot, slotsFor } from './slots'
 // The shop's side of an order (docs/PARTNERS.md §3.4) and the user's answer to a failed delivery. Every change
 // is a conditional write on the status it read, so the shop, the user and the acceptance deadline can't race.
 
-export type ShopAction = 'accept' | 'out' | 'delivered' | 'failed' | 'reject' | 'printed'
+export type ShopAction = 'accept' | 'out' | 'delivered' | 'failed' | 'reject' | 'printed' | 'refund'
 
 const ddmm = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`
 const names = (o: Order) => o.items.map((i) => i.name).join(', ')
@@ -68,7 +68,7 @@ export async function shopAction(
   owner: string,
   orderId: string,
   action: ShopAction,
-  input: { reason?: string; note?: string },
+  input: { reason?: string; note?: string; amount?: number },
 ): Promise<ShopOrder> {
   const order = await repo.getOrder(owner, orderId)
   if (!order || order.partnerId !== partnerId) throw notFound()
@@ -116,6 +116,15 @@ export async function shopAction(
       if (order.status !== 'paid') throw new HttpError(409, 'bad_status', 'Only a new order can be rejected')
       done = await refundOrder(owner, order.id, { reason: `${shop} không nhận đơn${input.reason ? `: ${input.reason}` : ''}` })
       break
+    // After delivery (a wrong or damaged gift…): the shop gives money back from its own wallet, all or part, and
+    // Giftie returns its commission on that part (src/lib/refund.ts). Before delivery the shop rejects instead.
+    case 'refund': {
+      if (!order.settled) throw new HttpError(409, 'bad_status', 'Refund a delivered order; before delivery, reject it')
+      const reason = input.reason?.trim()
+      if (!reason) throw new HttpError(400, 'reason_required', 'Say why you are refunding')
+      done = await refundOrder(owner, order.id, { amount: input.amount, reason: `${shop} hoàn tiền: ${reason}`, payer: 'shop' })
+      break
+    }
     case 'printed':
       done = await move(owner, order, [], { cardPrintedAt: at }, [])
       break

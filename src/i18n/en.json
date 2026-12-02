@@ -884,7 +884,8 @@
       "print": "Print card",
       "pause": "Pause",
       "resume": "Resume",
-      "submit": "Submit for review"
+      "submit": "Submit for review",
+      "refund": "Refund"
     },
     "ask": {
       "failed": "Reason (e.g. recipient not answering)",
@@ -993,7 +994,9 @@
     "addStaff": "Add staff",
     "addStaffHint": "They sign up (or sign in) to Giftie with this email to open the portal.",
     "add": "Add",
-    "searchProducts": "Search products"
+    "searchProducts": "Search products",
+    "refunded": "Refunded {{amount}} to the customer, shop paid {{shop}}",
+    "refundOf": "Refunded {{total}} to the customer, your share {{share}}"
   },
   "adminShops": {
     "tabs": {
@@ -1060,7 +1063,11 @@
     "confirmEnable": "Enable {{name}} ({{id}}) again?",
     "confirmReject": "Reject this? The shop sees the reason and can fix and resubmit.",
     "confirmRefund": "Refund {{amount}} to {{user}}’s wallet. If {{shop}} was already paid, it comes off the shop’s balance. This can’t be undone.",
-    "refundAmount": "Refund {{amount}}"
+    "refundAmount": "Refund {{amount}}",
+    "deliveredOrders": "Delivered in the last 60 days ({{count}})",
+    "deliveredHelp": "When a customer disputes a delivered order: refund all or part. By default the shop pays its share and Giftie returns its commission on it; choose \"Giftie pays it all\" when Giftie is at fault or as goodwill.",
+    "searchOrders": "Search by order, customer, shop, product",
+    "noDelivered": "No orders"
   },
   "web": {
     "cancel": "Cancel",
@@ -1107,5 +1114,25 @@
     "pickSlot": "Pick a delivery time",
     "notDeliverable": "The shop doesn’t deliver to {{area}} (only {{areas}})",
     "used": "Used"
+  },
+  "refund": {
+    "title": "Refund",
+    "amount": "Amount to refund",
+    "all": "All ({{amount}})",
+    "half": "Half",
+    "already": "Already refunded {{amount}} of {{total}}",
+    "reason": "Reason (the customer sees it)",
+    "whoPays": "Who pays for it",
+    "payer": {
+      "shop": "The shop (its share)",
+      "giftie": "Giftie pays it all"
+    },
+    "customerGets": "Customer gets back {{amount}}",
+    "shopPays": "shop pays {{amount}}",
+    "giftiePays": "Giftie pays {{amount}}",
+    "giftieGetsBack": "Giftie gets back {{amount}} of voucher funding",
+    "beforeDelivery": "The customer gets back {{amount}} from the money Giftie holds: the shop hasn't been paid for this order, so nothing is taken from it.",
+    "tooMuch": "At most {{amount}}",
+    "confirm": "Refund {{amount}}"
   }
 }

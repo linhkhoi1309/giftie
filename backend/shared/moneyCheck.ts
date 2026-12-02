@@ -48,6 +48,11 @@ export function checkMoney(u: UserMoney): string[] {
     }
     const refunds = u.ledger.filter((l) => l.orderId === o.id && l.kind === 'refund').reduce((s, l) => s + l.amount, 0)
     if (refunds > o.total) p(`order ${o.id}: refunded ${refunds} > paid ${o.total}`)
+    if ((o.refundedAmount ?? 0) !== refunds) p(`order ${o.id}: refundedAmount ${o.refundedAmount ?? 0} ≠ refund credits ${refunds}`)
+    // The shop gives back only from what it was paid, and never more than its share of what came back
+    const byShop = o.refundedByShop ?? 0
+    if (byShop && !o.settled) p(`order ${o.id}: the shop gave back ${byShop} but was never paid`)
+    if (o.settled && byShop > o.settled.shopNet) p(`order ${o.id}: the shop gave back ${byShop} > its share ${o.settled.shopNet}`)
   }
   for (const l of u.ledger)
     if (l.orderId && l.amount < 0 && !u.orders.some((o) => o.id === l.orderId)) p(`ledger ${l.id} charges missing order ${l.orderId}`)

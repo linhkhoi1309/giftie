@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { OrderStatusChip } from '../components/orders/OrderStatusChip'
 import { ErrorState, SkeletonList } from '../components/shell/States'
+import { RefundPanel } from '../components/web/RefundPanel'
 import { Button, Card, Field, Input, Pager, Pill, SearchBox, Select, Table, Tile, WebBody, WebHeader, td, th, usePaged } from '../components/web/Web'
 import { ApiFailure, api } from '../lib/api'
 import { formatShortDate } from '../lib/dates'
@@ -18,6 +19,7 @@ import {
   usePartnerVouchers,
 } from '../lib/partnerQueries'
 import { useMe } from '../lib/queries'
+import { refundLeft } from '../lib/refund'
 import type {
   DeliveryWindow,
   OfferInput,
@@ -202,11 +204,12 @@ function OrderRow({ o, lang }: { o: ShopOrder; lang: string }) {
   const { t } = useTranslation()
   const [reason, setReason] = useState('')
   const [asking, setAsking] = useState<'failed' | 'reject' | 'delivered' | null>(null)
+  const [refunding, setRefunding] = useState(false)
   const act = useAct(
-    (a: { action: string; reason?: string; note?: string }) =>
+    (a: { action: string; reason?: string; note?: string; amount?: number }) =>
       api('POST /partner/orders/:owner/:id/:action', {
         params: { owner: o.owner, id: o.id, action: a.action },
-        body: { reason: a.reason, note: a.note },
+        body: { reason: a.reason, note: a.note, amount: a.amount },
       }),
     'partner',
   )
@@ -274,6 +277,11 @@ function OrderRow({ o, lang }: { o: ShopOrder; lang: string }) {
             </Button>
           </>
         )}
+        {o.settled && refundLeft(o) > 0 && !asking && !refunding && (
+          <Button tone="danger" onClick={() => setRefunding(true)}>
+            ↩ {t('partner.act.refund')}
+          </Button>
+        )}
         {o.card && o.printCard && (
           <Button
             onClick={() => {
@@ -309,6 +317,20 @@ function OrderRow({ o, lang }: { o: ShopOrder; lang: string }) {
             {t('settings.cancel')}
           </Button>
         </form>
+      )}
+      {refunding && (
+        <RefundPanel
+          order={o}
+          canChoosePayer={false}
+          busy={act.isPending}
+          onConfirm={(r) => act.mutate({ action: 'refund', reason: r.reason, amount: r.amount }, { onSuccess: () => setRefunding(false) })}
+          onCancel={() => setRefunding(false)}
+        />
+      )}
+      {(o.refundedAmount ?? 0) > 0 && (
+        <p className="text-xs text-muted">
+          ↩ {t('partner.refunded', { amount: formatVnd(o.refundedAmount!), shop: formatVnd(o.refundedByShop ?? 0) })}
+        </p>
       )}
       <ErrorLine err={act.error} />
     </li>
@@ -955,7 +977,12 @@ function Payouts({ owner }: { owner: boolean }) {
               <tr key={l.id}>
                 <td className={`${td} text-xs text-muted`}>{formatRelative(l.createdAt, i18n.language)}</td>
                 <td className={td}>{t(`partner.kind.${l.kind}`)}</td>
-                <td className={`${td} max-w-[20rem] truncate text-xs`}>{l.note}</td>
+                <td className={`${td} max-w-[20rem] text-xs`}>
+                  <span className="block truncate">{l.note}</span>
+                  {l.refundOf !== undefined && (
+                    <span className="block text-muted">{t('partner.refundOf', { total: formatVnd(l.refundOf), share: formatVnd(-l.amount) })}</span>
+                  )}
+                </td>
                 <td className={`${td} text-right tabular-nums text-muted`}>{l.commission ? formatVnd(l.commission) : ''}</td>
                 <td className={`${td} text-right tabular-nums ${l.amount < 0 ? 'text-danger' : 'text-success'}`}>
                   {l.amount > 0 ? '+' : ''}

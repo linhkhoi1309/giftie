@@ -189,7 +189,12 @@ The rates and time limits below are suggested starting points for the pitch and 
 
 **Recommendation for the demo:** each shop gets a **simulated partner wallet** with its own ledger, reusing today's `PaymentProvider` and ledger code (SPEC M4, M8).
 - **Payout:** when an order is delivered (or the e-gift is sent), the shop's wallet is credited with what it earns (§9.1 example: 416,000₫) and Giftie's commission is recorded as a separate ledger entry.
-- **Refunds** before delivery never reach the shop. A refund after delivery (a dispute) is debited from the shop's wallet.
+- **Refunds** (`refundOrder`, split by `src/lib/refund.ts`):
+  - **Before delivery** (rejected, not accepted in time, failed delivery): the shop hasn't been paid, so the refund comes from the money Giftie holds and the shop's wallet doesn't move.
+  - **After delivery**, all or part: the shop gives back its share in proportion to what it was paid for the order, and Giftie returns its commission on the rest. Partial refunds are counted on the running total, so they add up to exactly the shop's share. If Giftie's vouchers paid the shop more than the user did, a full refund returns that to Giftie too.
+  - **Who starts it:** the shop from its order queue (a wrong or damaged gift; reason required; always the shop pays its part); an admin from Disputes, which lists failed deliveries and orders delivered in the last 60 days, and can choose **shop** (default) or **Giftie pays it all** (Giftie's fault, goodwill); the user only for a failed delivery.
+  - **One transaction:** the user's credit, the order's `refundedAmount` and `refundedByShop`, the inbox item and the shop's wallet debit commit together, conditional on the order's status and refund total, so a refund can't half-happen or run twice. The shop's ledger shows each refund with the customer's amount and its own part.
+  - **Money check:** an order's `refundedAmount` equals its refund credits, a shop never gives back more than its share, and never anything for an order it wasn't paid for.
 - **Portal:** a "Rút tiền" (withdraw) button simulates a weekly payout to the shop's bank account. It's only a ledger entry, and no real money moves.
 - **Money check:** `checkMoney` (SPEC §7) is extended so that, for every order, the user's payment = the shop's credit + Giftie's commission + Giftie-funded discounts. It runs on the admin dashboard like today.
 

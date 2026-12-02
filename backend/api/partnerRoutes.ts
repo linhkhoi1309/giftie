@@ -236,11 +236,12 @@ export const partnerRoutes: Routes = {
 
   'POST /partner/orders/:owner/:id/:action': async ({ user, params, body }) => {
     const { shop } = await requireShop(user.userId, { allowSuspended: true })
-    const action = v.oneOf(params.action, 'action', ['accept', 'out', 'delivered', 'failed', 'reject', 'printed'] as const)
+    const action = v.oneOf(params.action, 'action', ['accept', 'out', 'delivered', 'failed', 'reject', 'printed', 'refund'] as const)
     const b = v.obj(body)
     return shopAction(shop.id, user.userId, params.owner, params.id, action as ShopAction, {
       reason: v.optStr(b.reason, 'reason', 200),
       note: v.optStr(b.note, 'note', 200),
+      amount: v.optInt(b.amount, 'amount', 1_000, 1_000_000_000),
     })
   },
 
@@ -484,18 +485,33 @@ export const partnerRoutes: Routes = {
   'GET /admin/disputes': async ({ user }) => {
     requireAdmin(user)
     const all = (await Promise.all((await listPartners()).map((p) => shopOrders(p.id)))).flat()
-    return Promise.all(all.filter((o) => o.status === 'failed').map(toShopOrder))
+    // Failed deliveries to settle, and delivered orders from the last 60 days a user may still dispute
+    const since = new Date(Date.now() - 60 * 86_400_000).toISOString()
+    const open = all.filter(
+      (o) => o.status === 'failed' || (o.status === 'delivered' && o.createdAt >= since && (o.refundedAmount ?? 0) < o.total),
+    )
+    return Promise.all(open.map(toShopOrder))
   },
 
   'POST /admin/refunds': async ({ user, body }) => {
     requireAdmin(user)
     const b = v.obj(body)
     const reason = v.str(b.reason, 'reason', 200)
+    // Who gives it back after delivery: the shop (its share, by default) or Giftie (its fault, or goodwill)
+    const payer = v.optOneOf(b.payer, 'payer', ['shop', 'giftie'] as const) ?? 'shop'
     const order = await refundOrder(v.str(b.userId, 'userId', 120), v.str(b.orderId, 'orderId', 60), {
       amount: v.optInt(b.amount, 'amount', 1_000, 1_000_000_000),
       reason,
+      payer,
     })
-    await audit({ actorId: user.userId, actorRole: 'admin', action: 'order.refund', target: `${b.userId}/${b.orderId}`, reason })
+    await audit({
+      actorId: user.userId,
+      actorRole: 'admin',
+      partnerId: order.partnerId,
+      action: `order.refund.${payer}`,
+      target: `${b.userId}/${b.orderId}`,
+      reason,
+    })
     return order
   },
 

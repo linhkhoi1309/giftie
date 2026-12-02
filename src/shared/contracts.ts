@@ -311,6 +311,7 @@ export interface Order {
   voucherDiscounts?: { voucherId: string; amount: number; funder: 'shop' | 'giftie'; free_ship: boolean }[]
   settled?: { shopNet: number; commission: number; at: string }
   refundedAmount?: number
+  refundedByShop?: number // the part of refundedAmount the shop gave back from its wallet (src/lib/refund.ts)
 }
 
 // ---------- shop partners (docs/PARTNERS.md) ----------
@@ -358,6 +359,7 @@ export interface PartnerLedgerEntry {
   balanceAfter: number
   orderId?: string
   commission?: number
+  refundOf?: number // a refund: what the customer got back (amount is the shop's part of it)
   note?: string
   createdAt: string
 }
@@ -748,8 +750,8 @@ export interface ApiRoutes {
   'GET /admin/vouchers': { req: void; res: Voucher[] } // Giftie-funded offers
   'POST /admin/vouchers': { req: OfferInput; res: Voucher }
   'PATCH /admin/vouchers/:id': { req: Partial<OfferInput> & { status?: 'active' | 'paused' }; res: Voucher }
-  'GET /admin/disputes': { req: void; res: ShopOrder[] } // failed deliveries across shops
-  'POST /admin/refunds': { req: { userId: string; orderId: string; amount?: number; reason: string }; res: Order }
+  'GET /admin/disputes': { req: void; res: ShopOrder[] } // failed deliveries, and delivered orders a user may dispute
+  'POST /admin/refunds': { req: { userId: string; orderId: string; amount?: number; reason: string; payer?: 'shop' | 'giftie' }; res: Order }
   'GET /admin/audit': { req: void; res: AuditEntry[] }
   // ---------- shop partner portal (member of the shop; docs/PARTNERS.md §3) ----------
   'GET /partner/me': { req: void; res: PartnerOverview }
@@ -761,7 +763,7 @@ export interface ApiRoutes {
   'PATCH /partner/vouchers/:id': { req: Partial<OfferInput> & { action?: 'submit' | 'pause' | 'resume' }; res: Voucher }
   'GET /partner/redemptions': { req: void; res: Redemption[] }
   'GET /partner/orders': { req: void; res: ShopOrder[] }
-  'POST /partner/orders/:owner/:id/:action': { req: { reason?: string; note?: string }; res: ShopOrder }
+  'POST /partner/orders/:owner/:id/:action': { req: { reason?: string; note?: string; amount?: number }; res: ShopOrder }
   'GET /partner/settings': { req: void; res: Partner }
   'PUT /partner/settings': { req: Pick<Partner, 'printsCards' | 'autoFulfil' | 'delivery'>; res: Partner }
   'GET /partner/payouts': { req: void; res: { balance: number; ledger: PartnerLedgerEntry[] } }

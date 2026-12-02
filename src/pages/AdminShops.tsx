@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OrderStatusChip } from "../components/orders/OrderStatusChip";
 import { ErrorState, SkeletonList } from "../components/shell/States";
+import { RefundPanel, type RefundInput } from "../components/web/RefundPanel";
 import {
   Button,
   Card,
@@ -32,6 +33,7 @@ import type {
   OfferInput,
   Partner,
   ProductCategory,
+  ShopOrder,
   Voucher,
 } from "../shared/contracts";
 import { OfferForm, OfferRows, offerToInput } from "./Partner";
@@ -779,84 +781,111 @@ export function AdminVouchers() {
 // ---------- disputes ----------
 
 export function AdminDisputes() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const disputes = useAdminDisputes();
-  const [asking, setAsking] = useState<string | null>(null);
-  const refund = useAct(
-    (a: { userId: string; orderId: string; reason: string; amount?: number }) =>
-      api("POST /admin/refunds", { body: a }),
-    "admin",
+  const delivered = (disputes.data ?? []).filter((o) => o.status !== "failed");
+  const paged = usePaged(
+    delivered,
+    (o) => [o.id, o.owner, o.partnerName, o.recipientName, ...o.items.map((i) => i.name)],
+    10,
   );
   if (disputes.isPending) return <SkeletonList rows={4} />;
   if (disputes.isError)
     return <ErrorState onRetry={() => void disputes.refetch()} />;
+  const failed = disputes.data.filter((o) => o.status === "failed");
   return (
-    <Card title={t("adminShops.disputes", { count: disputes.data.length })}>
-      <p className="mb-3 text-xs text-muted">{t("adminShops.disputesHelp")}</p>
-      {!disputes.data.length ? (
-        <p className="text-sm text-muted">✓ {t("adminShops.noDisputes")}</p>
-      ) : (
-        <ul className="flex flex-col divide-y divide-line">
-          {disputes.data.map((o) => {
-            const key = `${o.owner}-${o.id}`;
-            return (
-              <li key={key} className="flex flex-col gap-2 py-3">
-                <div className="flex flex-wrap items-start gap-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-2 font-medium">
-                      <OrderStatusChip status={o.status} />{" "}
-                      {o.items.map((i) => i.name).join(", ")} ·{" "}
-                      {formatVnd(o.total)}
-                    </p>
-                    <p className="text-xs text-muted">
-                      {o.partnerName} · {o.owner} → {o.recipientName ?? "—"} ·{" "}
-                      {formatRelative(
-                        o.statusHistory.at(-1)?.at ?? o.createdAt,
-                        i18n.language,
-                      )}
-                    </p>
-                    {o.failReason && (
-                      <p className="mt-1 text-sm text-danger">
-                        ⚠️ {o.failReason}
-                      </p>
-                    )}
-                  </div>
-                  <Button
-                    tone="danger"
-                    disabled={refund.isPending}
-                    onClick={() => setAsking(key)}
-                  >
-                    ↩ {t("adminShops.refund")}
-                  </Button>
-                </div>
-                {asking === key && (
-                  <ConfirmPanel
-                    message={t("adminShops.confirmRefund", {
-                      amount: formatVnd(o.total),
-                      user: o.owner,
-                      shop: o.partnerName ?? "",
-                    })}
-                    confirmLabel={t("adminShops.refundAmount", {
-                      amount: formatVnd(o.total),
-                    })}
-                    reasonLabel={t("adminShops.reasonLabel")}
-                    busy={refund.isPending}
-                    onConfirm={(reason) =>
-                      refund.mutate(
-                        { userId: o.owner, orderId: o.id, reason },
-                        { onSuccess: () => setAsking(null) },
-                      )
-                    }
-                    onCancel={() => setAsking(null)}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
+    <>
+      <Card title={t("adminShops.disputes", { count: failed.length })}>
+        <p className="mb-3 text-xs text-muted">{t("adminShops.disputesHelp")}</p>
+        {!failed.length ? (
+          <p className="text-sm text-muted">✓ {t("adminShops.noDisputes")}</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-line">
+            {failed.map((o) => (
+              <DisputeRow key={`${o.owner}-${o.id}`} o={o} />
+            ))}
+          </ul>
+        )}
+      </Card>
+      <Card
+        title={t("adminShops.deliveredOrders", { count: delivered.length })}
+        actions={
+          <SearchBox
+            value={paged.query}
+            onChange={paged.setQuery}
+            placeholder={t("adminShops.searchOrders")}
+          />
+        }
+      >
+        <p className="mb-3 text-xs text-muted">{t("adminShops.deliveredHelp")}</p>
+        {!paged.rows.length ? (
+          <p className="text-sm text-muted">{t("adminShops.noDelivered")}</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-line">
+            {paged.rows.map((o) => (
+              <DisputeRow key={`${o.owner}-${o.id}`} o={o} />
+            ))}
+          </ul>
+        )}
+        <Pager {...paged} />
+      </Card>
+    </>
+  );
+}
+
+// One order an admin may refund: what happened, then the refund form with the split and who pays
+function DisputeRow({ o }: { o: ShopOrder }) {
+  const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const refund = useAct(
+    (a: RefundInput) =>
+      api("POST /admin/refunds", {
+        body: { userId: o.owner, orderId: o.id, ...a },
+      }),
+    "admin",
+  );
+  return (
+    <li className="flex flex-col gap-2 py-3">
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-2 font-medium">
+            <OrderStatusChip status={o.status} />{" "}
+            {o.items.map((i) => i.name).join(", ")} · {formatVnd(o.total)}
+          </p>
+          <p className="text-xs text-muted">
+            {o.partnerName} · {o.owner} → {o.recipientName ?? "—"} ·{" "}
+            {formatRelative(o.statusHistory.at(-1)?.at ?? o.createdAt, i18n.language)} · #{o.id.slice(-6)}
+          </p>
+          {o.failReason && (
+            <p className="mt-1 text-sm text-danger">⚠️ {o.failReason}</p>
+          )}
+          {(o.refundedAmount ?? 0) > 0 && (
+            <p className="mt-1 text-xs text-muted">
+              ↩{" "}
+              {t("partner.refunded", {
+                amount: formatVnd(o.refundedAmount!),
+                shop: formatVnd(o.refundedByShop ?? 0),
+              })}
+            </p>
+          )}
+        </div>
+        {!open && (
+          <Button tone="danger" onClick={() => setOpen(true)}>
+            ↩ {t("adminShops.refund")}
+          </Button>
+        )}
+      </div>
+      {open && (
+        <RefundPanel
+          order={o}
+          canChoosePayer
+          busy={refund.isPending}
+          onConfirm={(r) => refund.mutate(r, { onSuccess: () => setOpen(false) })}
+          onCancel={() => setOpen(false)}
+        />
       )}
       <ErrorLine err={refund.error} />
-    </Card>
+    </li>
   );
 }
 

@@ -33,6 +33,7 @@ import {
   updateItem,
   type TransactItem,
 } from './db'
+import { refundLeft, refundSplit, type RefundPayer } from '../../src/lib/refund'
 import { HttpError } from './http'
 import { payments } from './payment'
 import * as repo from './repo'
@@ -140,41 +141,43 @@ export function settlement(
   return { base, commission, shopNet: base - commission + order.shipping - shopShip, giftieCost }
 }
 
-// One movement on a shop's simulated wallet, with optimistic locking like the user wallet (payment.ts)
-async function shopWallet(
-  partnerId: string,
-  entry: Omit<PartnerLedgerEntry, 'id' | 'balanceAfter' | 'createdAt'>,
-  also: TransactItem[] = [],
-): Promise<PartnerLedgerEntry> {
+type ShopMove = Omit<PartnerLedgerEntry, 'id' | 'balanceAfter' | 'createdAt'>
+
+// The writes for one movement on a shop's wallet: the balance only if it's still what we read (optimistic lock, like
+// the user wallet in payment.ts) and the ledger entry, so they can join another transaction (a refund)
+function shopWalletItems(shop: Pick<Partner, 'id' | 'balance'>, entry: ShopMove): { items: TransactItem[]; entry: PartnerLedgerEntry } {
+  const full: PartnerLedgerEntry = { ...entry, id: newId('pl'), balanceAfter: shop.balance + entry.amount, createdAt: new Date().toISOString() }
+  return {
+    entry: full,
+    items: [
+      {
+        Update: {
+          TableName: TABLE_NAME,
+          Key: partnerKey(shop.id),
+          UpdateExpression: 'SET balance = :after',
+          ConditionExpression: 'balance = :before',
+          ExpressionAttributeValues: { ':before': shop.balance, ':after': full.balanceAfter },
+        },
+      },
+      {
+        Put: {
+          TableName: TABLE_NAME,
+          Item: item({ pk: pk.partner(shop.id), sk: sk('PLEDGER', `${full.createdAt}#${full.id}`) }, 'PLEDGER', full),
+        },
+      },
+    ],
+  }
+}
+
+// One movement on a shop's simulated wallet, retried if the balance moved meanwhile
+async function shopWallet(partnerId: string, entry: ShopMove, also: TransactItem[] = []): Promise<PartnerLedgerEntry> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const shop = await getPartner(partnerId)
     if (!shop) throw new HttpError(404, 'not_found', 'No such shop')
-    const full: PartnerLedgerEntry = {
-      ...entry,
-      id: newId('pl'),
-      balanceAfter: shop.balance + entry.amount,
-      createdAt: new Date().toISOString(),
-    }
+    const move = shopWalletItems(shop, entry)
     try {
-      await transact([
-        {
-          Update: {
-            TableName: TABLE_NAME,
-            Key: partnerKey(partnerId),
-            UpdateExpression: 'SET balance = :after',
-            ConditionExpression: 'balance = :before',
-            ExpressionAttributeValues: { ':before': shop.balance, ':after': full.balanceAfter },
-          },
-        },
-        {
-          Put: {
-            TableName: TABLE_NAME,
-            Item: item({ pk: pk.partner(partnerId), sk: sk('PLEDGER', `${full.createdAt}#${full.id}`) }, 'PLEDGER', full),
-          },
-        },
-        ...also,
-      ])
-      return full
+      await transact([...move.items, ...also])
+      return move.entry
     } catch (err) {
       if (!(err instanceof ConditionFailed)) throw err
       // The balance moved, or a linked write's condition failed (e.g. already settled): re-check
@@ -233,57 +236,74 @@ export function notifPut(owner: string, n: Omit<Notification, 'id' | 'read'>): T
 
 const REFUNDABLE: Order['status'][] = ['paid', 'scheduled', 'out_for_delivery', 'failed', 'delivered']
 
-// Money back to the user's wallet with the order moved to `refunded` in the same transaction. A settled order
-// also takes the shop's share back from the shop's wallet.
+// Money back to the user's wallet, the order's refund total (and `refunded` once it's all back), the user's inbox
+// item and, after delivery, the shop giving back its part (refundSplit): one transaction, so the user is never paid
+// back without the shop's wallet moving too. Conditional on the status and refund total it read, so two refunds
+// can't both pass; on a race it re-reads and tries again.
 export async function refundOrder(
   userId: string,
   orderId: string,
-  opts: { amount?: number; reason: string },
+  opts: { amount?: number; reason: string; payer?: RefundPayer },
 ): Promise<Order> {
-  const order = await repo.getOrder(userId, orderId)
-  if (!order) throw new HttpError(404, 'not_found', 'No such order')
-  if (!REFUNDABLE.includes(order.status) || order.type === 'group')
-    throw new HttpError(409, 'not_refundable', 'This order cannot be refunded')
-  const amount = Math.min(opts.amount ?? order.total, order.total - (order.refundedAmount ?? 0))
-  if (amount <= 0) throw new HttpError(409, 'not_refundable', 'Nothing left to refund')
-  const at = new Date().toISOString()
-  const full = amount + (order.refundedAmount ?? 0) >= order.total
-  await payments.credit({
-    userId,
-    amount,
-    kind: 'refund',
-    orderId,
-    note: `Hoàn tiền: ${opts.reason}`,
-    with: [
-      {
-        Update: {
-          TableName: TABLE_NAME,
-          Key: repo.orderKey(userId, orderId),
-          UpdateExpression: 'SET #s = :next, statusHistory = :h, refundedAmount = :r',
-          ConditionExpression: '#s = :current',
-          ExpressionAttributeNames: { '#s': 'status' },
-          ExpressionAttributeValues: {
-            ':next': full ? 'refunded' : order.status,
-            ':h': full ? [...order.statusHistory, { status: 'refunded', at, note: opts.reason }] : order.statusHistory,
-            ':r': (order.refundedAmount ?? 0) + amount,
-            ':current': order.status,
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const [order, profile] = await Promise.all([repo.getOrder(userId, orderId), repo.getProfile(userId)])
+    if (!order) throw new HttpError(404, 'not_found', 'No such order')
+    if (!REFUNDABLE.includes(order.status) || order.type === 'group')
+      throw new HttpError(409, 'not_refundable', 'This order cannot be refunded')
+    const amount = Math.min(opts.amount ?? order.total, refundLeft(order))
+    if (amount <= 0) throw new HttpError(409, 'not_refundable', 'Nothing left to refund')
+    const split = refundSplit(order, amount, opts.payer)
+    const shop = split.shop > 0 && order.partnerId ? await getPartner(order.partnerId) : undefined
+    const shopPart = shop ? split.shop : 0
+    const shopMove = shop
+      ? shopWalletItems(shop, { kind: 'refund', amount: -shopPart, refundOf: amount, orderId, note: opts.reason })
+      : undefined
+    const at = new Date().toISOString()
+    const before = order.refundedAmount ?? 0
+    const full = before + amount >= order.total
+    try {
+      await payments.credit({
+        userId,
+        amount,
+        kind: 'refund',
+        orderId,
+        note: `Hoàn tiền: ${opts.reason}`,
+        expectBalance: profile.walletBalance,
+        with: [
+          {
+            Update: {
+              TableName: TABLE_NAME,
+              Key: repo.orderKey(userId, orderId),
+              UpdateExpression: 'SET #s = :next, statusHistory = :h, refundedAmount = :r, refundedByShop = :byShop',
+              ConditionExpression: `#s = :current AND ${order.refundedAmount === undefined ? 'attribute_not_exists(refundedAmount)' : 'refundedAmount = :before'}`,
+              ExpressionAttributeNames: { '#s': 'status' },
+              ExpressionAttributeValues: {
+                ':next': full ? 'refunded' : order.status,
+                ':h': full ? [...order.statusHistory, { status: 'refunded', at, note: opts.reason }] : order.statusHistory,
+                ':r': before + amount,
+                ':byShop': (order.refundedByShop ?? 0) + shopPart,
+                ':current': order.status,
+                ...(order.refundedAmount === undefined ? {} : { ':before': before }),
+              },
+            },
           },
-        },
-      },
-      notifPut(userId, {
-        type: 'payment',
-        title: `Đã hoàn ${vnd(amount)} vào ví`,
-        body: `${order.items.map((i) => i.name).join(', ') || 'Đơn chuyển tiền'}: ${opts.reason}`,
-        link: `/orders/${orderId}`,
-        createdAt: at,
-      }),
-    ],
-  })
-  if (order.settled && order.partnerId) {
-    const back = Math.min(amount, order.settled.shopNet)
-    await shopWallet(order.partnerId, { kind: 'refund', amount: -back, orderId, note: opts.reason })
+          notifPut(userId, {
+            type: 'payment',
+            title: `Đã hoàn ${vnd(amount)} vào ví`,
+            body: `${order.items.map((i) => i.name).join(', ') || 'Đơn chuyển tiền'}: ${opts.reason}`,
+            link: `/orders/${orderId}`,
+            createdAt: at,
+          }),
+          ...(shopMove?.items ?? []),
+        ],
+      })
+      return (await repo.getOrder(userId, orderId))!
+    } catch (err) {
+      // The user's balance, the shop's balance or the order moved meanwhile: read again
+      if (!(err instanceof ConditionFailed)) throw err
+    }
   }
-  return (await repo.getOrder(userId, orderId))!
+  throw new HttpError(409, 'changed', 'The order changed meanwhile: refresh and try again')
 }
 
 // ---------- the shop's order queue ----------
