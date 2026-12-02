@@ -12,12 +12,12 @@ How Giftie is tested before the judges get it, and what the last run found. Ever
 | Money invariants | I1–I6 (§9.5) after every run, on what the tests did | `infra/check-money.sh`, called by `test-api.sh` before and after clean-up | `bash infra/check-money.sh` |
 | Usability testing | §9.6 U1–U7: heuristic review (Nielsen's 10) and task walkthroughs on the live site, plus an automated audit of every screen at 360 px: horizontal overflow, tap targets < 40 px, controls without a name, raw translation keys; and a static check that vi and en have the same keys and every key used exists | live site (browser), `src/i18n` | see §4 |
 | Agent end-to-end | 28 conversations on real Nova (`evals/cases.json`) | `infra/run-evals.sh` | `PROMPT_CACHE=on bash infra/run-evals.sh` |
-| Regression | All of the above after every fix; 345 unit tests in 36 files | | `npx vitest run` |
+| Regression | All of the above after every fix; 354 unit tests in 36 files | | `npx vitest run` |
 
 ## 1. Automation
 
 - **Unit (`npx vitest run`)**: pure rules, fast, no AWS. `backend/shared/specRules.test.ts` is written from §9 rule ids; the older suites (orders, vouchers, partners, funds, payment, slots, pin, people, refund, seed, router, agent tools and loop) keep their coverage.
-- **Live API (`bash infra/test-api.sh`, CloudShell)**: black-box against the deployed api, signed in as the demo accounts. It reseeds them first, makes `lan` an admin for the run, creates a throwaway shop owned by `hung` (so no real shop or user is touched), runs about 150 checks, runs the money check on what it did, then cleans up (admin group, memberships, the test shop and its products and offers, a reseed) and runs the money check again. The clean-up list is saved after every step, and left-over `qa-shop-*` data from a stopped run is swept.
+- **Live API (`bash infra/test-api.sh`, CloudShell)**: black-box against the deployed api, signed in as the demo accounts. It reseeds them first, makes `lan` an admin for the run, creates a throwaway shop owned by `hung` (so no real shop or user is touched), runs 173 checks, runs the money check on what it did, then cleans up (admin group, memberships, the test shop and its products and offers, a reseed) and runs the money check again. The clean-up list is saved after every step, and left-over `qa-shop-*` data from a stopped run is swept.
 - **Agent evals (`infra/run-evals.sh`)**: required before every agent deploy (SPEC §7).
 
 ## 2. Test cases by technique
@@ -65,8 +65,8 @@ Each row of §9.4.1–9.4.10 is one test case (unit, and live where it needs the
 
 | Suite | Result |
 |---|---|
-| Unit tests | 345 / 345 pass |
-| Live API tests (`infra/test-api.sh`) | 169 / 169 pass (the first run found #7–#9 and stopped on a test bug, both fixed) |
+| Unit tests | 354 / 354 pass |
+| Live API tests (`infra/test-api.sh`) | 173 / 173 pass (the first run found #7–#9 and stopped on a test bug, both fixed) |
 | Money check after the tests and after clean-up | Money adds up |
 | Agent evals (28 conversations on Nova) | 28 / 28 pass |
 | Usability audit (13 screens at 360 px) | no horizontal overflow; no control without a name; no raw keys; vi/en keys identical; tap targets fixed (below) |
