@@ -42,7 +42,9 @@ function TabLink({ tab }: { tab: Tab }) {
 export function BottomTabs() {
   const { t } = useTranslation()
   return (
-    <nav aria-label={t('shell.tabs')} className="pb-safe border-t border-line bg-surface">
+    // relative z-10: the raised centre button overlaps the page above it, so the bar must paint over page content that
+    // has its own stacking (cards, sticky headers, page transitions), or the button gets cut off
+    <nav aria-label={t('shell.tabs')} className="pb-safe relative z-10 border-t border-line bg-surface">
       <div className="flex h-tabbar items-stretch">
         {side[0].filter((tab) => tab.enabled).map((tab) => (
           <TabLink key={tab.to} tab={tab} />
