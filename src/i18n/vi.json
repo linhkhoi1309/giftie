@@ -133,7 +133,8 @@
       "codeSent": "Giftie vừa gửi mã 6 số tới {{email}}. Kiểm tra cả thư mục Spam nhé.",
       "confirmed": "Đã xác nhận email. Đăng nhập để bắt đầu nhé.",
       "resetSent": "Nếu {{email}} có tài khoản, mã đặt lại mật khẩu đã được gửi tới đó."
-    }
+    },
+    "emailOrUsername": "Email hoặc tên đăng nhập"
   },
   "public": {
     "contribute": "Góp quà cùng nhóm",

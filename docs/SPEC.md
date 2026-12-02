@@ -39,9 +39,11 @@ Giftie is an agentic gifting assistant in a MoMo-style e-wallet. The user says w
 
 | Role | Username | What it shows |
 |---|---|---|
-| User | `khoi` (or `lan`, `hung`) | The user app with a full story: assistant, Shop tab, wallet, people, groups |
-| Shop partner | `hoamoclan` | Owner of Hoa Mộc Lan, a manual shop: the partner portal at `/partner` (order queue, products, vouchers, delivery, payouts, staff) |
-| Admin | `admin` | In the Cognito group `admin`: the dashboard at `/admin` (overview, shops, review, accounts, Giftie vouchers, disputes, audit log) |
+| User | `user@giftie.demo` | A copy of Khôi's story under its own id (`storyOf: khoi`): assistant, Shop tab, wallet, people, groups; demo PIN; reset nightly. (`khoi`, `lan`, `hung` still exist for the evals and the team) |
+| Shop partner | `shop@giftie.demo` | An owner of Hoa Mộc Lan, a manual shop (with `hoamoclan`): the partner portal at `/partner` (order queue, products, vouchers, delivery, payouts, staff) |
+| Admin | `admin@giftie.demo` | In the Cognito group `admin`: the dashboard at `/admin` (overview, shops, review, accounts, Giftie vouchers, disputes, audit log) |
+
+The `.demo` addresses don't exist: they're only login names (sign-in takes an email or a username), so "forgot password" can't reach them; `infra/demo-users.sh` resets the password instead.
 
 The seeded accounts pay with the public demo PIN `123456` and are reset every night (§6.3). The login screen no longer offers them (REFINEMENT.md); they can still sign in by username and password. A self-signed-up account starts empty: no people, a 5,000,000₫ demo wallet (one opening top-up), three common vouchers, a welcome inbox note, the same caps as Khôi, and its own PIN.
 

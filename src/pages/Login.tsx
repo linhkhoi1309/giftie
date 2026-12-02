@@ -142,12 +142,16 @@ export default function LoginPage() {
 
         {(mode === 'signIn' || mode === 'signUp' || mode === 'forgot' || (mode === 'confirm' && !email)) &&
           field(
-            t('login.email'),
+            // Signing in also takes a username: the demo and judge accounts (khoi, hoamoclan, admin) aren't emails
+            mode === 'signIn' ? t('login.emailOrUsername') : t('login.email'),
             <input
-              type="email"
+              type={mode === 'signIn' ? 'text' : 'email'}
+              inputMode="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
+              autoComplete={mode === 'signIn' ? 'username' : 'email'}
+              autoCorrect="off"
+              spellCheck={false}
               autoCapitalize="none"
               required
               className={inputClass}

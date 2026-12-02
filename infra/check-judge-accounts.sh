@@ -25,11 +25,12 @@ check() { # check <username> <route> <node expression on the JSON body b> <label
   if [ "$ok" = "yes" ]; then echo "✓ $1: $4"; else echo "✗ $1: $4 → ${body:0:200}"; fails=$((fails + 1)); fi
 }
 
-check khoi /me 'b.walletBalance >= 0 && !b.isAdmin && !b.partner' 'user with a wallet, not admin, no shop'
-check hoamoclan /me 'b.partner && b.partner.id === "hoa-moc-lan" && b.partner.role === "owner"' 'owner of Hoa Mộc Lan'
-check hoamoclan /partner/me 'b.partner && b.partner.status === "active" && b.role === "owner"' 'opens the partner portal'
-check admin /me 'b.isAdmin === true' 'is an admin'
-check admin /admin/partners 'Array.isArray(b) && b.length > 0' 'opens the admin dashboard'
-check khoi /admin/partners 'b.error === "forbidden"' 'a user is refused the admin API'
+check user@giftie.demo /me 'b.name === "Khôi" && b.walletBalance >= 0 && !b.isAdmin && !b.partner' 'user with Khôi’s story, not admin, no shop'
+check user@giftie.demo /recipients 'Array.isArray(b) && b.length >= 5' 'has Khôi’s people'
+check shop@giftie.demo /me 'b.partner && b.partner.id === "hoa-moc-lan" && b.partner.role === "owner"' 'owner of Hoa Mộc Lan'
+check shop@giftie.demo /partner/me 'b.partner && b.partner.status === "active" && b.role === "owner"' 'opens the partner portal'
+check admin@giftie.demo /me 'b.isAdmin === true' 'is an admin'
+check admin@giftie.demo /admin/partners 'Array.isArray(b) && b.length > 0' 'opens the admin dashboard'
+check user@giftie.demo /admin/partners 'b.error === "forbidden"' 'a user is refused the admin API'
 
 [ $fails -eq 0 ] && echo "All judge accounts work" || { echo "$fails problem(s)"; exit 1; }

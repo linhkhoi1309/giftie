@@ -67,7 +67,8 @@ describe.each(NOWS)('personas at %s', (now) => {
   it('writes unique keys and globally unique public slugs', () => {
     const items = personas.flatMap(personaItems)
     expect(new Set(items.map((i) => `${i.pk}|${i.sk}`)).size).toBe(items.length)
-    const slugs = items.filter((i) => i.gsi1pk).map((i) => i.gsi1pk)
+    // Public links (cards, funds) are global; the shop-queue index repeats on purpose (many orders per shop)
+    const slugs = items.filter((i) => String(i.gsi1pk).startsWith('SLUG#')).map((i) => i.gsi1pk)
     expect(new Set(slugs).size).toBe(slugs.length)
     expect(slugs).toContain('SLUG#demo')
   })
@@ -83,5 +84,21 @@ describe('a self-signed-up account', () => {
     expect(p.vouchers.length).toBeGreaterThan(0)
     expect(personaItems(p).some((i) => i.sk === 'NOTIF#n-welcome')).toBe(true)
     expect(buildPersona('ngoc.tran@gmail.com', userToday(0, now), now, 'Ngọc').profile.name).toBe('Ngọc')
+  })
+})
+
+describe('the judge login user@giftie.demo', () => {
+  it('plays a copy of Khôi’s story under its own id, with its own public card links', () => {
+    const now = new Date('2026-12-02T03:00:00Z')
+    const today = userToday(0, now)
+    const khoi = buildPersona('khoi', today, now)
+    const judge = buildPersona('user@giftie.demo', today, now)
+    expect(judge.profile.id).toBe('user@giftie.demo')
+    expect(judge.recipients.map((r) => r.name)).toEqual(khoi.recipients.map((r) => r.name))
+    expect(judge.orders.length).toBe(khoi.orders.length)
+    expect(ledgerWithBalances(judge).at(-1)?.balanceAfter).toBe(judge.profile.walletBalance)
+    const khoiSlugs = new Set(khoi.cards.map((c) => c.publicSlug))
+    expect(judge.cards.every((c) => !khoiSlugs.has(c.publicSlug) && c.publicSlug.endsWith('-user'))).toBe(true)
+    expect(personaItems(judge).every((i) => i.pk === 'USER#user@giftie.demo')).toBe(true)
   })
 })

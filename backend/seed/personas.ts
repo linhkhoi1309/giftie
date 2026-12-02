@@ -1,4 +1,5 @@
 import { addDays } from '../../src/lib/dates'
+import demo from '../../src/shared/demo-accounts.json'
 import { holidays } from '../../src/lib/holidays'
 import { planGiftLink } from '../../src/lib/links'
 import type {
@@ -46,7 +47,8 @@ export interface Persona {
   employees?: Employee[] // P2 B2B dashboard (B4.10)
 }
 
-export const SEEDED_USERS = ['khoi', 'lan', 'hung'] as const
+// The demo accounts with a seeded story (khoi, lan, hung, and the judge login user@giftie.demo, a copy of khoi)
+export const SEEDED_USERS = demo.accounts.map((a) => a.username)
 
 // ---------- time helpers, all in Vietnam time ----------
 
@@ -1043,7 +1045,26 @@ function hung(c: Clock, today: string): Persona {
   }
 }
 
+// A demo account whose story is a copy of another's (demo-accounts.json `storyOf`, e.g. the judge login
+// user@giftie.demo plays Khôi): the same people, orders and cards under its own id. Public card links are global
+// (GSI slug), so the copy's get a suffix; group funds live in their own partitions, so a story with funds can't be
+// copied this way.
+function copyOf(p: Persona, userId: string): Persona {
+  if (p.funds.length) throw new Error(`seed: ${p.profile.id}'s story has group funds and can't be copied to ${userId}`)
+  const suffix = userId.split('@')[0].replace(/[^a-z0-9]/gi, '').toLowerCase()
+  return {
+    ...p,
+    profile: { ...p.profile, id: userId },
+    cards: p.cards.map((card) => ({ ...card, publicSlug: `${card.publicSlug}-${suffix}` })),
+  }
+}
+
+const storyOf = (userId: string) =>
+  (demo.accounts as { username: string; storyOf?: string }[]).find((a) => a.username === userId)?.storyOf
+
 export function buildPersona(userId: string, today: string, now = new Date(), name?: string): Persona {
+  const story = storyOf(userId)
+  if (story) return copyOf(buildPersona(story, today, now), userId)
   const c = clock(today, now)
   if (userId === 'khoi') return khoi(c, today)
   if (userId === 'lan') return lan(c)

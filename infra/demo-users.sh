@@ -14,14 +14,18 @@ USER_POOL_ID=$(aws cognito-idp list-user-pools --max-results 60 --query "UserPoo
 PASSWORD=$(node -p "require('./src/shared/demo-accounts.json').password")
 node -e "const d = require('./src/shared/demo-accounts.json'); for (const a of [...d.accounts, ...(d.partners ?? []), ...(d.admins ?? [])]) console.log(a.username + '\t' + a.name)" |
 while IFS=$'\t' read -r username name; do
+  # An email-style login (the judge accounts, …@giftie.demo) also gets it as a verified email, like a signed-up user;
+  # nothing is ever sent to it (no welcome message, and the .demo domain doesn't exist)
+  attrs=(Name=name,Value="$name")
+  [[ $username == *@* ]] && attrs+=(Name=email,Value="$username" Name=email_verified,Value=true)
   if aws cognito-idp admin-get-user --user-pool-id "$USER_POOL_ID" --username "$username" >/dev/null 2>&1; then
     echo "▸ user $username exists"
     aws cognito-idp admin-update-user-attributes --user-pool-id "$USER_POOL_ID" --username "$username" \
-      --user-attributes Name=name,Value="$name"
+      --user-attributes "${attrs[@]}"
   else
     echo "▸ creating user $username ($name)"
     aws cognito-idp admin-create-user --user-pool-id "$USER_POOL_ID" --username "$username" \
-      --user-attributes Name=name,Value="$name" --message-action SUPPRESS >/dev/null
+      --user-attributes "${attrs[@]}" --message-action SUPPRESS >/dev/null
   fi
   # Permanent password: no "change password on first login" step for judges
   aws cognito-idp admin-set-user-password --user-pool-id "$USER_POOL_ID" --username "$username" \

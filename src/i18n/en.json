@@ -133,7 +133,8 @@
       "codeSent": "Giftie just sent a 6-digit code to {{email}}. Check your Spam folder too.",
       "confirmed": "Email confirmed. Sign in to get started.",
       "resetSent": "If {{email}} has an account, a reset code was sent there."
-    }
+    },
+    "emailOrUsername": "Email or username"
   },
   "public": {
     "contribute": "Chip in for a group gift",
